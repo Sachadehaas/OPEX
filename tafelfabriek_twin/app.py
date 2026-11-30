@@ -6,6 +6,9 @@ horizontale top-navigatie, directe pill-filters en één gedeelde ronde-invoer.
 
 from __future__ import annotations
 
+from dataclasses import asdict
+import json
+
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
@@ -33,6 +36,58 @@ ui.inject_studio_css()
 @st.cache_data
 def _cached_orders() -> dict:
     return ol.load_all_orders()
+
+
+@st.cache_data
+def _cached_pdf_op1(
+    highlight_wat_als: str | None,
+    highlight_terugweg: str | None,
+    highlight_huisregel: str | None,
+    show_role_colors: bool,
+) -> bytes:
+    return build_pdf_bytes(
+        highlight_wat_als=highlight_wat_als,
+        highlight_terugweg=highlight_terugweg,
+        highlight_huisregel=highlight_huisregel,
+        show_role_colors=show_role_colors,
+    )
+
+
+@st.cache_data
+def _cached_pdf_op2(
+    o1_json: str,
+    o2_json: str,
+    scenario_id: str,
+    ceo_zin: str,
+    voorspelling_tekst: str,
+) -> bytes:
+    o1 = d2.OrderRecord(**json.loads(o1_json))
+    o2 = d2.OrderRecord(**json.loads(o2_json))
+    return build_opdracht2_pdf_bytes(
+        order1=o1,
+        order2=o2,
+        scenario_id=scenario_id,
+        ceo_zin=ceo_zin,
+        voorspelling_tekst=voorspelling_tekst,
+    )
+
+
+@st.cache_data
+def _cached_pdf_op3(
+    rows_json: str,
+    k: int,
+    selected_order_id: str,
+    dataset_label: str,
+    conclusie_titel: str,
+) -> bytes:
+    rows = [d3.RoundOrderRow(**item) for item in json.loads(rows_json)]
+    return build_opdracht3_pdf_bytes(
+        order_rows=rows,
+        k=k,
+        selected_order_id=selected_order_id,
+        dataset_label=dataset_label,
+        conclusie_titel=conclusie_titel,
+    )
 
 
 def _rows_to_compact_df(rows: list[d3.RoundOrderRow]) -> pd.DataFrame:
@@ -193,10 +248,19 @@ dataset_label = (
     else f"Fabriek {st.session_state['shared_fab']} · Ronde {st.session_state['shared_ronde']}"
 )
 
+def _step_clock(delta: int) -> None:
+    cur = int(st.session_state.get("op3_klok", 15))
+    st.session_state["op3_klok"] = max(0, min(25, cur + delta))
+
+
+def _set_clock(val: int) -> None:
+    st.session_state["op3_klok"] = max(0, min(25, val))
+
+
 # ======================================================================
 # TOP MASTHEAD & HORIZONTALE NAVIGATIE
 # ======================================================================
-m_left, m_mid, m_right = st.columns([3.2, 5.4, 1.8], vertical_alignment="center")
+m_left, m_mid = st.columns([3.5, 6.5], vertical_alignment="center")
 with m_left:
     st.markdown(
         f'<div class="tf-eyebrow">Operational Excellence · Week 3</div>'
@@ -215,8 +279,6 @@ with m_mid:
     if nav_pick is not None:
         st.session_state["nav_last"] = nav_pick
     active_page = st.session_state["nav_last"]
-with m_right:
-    export_pop = st.popover("Exporteren", width="stretch")
 
 st.markdown('<hr style="margin: 0.45rem 0 1.0rem 0;"/>', unsafe_allow_html=True)
 
@@ -224,8 +286,37 @@ st.markdown('<hr style="margin: 0.45rem 0 1.0rem 0;"/>', unsafe_allow_html=True)
 # ======================================================================
 # VIEW 1 · OPDRACHT 1: FLOWCHART
 # ======================================================================
-if active_page == "01 Flowchart":
-    f_left, f_right = st.columns([7.5, 2.5], vertical_alignment="center")
+@st.fragment
+def _frag_export_op1(
+    active_wa: str | None,
+    active_tw: str | None,
+    active_hr: str | None,
+    show_roles: bool,
+    svg_view: str,
+) -> None:
+    if st.button("PDF voorbereiden", key="op1_prep_pdf", width="stretch"):
+        st.session_state["op1_pdf_ready"] = True
+    if st.session_state.get("op1_pdf_ready"):
+        pdf1_bytes = _cached_pdf_op1(active_wa, active_tw, active_hr, show_roles)
+        st.download_button(
+            "Download A3 PDF (Brightspace)",
+            data=pdf1_bytes,
+            file_name="opdracht1_flowchart_tafelfabriek.pdf",
+            mime="application/pdf",
+            width="stretch",
+        )
+    st.download_button(
+        "SVG-bestand",
+        data=svg_view.encode("utf-8"),
+        file_name="opdracht1_flowchart_tafelfabriek.svg",
+        mime="image/svg+xml",
+        width="stretch",
+    )
+
+
+@st.fragment
+def _view_flowchart() -> None:
+    f_left, f_filt, f_exp = st.columns([6.8, 1.8, 1.4], vertical_alignment="center")
     with f_left:
         wa_pick = st.pills(
             "Wat-als situatie markeren (A t/m H)",
@@ -235,7 +326,7 @@ if active_page == "01 Flowchart":
             key="op1_wa_pill",
             on_change=_on_wa_pill,
         )
-    with f_right:
+    with f_filt:
         with st.popover("Filters & lagen", width="stretch"):
             tw_pick = st.selectbox(
                 "Terugweg (1 t/m 4)",
@@ -264,18 +355,25 @@ if active_page == "01 Flowchart":
             f"Wat-als {active_wa} · {', '.join(info['regels'])}",
             str(info["titel"]).split(" · ", 1)[-1],
             str(info["samenvatting"]),
-            border_color=ui.CRIMSON if active_wa == "D" else ui.ACCENT,
+            border_color=ui.CRIMSON if active_wa == "D" else ui.BERRY,
         )
     elif active_tw:
         info = fd.TERUGWEGEN[active_tw]
-        ui.render_pull_quote("Terugweg", str(info["titel"]), str(info["beschrijving"]), border_color=ui.GREEN)
+        ui.render_pull_quote("Terugweg", str(info["titel"]), str(info["beschrijving"]), border_color=ui.SAPPHIRE)
     elif active_hr:
         info = fd.HUISREGELS[active_hr]
         ui.render_pull_quote(
             f"Huisregel {active_hr} · {info['rol']}",
             info["titel"],
             f"{info['tekst']} (Reden: {info['reden']})",
-            border_color=ui.BLUEPRINT,
+            border_color=ui.VIOLET,
+        )
+    else:
+        ui.render_pull_quote(
+            "Overzicht · Alle processtappen",
+            "Standaardproces (hoofdroute + alle zijtakken)",
+            "Kies hierboven A t/m H of open 'Filters & lagen' om een uitzondering, terugweg of huisregel scherp te markeren.",
+            border_color=ui.ACCENT,
         )
 
     svg_view = build_svg(
@@ -286,6 +384,10 @@ if active_page == "01 Flowchart":
         focus_main_route=focus_main,
         show_wat_als_box=False,
     )
+    with f_exp:
+        with st.popover("Exporteren", width="stretch"):
+            _frag_export_op1(active_wa, active_tw, active_hr, show_roles, svg_view)
+
     components.html(render_interactive_svg_html(svg_view, height_px=710), height=710, scrolling=False)
 
     with st.expander("Naslag: Huisregels (H1–H9), Terugwegen, Randvoorwaarden & Zelfcheck"):
@@ -304,31 +406,128 @@ if active_page == "01 Flowchart":
         decisions = [n for n in fd.NODES if n.shape == "decision"]
         st.caption(f"Modeldekking: {len(fd.NODES)} stappen · {len(decisions)} beslisruiten (elk 2 uitgangen + beslisser) · H1–H9 · A–H · 4 terugwegen.")
 
-    with export_pop:
-        pdf1_bytes = build_pdf_bytes(
-            highlight_wat_als=active_wa,
-            highlight_terugweg=active_tw,
-            highlight_huisregel=active_hr,
-            show_role_colors=show_roles,
-        )
-        st.download_button("A3 PDF (Brightspace)", data=pdf1_bytes, file_name="opdracht1_flowchart_tafelfabriek.pdf", mime="application/pdf", width="stretch")
-        st.download_button("SVG-bestand", data=svg_view.encode("utf-8"), file_name="opdracht1_flowchart_tafelfabriek.svg", mime="image/svg+xml", width="stretch")
-
 
 # ======================================================================
 # VIEW 2 · OPDRACHT 2: SWIMLANE & ROUTE
 # ======================================================================
-elif active_page == "02 Swimlane & Route":
-    sub2_pick = st.segmented_control(
-        "Onderdeel Opdracht 2",
-        options=["2A · Swimlane & Rollen", "2B · Te late order", "2C · Tweede order & Huisregel"],
-        default=st.session_state["sub2_last"],
-        label_visibility="collapsed",
-        key="op2_sub_nav",
+@st.fragment
+def _frag_export_op2(
+    o1: d2.OrderRecord,
+    valid_rows: list[d3.RoundOrderRow],
+    default_o2: str,
+    swim_svg: str,
+) -> None:
+    if st.button("PDF voorbereiden", key="op2_prep_pdf", width="stretch"):
+        st.session_state["op2_pdf_ready"] = True
+    if st.session_state.get("op2_pdf_ready"):
+        o2_id_now = st.session_state.get("op2_o2_choice", default_o2)
+        o2_row_now = next((r for r in valid_rows if r.order_id == o2_id_now), valid_rows[0])
+        o2_now = d3.round_row_to_order_record(o2_row_now)
+        sc_id_now = st.session_state.get("op2_scenario", "H2_geen_stapel")
+        pdf2_bytes = _cached_pdf_op2(
+            json.dumps(asdict(o1), sort_keys=True),
+            json.dumps(asdict(o2_now), sort_keys=True),
+            sc_id_now,
+            st.session_state["op2_ceo_zin"],
+            st.session_state["op2_voorspelling"],
+        )
+        st.download_button(
+            "Download Opdracht 2 PDF (4 pag. A3)",
+            data=pdf2_bytes,
+            file_name="opdracht2_swimlane_en_route.pdf",
+            mime="application/pdf",
+            width="stretch",
+        )
+    st.download_button(
+        "Swimlane SVG",
+        data=swim_svg.encode("utf-8"),
+        file_name="opdracht2_swimlane_tafelfabriek.svg",
+        mime="image/svg+xml",
+        width="stretch",
     )
-    if sub2_pick is not None:
-        st.session_state["sub2_last"] = sub2_pick
-    active_sub2 = st.session_state["sub2_last"]
+
+
+@st.fragment
+def _frag_op2_2c_part1(
+    valid_ids: list[str],
+    valid_rows: list[d3.RoundOrderRow],
+    o1: d2.OrderRecord,
+    default_o2: str,
+) -> None:
+    ui.render_section_head("Onderdeel 2C · Deel 1", "Een tweede order die anders liep (spoedorder of afkeur)")
+    o2_id = st.session_state.get("op2_o2_choice", default_o2)
+    if o2_id not in valid_ids:
+        o2_id = default_o2
+    c2_left, c2_right = st.columns([7, 4], gap="large")
+    with c2_left:
+        o2_id = st.selectbox(
+            "Kies tweede order uit Ronde-data",
+            options=valid_ids,
+            index=valid_ids.index(o2_id),
+            key="op2_o2_choice",
+        )
+        o2_row = next(r for r in valid_rows if r.order_id == o2_id)
+        o2 = d3.round_row_to_order_record(o2_row)
+        st.plotly_chart(v2.build_timeline_plotly(o2, height=340), width="stretch")
+    with c2_right:
+        a2 = d2.analyze_order(o2)
+        cmp = d2.compare_orders_lanes(o1, o2)
+        ui.render_stat_strip(
+            [
+                ("Doorlooptijd", f"{a2['doorlooptijd']} min", f"{a2['bezig_pct']}% bezig"),
+                ("Overdrachten", f"{cmp['order2_overdrachten']}", f"vs {cmp['order1_overdrachten']} bij {o1.order_id}"),
+            ]
+        )
+        ui.render_pull_quote("Wat komt erbij?", "; ".join(cmp["komt_erbij"]), border_color=ui.SAPPHIRE)
+        ui.render_pull_quote("Wat valt weg t.o.v. Order 1?", "; ".join(cmp["valt_weg"]), border_color=ui.BERRY)
+
+
+@st.fragment
+def _frag_op2_2c_part2(o1: d2.OrderRecord) -> None:
+    ui.render_section_head("Onderdeel 2C · Deel 2", "Verander één huisregel en voorspel het effect op Order 1")
+    sc_keys = list(d2.RULE_SCENARIOS.keys())
+    sc_id = st.session_state.get("op2_scenario", "H2_geen_stapel")
+    if sc_id not in sc_keys:
+        sc_id = sc_keys[0]
+    sc_id = st.selectbox(
+        "Kies huisregel om te veranderen",
+        options=sc_keys,
+        index=sc_keys.index(sc_id),
+        format_func=lambda k: d2.RULE_SCENARIOS[k].titel,
+        key="op2_scenario",
+    )
+    sc = d2.RULE_SCENARIOS[sc_id]
+    voorsp_sig = (sc_id, o1.order_id, o1.geleverd)
+    if st.session_state.get("op2_voorsp_sig") != voorsp_sig or "op2_voorspelling" not in st.session_state:
+        st.session_state["op2_voorspelling"] = sc.voorspelling_fn(o1)
+        st.session_state["op2_voorsp_sig"] = voorsp_sig
+
+    mini_svg = v2.build_rule_change_svg(sc_id)
+    st.markdown(f'<div style="border:1px solid {ui.BORDER}; border-radius:6px; padding:10px; background:{ui.SURFACE}; margin-bottom:0.8rem;">{mini_svg}</div>', unsafe_allow_html=True)
+
+    p_left, p_right = st.columns([4, 7], gap="large")
+    with p_left:
+        ui.render_pull_quote(f"Voorspelling ({sc.huisregel}) vóór het rekenen", st.session_state["op2_voorspelling"], sc.overdrachten_delta, border_color=ui.BLUEPRINT)
+        st.text_area("Bewerk voorspelling:", height=95, key="op2_voorspelling")
+    with p_right:
+        pred_o1 = sc.predict_order_fn(o1)
+        st.plotly_chart(v2.build_prediction_comparison_plotly(o1, pred_o1, sc.huisregel), width="stretch")
+
+
+@st.fragment
+def _view_opdracht2(round_rows: list[d3.RoundOrderRow], dataset_label: str) -> None:
+    n2_left, n2_exp = st.columns([8.5, 1.5], vertical_alignment="center")
+    with n2_left:
+        sub2_pick = st.segmented_control(
+            "Onderdeel Opdracht 2",
+            options=["2A · Swimlane & Rollen", "2B · Te late order", "2C · Tweede order & Huisregel"],
+            default=st.session_state["sub2_last"],
+            label_visibility="collapsed",
+            key="op2_sub_nav",
+        )
+        if sub2_pick is not None:
+            st.session_state["sub2_last"] = sub2_pick
+        active_sub2 = st.session_state["sub2_last"]
 
     valid_rows = [r for r in round_rows if r.heeft_papiertje and r.vrijgave is not None]
     valid_ids = [r.order_id for r in valid_rows]
@@ -338,15 +537,10 @@ elif active_page == "02 Swimlane & Route":
     o1_id = st.session_state.get("op2_o1_choice", default_o1)
     if o1_id not in valid_ids:
         o1_id = default_o1
-    o2_id = st.session_state.get("op2_o2_choice", default_o2)
-    if o2_id not in valid_ids:
-        o2_id = default_o2
     sc_id = st.session_state.get("op2_scenario", "H2_geen_stapel")
 
     o1_row = next(r for r in valid_rows if r.order_id == o1_id)
-    o2_row = next(r for r in valid_rows if r.order_id == o2_id)
     o1 = d3.round_row_to_order_record(o1_row)
-    o2 = d3.round_row_to_order_record(o2_row)
     a1 = d2.analyze_order(o1)
     sc = d2.RULE_SCENARIOS[sc_id]
 
@@ -360,7 +554,6 @@ elif active_page == "02 Swimlane & Route":
         st.session_state["op2_voorspelling"] = sc.voorspelling_fn(o1)
         st.session_state["op2_voorsp_sig"] = voorsp_sig
 
-    # Zelfs als user nog niet op 2A was: zorg dat swim_svg altijd bestaat voor export
     calm_swim = st.session_state.get("op2_calm", True)
     type_pill = st.session_state.get("op2_type_pill")
     swim_svg = v2.build_swimlane_svg(filter_handoff_type=type_pill, calm_mode=calm_swim)
@@ -407,130 +600,68 @@ elif active_page == "02 Swimlane & Route":
             st.text_input("Bewerk CEO-zin:", key="op2_ceo_zin")
 
     else:
-        ui.render_section_head("Onderdeel 2C · Deel 1", "Een tweede order die anders liep (spoedorder of afkeur)")
-        c2_left, c2_right = st.columns([7, 4], gap="large")
-        with c2_left:
-            st.selectbox(
-                "Kies tweede order uit Ronde-data",
-                options=valid_ids,
-                index=valid_ids.index(o2_id),
-                key="op2_o2_choice",
-            )
-            st.plotly_chart(v2.build_timeline_plotly(o2, height=340), width="stretch")
-        with c2_right:
-            a2 = d2.analyze_order(o2)
-            cmp = d2.compare_orders_lanes(o1, o2)
-            ui.render_stat_strip(
-                [
-                    ("Doorlooptijd", f"{a2['doorlooptijd']} min", f"{a2['bezig_pct']}% bezig"),
-                    ("Overdrachten", f"{cmp['order2_overdrachten']}", f"vs {cmp['order1_overdrachten']} bij {o1.order_id}"),
-                ]
-            )
-            ui.render_pull_quote("Wat komt erbij?", "; ".join(cmp["komt_erbij"]), border_color=ui.GREEN)
-            ui.render_pull_quote("Wat valt weg t.o.v. Order 1?", "; ".join(cmp["valt_weg"]), border_color=ui.AMBER)
-
+        _frag_op2_2c_part1(valid_ids, valid_rows, o1, default_o2)
         st.divider()
-        ui.render_section_head("Onderdeel 2C · Deel 2", "Verander één huisregel en voorspel het effect op Order 1")
-        st.selectbox(
-            "Kies huisregel om te veranderen",
-            options=list(d2.RULE_SCENARIOS.keys()),
-            index=list(d2.RULE_SCENARIOS.keys()).index(sc_id),
-            format_func=lambda k: d2.RULE_SCENARIOS[k].titel,
-            key="op2_scenario",
-        )
-        mini_svg = v2.build_rule_change_svg(sc_id)
-        st.markdown(f'<div style="border:1px solid {ui.BORDER}; border-radius:6px; padding:10px; background:{ui.SURFACE}; margin-bottom:0.8rem;">{mini_svg}</div>', unsafe_allow_html=True)
+        _frag_op2_2c_part2(o1)
 
-        p_left, p_right = st.columns([4, 7], gap="large")
-        with p_left:
-            ui.render_pull_quote(f"Voorspelling ({sc.huisregel}) vóór het rekenen", st.session_state["op2_voorspelling"], sc.overdrachten_delta, border_color=ui.BLUEPRINT)
-            st.text_area("Bewerk voorspelling:", height=95, key="op2_voorspelling")
-        with p_right:
-            pred_o1 = sc.predict_order_fn(o1)
-            st.plotly_chart(v2.build_prediction_comparison_plotly(o1, pred_o1, sc.huisregel), width="stretch")
-
-    with export_pop:
-        pdf2_bytes = build_opdracht2_pdf_bytes(
-            order1=o1,
-            order2=o2,
-            scenario_id=sc_id,
-            ceo_zin=st.session_state["op2_ceo_zin"],
-            voorspelling_tekst=st.session_state["op2_voorspelling"],
-        )
-        st.download_button("Opdracht 2 PDF (4 pag. A3)", data=pdf2_bytes, file_name="opdracht2_swimlane_en_route.pdf", mime="application/pdf", width="stretch")
-        st.download_button("Swimlane SVG", data=swim_svg.encode("utf-8"), file_name="opdracht2_swimlane_tafelfabriek.svg", mime="image/svg+xml", width="stretch")
+    with n2_exp:
+        with st.popover("Exporteren", width="stretch"):
+            _frag_export_op2(o1, valid_rows, default_o2, swim_svg)
 
 
 # ======================================================================
 # VIEW 3 · OPDRACHT 3: REPLAY (DIGITALE SCHADUW)
 # ======================================================================
-elif active_page == "03 Replay":
-    eventlog = d3.generate_eventlog(round_rows, include_zero_duration=False)
-    auto_title = d3.generate_conclusion_title(round_rows, eventlog)
-
-    title_sig = (st.session_state["shared_round_sig"], len(eventlog), auto_title)
-    if st.session_state.get("op3_title_sig") != title_sig or "op3_title" not in st.session_state:
-        st.session_state["op3_title"] = auto_title
-        st.session_state["op3_title_sig"] = title_sig
-
-    ui.render_section_head(
-        f"Digitale schaduw · {dataset_label}",
-        st.session_state["op3_title"],
+@st.fragment
+def _frag_export_op3(
+    round_rows: list[d3.RoundOrderRow],
+    eventlog: list[d3.EventLogRow],
+    k: int,
+    default_order_id: str,
+    dataset_label: str,
+) -> None:
+    if st.button("PDF voorbereiden", key="op3_prep_pdf", width="stretch"):
+        st.session_state["op3_pdf_ready"] = True
+    if st.session_state.get("op3_pdf_ready"):
+        sel_now = st.session_state.get("op3_sel_order", default_order_id)
+        rows_json = json.dumps([asdict(r) for r in round_rows], sort_keys=True)
+        pdf3_bytes = _cached_pdf_op3(
+            rows_json,
+            int(st.session_state.get("op3_klok", k)),
+            sel_now,
+            dataset_label,
+            st.session_state["op3_title"],
+        )
+        st.download_button(
+            "Download Opdracht 3 PDF (3 pag. A3)",
+            data=pdf3_bytes,
+            file_name="opdracht3_replay_en_eventlog.pdf",
+            mime="application/pdf",
+            width="stretch",
+        )
+    csv3_bytes = d3.eventlog_to_csv_bytes(eventlog)
+    st.download_button(
+        "Eventlog CSV (Excel / Power BI)",
+        data=csv3_bytes,
+        file_name=f"opdracht3_eventlog_{st.session_state['shared_fab']}_R{st.session_state['shared_ronde']}.csv",
+        mime="text/csv",
+        width="stretch",
     )
 
-    # Instrumentbalk: klokdisplay + slider + 3 live cijfers
-    c_clk, c_sldr, c_btns, c_stats = st.columns([1.2, 3.6, 1.8, 4.4], vertical_alignment="center")
-    with c_btns:
-        b1, b2, b3 = st.columns(3)
-        if b1.button("+1", width="stretch"):
-            st.session_state["op3_klok"] = min(25, int(st.session_state["op3_klok"]) + 1)
-        if b2.button("-1", width="stretch"):
-            st.session_state["op3_klok"] = max(0, int(st.session_state["op3_klok"]) - 1)
-        if b3.button("25", width="stretch"):
-            st.session_state["op3_klok"] = 25
-    with c_sldr:
-        k = int(st.slider("Klokstand (25 naar 0)", min_value=0, max_value=25, key="op3_klok"))
-    with c_clk:
-        st.markdown(
-            f'<div class="tf-clock-box"><div class="tf-clock-label">Klokstand</div>'
-            f'<div class="tf-clock-num">{k:02d}</div></div>',
-            unsafe_allow_html=True,
-        )
 
-    board_rows = d3.board_at_clock(eventlog, k)
-    wait_rows = d3.wait_time_by_step(eventlog)
-    cfd_rows = d3.cumulative_flow(round_rows)
-    perf = d3.delivery_performance(round_rows)
-    breakdown = d3.scenario_breakdown(round_rows, eventlog)
-    util_rows = d3.station_utilization(eventlog)
-
-    bezig_nu = sum(int(r["bezig"]) for r in board_rows)
-    wacht_nu = sum(int(r["wachten"]) for r in board_rows)
-    geleverd_nu = next((c["geleverd"] for c in cfd_rows if c["klok"] == k), 0)
-    top_wait = wait_rows[0] if wait_rows else {"Stap": "-", "Wachttijd_min": 0}
-
-    with c_stats:
-        ui.render_stat_strip(
-            [
-                ("Bezig nu", f"{bezig_nu}", "orders"),
-                ("Wachtend nu", f"{wacht_nu}", "orders"),
-                ("Geleverd t/m nu", f"{geleverd_nu}", "klantorders"),
-            ]
-        )
-
+@st.fragment
+def _frag_op3_verdieping(
+    round_rows: list[d3.RoundOrderRow],
+    eventlog: list[d3.EventLogRow],
+    k: int,
+    wait_rows: list[dict],
+    cfd_rows: list[dict],
+    perf: dict,
+    breakdown: list[dict],
+    util_rows: list[dict],
+    default_order_id: str,
+) -> None:
     order_ids = [r.order_id for r in round_rows]
-    sel_order_id = st.session_state.get("op3_sel_order", order_ids[min(1, len(order_ids) - 1)] if order_ids else "")
-    if sel_order_id not in order_ids and order_ids:
-        sel_order_id = order_ids[0]
-
-    # Hoofdpodium: Bord (links) + Gantt 2D (rechts)
-    col_board, col_gantt = st.columns([5, 7], gap="medium")
-    with col_board:
-        st.plotly_chart(v3.build_board_plotly(board_rows, k), width="stretch")
-    with col_gantt:
-        st.plotly_chart(v3.build_gantt_all_orders_plotly(round_rows, eventlog, k, selected_order=sel_order_id), width="stretch")
-
-    # Verdiepingskeuze via segmented_control (1 heldere verdieping per keer)
     sub3_pick = st.segmented_control(
         "Verdieping",
         options=["Order & Wachttijden", "Extra inzichten", "Eventlog"],
@@ -543,6 +674,9 @@ elif active_page == "03 Replay":
     active_sub3 = st.session_state["sub3_last"]
 
     if active_sub3 == "Order & Wachttijden":
+        sel_order_id = st.session_state.get("op3_sel_order", default_order_id)
+        if sel_order_id not in order_ids and order_ids:
+            sel_order_id = order_ids[0]
         o_pick_col, o_stat_col = st.columns([3, 7], vertical_alignment="center")
         with o_pick_col:
             sel_order_id = st.selectbox(
@@ -596,6 +730,10 @@ elif active_page == "03 Replay":
         ]
         st.dataframe(ev_dicts, width="stretch", hide_index=True)
 
+
+@st.fragment
+def _frag_op3_conclusie(top_wait: dict, default_order_id: str, perf: dict) -> None:
+    sel_order_id = st.session_state.get("op3_sel_order", default_order_id)
     with st.expander("Conclusietitel aanpassen & spiekbriefje 1-minuut schermopname"):
         st.text_input("Conclusietitel (geeft de conclusie, niet het onderwerp):", key="op3_title")
         st.markdown(
@@ -604,34 +742,94 @@ elif active_page == "03 Replay":
             f"3. **Order & Extra:** Kies `{sel_order_id}` en laat bij Extra inzichten het netto resultaat (€ {perf['netto']:.0f}) zien."
         )
 
-    with export_pop:
-        pdf3_bytes = build_opdracht3_pdf_bytes(
-            order_rows=round_rows,
-            k=k,
-            selected_order_id=sel_order_id,
-            dataset_label=dataset_label,
-            conclusie_titel=st.session_state["op3_title"],
+
+@st.fragment
+def _view_opdracht3(round_rows: list[d3.RoundOrderRow], dataset_label: str) -> None:
+    eventlog = d3.generate_eventlog(round_rows, include_zero_duration=False)
+    auto_title = d3.generate_conclusion_title(round_rows, eventlog)
+
+    title_sig = (st.session_state["shared_round_sig"], len(eventlog), auto_title)
+    if st.session_state.get("op3_title_sig") != title_sig or "op3_title" not in st.session_state:
+        st.session_state["op3_title"] = auto_title
+        st.session_state["op3_title_sig"] = title_sig
+
+    h3_left, h3_exp = st.columns([8.5, 1.5], vertical_alignment="center")
+    with h3_left:
+        ui.render_section_head(
+            f"Digitale schaduw · {dataset_label}",
+            st.session_state["op3_title"],
         )
-        csv3_bytes = d3.eventlog_to_csv_bytes(eventlog)
-        st.download_button("Opdracht 3 PDF (3 pag. A3)", data=pdf3_bytes, file_name="opdracht3_replay_en_eventlog.pdf", mime="application/pdf", width="stretch")
-        st.download_button(
-            "Eventlog CSV (Excel / Power BI)",
-            data=csv3_bytes,
-            file_name=f"opdracht3_eventlog_{st.session_state['shared_fab']}_R{st.session_state['shared_ronde']}.csv",
-            mime="text/csv",
-            width="stretch",
+
+    # Instrumentbalk: klokdisplay + slider + 3 live cijfers
+    c_clk, c_sldr, c_btns, c_stats = st.columns([1.2, 3.6, 1.8, 4.4], vertical_alignment="center")
+    with c_btns:
+        b1, b2, b3 = st.columns(3)
+        b1.button("+1", on_click=_step_clock, args=(1,), width="stretch")
+        b2.button("-1", on_click=_step_clock, args=(-1,), width="stretch")
+        b3.button("25", on_click=_set_clock, args=(25,), width="stretch")
+    with c_sldr:
+        k = int(st.slider("Klokstand (25 naar 0)", min_value=0, max_value=25, key="op3_klok"))
+    with c_clk:
+        st.markdown(
+            f'<div class="tf-clock-box"><div class="tf-clock-label">Klokstand</div>'
+            f'<div class="tf-clock-num">{k:02d}</div></div>',
+            unsafe_allow_html=True,
         )
+
+    board_rows = d3.board_at_clock(eventlog, k)
+    wait_rows = d3.wait_time_by_step(eventlog)
+    cfd_rows = d3.cumulative_flow(round_rows)
+    perf = d3.delivery_performance(round_rows)
+    breakdown = d3.scenario_breakdown(round_rows, eventlog)
+    util_rows = d3.station_utilization(eventlog)
+
+    bezig_nu = sum(int(r["bezig"]) for r in board_rows)
+    wacht_nu = sum(int(r["wachten"]) for r in board_rows)
+    geleverd_nu = next((c["geleverd"] for c in cfd_rows if c["klok"] == k), 0)
+    top_wait = wait_rows[0] if wait_rows else {"Stap": "-", "Wachttijd_min": 0}
+
+    with c_stats:
+        ui.render_stat_strip(
+            [
+                ("Bezig nu", f"{bezig_nu}", "orders"),
+                ("Wachtend nu", f"{wacht_nu}", "orders"),
+                ("Geleverd t/m nu", f"{geleverd_nu}", "klantorders"),
+            ]
+        )
+
+    order_ids = [r.order_id for r in round_rows]
+    default_order_id = order_ids[min(1, len(order_ids) - 1)] if order_ids else ""
+    sel_order_id = st.session_state.get("op3_sel_order", default_order_id)
+    if sel_order_id not in order_ids and order_ids:
+        sel_order_id = order_ids[0]
+
+    with h3_exp:
+        with st.popover("Exporteren", width="stretch"):
+            _frag_export_op3(round_rows, eventlog, k, sel_order_id, dataset_label)
+
+    # Hoofdpodium: Bord (links) + Gantt 2D (rechts)
+    col_board, col_gantt = st.columns([5, 7], gap="medium")
+    with col_board:
+        st.plotly_chart(v3.build_board_plotly(board_rows, k), width="stretch")
+    with col_gantt:
+        st.plotly_chart(v3.build_gantt_all_orders_plotly(round_rows, eventlog, k, selected_order=sel_order_id), width="stretch")
+
+    _frag_op3_verdieping(round_rows, eventlog, k, wait_rows, cfd_rows, perf, breakdown, util_rows, default_order_id)
+    _frag_op3_conclusie(top_wait, default_order_id, perf)
 
 
 # ======================================================================
 # VIEW 4 · RONDE-DATA (CENTRALE INVOER VOOR OPDRACHT 2 & 3)
 # ======================================================================
-else:
-    ui.render_section_head(
-        "Centrale bron",
-        f"Onze Ronde · {dataset_label}",
-        "Vul hier één keer de 9 kloktijden van jullie orderpapiertjes in (klok 25 naar 0). Zowel Opdracht 2 als Opdracht 3 werkt direct op deze data.",
-    )
+@st.fragment
+def _view_ronde_data(dataset_label: str) -> None:
+    h4_left, h4_exp = st.columns([8.5, 1.5], vertical_alignment="center")
+    with h4_left:
+        ui.render_section_head(
+            "Centrale bron",
+            f"Onze Ronde · {dataset_label}",
+            "Vul hier één keer de 9 kloktijden van jullie orderpapiertjes in (klok 25 naar 0). Zowel Opdracht 2 als Opdracht 3 werkt direct op deze data.",
+        )
 
     b_col1, b_col2, b_col3 = st.columns([4, 2, 2], vertical_alignment="bottom")
     with b_col1:
@@ -652,7 +850,24 @@ else:
         sb_fab = "F1"
         sb_ronde = 1
 
-    _init_shared_round(round_source, sb_fab, int(sb_ronde))
+    new_sig = (round_source, sb_fab, int(sb_ronde))
+    if st.session_state.get("shared_round_sig") != new_sig:
+        _init_shared_round(round_source, sb_fab, int(sb_ronde))
+        st.rerun()
+
+    with h4_exp:
+        with st.popover("Exporteren", width="stretch"):
+            evs_now = d3.generate_eventlog(
+                _compact_df_to_rows(st.session_state["shared_round_df"], st.session_state["shared_round_meta"]),
+                include_zero_duration=False,
+            )
+            st.download_button(
+                "Eventlog CSV (Excel / Power BI)",
+                data=d3.eventlog_to_csv_bytes(evs_now),
+                file_name=f"opdracht3_eventlog_{sb_fab}_R{sb_ronde}.csv",
+                mime="text/csv",
+                width="stretch",
+            )
 
     edited_df = st.data_editor(
         st.session_state["shared_round_df"],
@@ -662,7 +877,7 @@ else:
     )
     if not edited_df.equals(st.session_state["shared_round_df"]):
         st.session_state["shared_round_df"] = edited_df
-        st.rerun()
+        st.rerun(scope="fragment")
 
     with st.expander("+ Herstelorder (-H1) toevoegen na afkeur"):
         fresh_rows = _compact_df_to_rows(st.session_state["shared_round_df"], st.session_state["shared_round_meta"])
@@ -711,14 +926,17 @@ else:
                     "is_herstel": True,
                 }
                 st.session_state["shared_round_df"] = _rows_to_compact_df(fresh_rows)
-                st.rerun()
+                st.rerun(scope="fragment")
 
-    with export_pop:
-        evs_now = d3.generate_eventlog(_compact_df_to_rows(st.session_state["shared_round_df"], st.session_state["shared_round_meta"]), include_zero_duration=False)
-        st.download_button(
-            "Eventlog CSV (Excel / Power BI)",
-            data=d3.eventlog_to_csv_bytes(evs_now),
-            file_name=f"opdracht3_eventlog_{sb_fab}_R{sb_ronde}.csv",
-            mime="text/csv",
-            width="stretch",
-        )
+
+# ======================================================================
+# PAGINA-DISPATCHER
+# ======================================================================
+if active_page == "01 Flowchart":
+    _view_flowchart()
+elif active_page == "02 Swimlane & Route":
+    _view_opdracht2(round_rows, dataset_label)
+elif active_page == "03 Replay":
+    _view_opdracht3(round_rows, dataset_label)
+else:
+    _view_ronde_data(dataset_label)

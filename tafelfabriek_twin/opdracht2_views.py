@@ -27,7 +27,7 @@ def _render_swim_header() -> str:
         "Opdracht 2A · Swimlane-diagram van De Tafelfabriek (10 rollen &amp; 24 overdrachten)</text>",
         '<text x="36" y="62" font-family="Inter, Helvetica, Arial, sans-serif" '
         'font-size="12.5" font-weight="500" fill="#475569">'
-        "Oranje banen = Klant &amp; Kantoor · Blauwe banen = Fabrieksvloer · "
+        "Paarse banen = Klant &amp; Kantoor · Blauwe banen = Fabrieksvloer · "
         "Elke pijl die van baan wisselt is een gemarkeerde overdracht (O1 t/m O24) met wat er overgaat</text>",
         '<text x="36" y="84" font-family="Inter, Helvetica, Arial, sans-serif" '
         'font-size="11.5" font-weight="700" fill="#1E3A8A">'
@@ -40,9 +40,9 @@ def _render_swim_header() -> str:
     ly = 24
     types = [
         ("product", "Product (stenen / tafels)", "#1B4965", False),
-        ("orderpapiertje", "Orderpapiertje / kaart", "#B45309", True),
+        ("orderpapiertje", "Orderpapiertje / kaart", "#6D28D9", True),
         ("bon", "Herstelbon / bestelbon", "#DC2626", True),
-        ("vraag", "Vraag / belofte / status", "#7E22CE", True),
+        ("vraag", "Vraag / belofte / status", "#0369A1", True),
     ]
     for idx, (htype, label, col, dashed) in enumerate(types):
         rx = lx + (idx % 2) * 280
@@ -114,13 +114,13 @@ def build_swimlane_svg(
             <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#1B4965"/>
           </marker>
           <marker id="sw-arrow-orderpapiertje" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#B45309"/>
+            <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#6D28D9"/>
           </marker>
           <marker id="sw-arrow-bon" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#DC2626"/>
           </marker>
           <marker id="sw-arrow-vraag" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#7E22CE"/>
+            <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#0369A1"/>
           </marker>
           <marker id="sw-arrow-internal" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
             <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
@@ -170,17 +170,23 @@ def build_swimlane_svg(
             if highlight_rule in n.huisregels:
                 active_node_ids.add(n.id)
 
-    edge_labels_svg: List[str] = []
+    inactive_edges: List[str] = []
+    active_edges: List[str] = []
+    inactive_labels: List[str] = []
+    active_labels: List[str] = []
     for e in d2.SWIM_EDGES:
         if is_filter:
             active = e.id in active_edge_ids
-            opacity = "1.0" if active else "0.16"
+            edge_opacity = "1.0" if active else "0.38"
+            lbl_opacity = "1.0" if active else "0.55"
         elif use_calm and e.id in _CALM_DIM_EDGES:
             active = False
-            opacity = "0.14"
+            edge_opacity = "0.38"
+            lbl_opacity = "0.55"
         else:
             active = True
-            opacity = "1.0"
+            edge_opacity = "1.0"
+            lbl_opacity = "1.0"
         is_handoff = bool(e.handoff_id)
 
         if e.id in SWIM_SPOED_EDGES:
@@ -198,10 +204,14 @@ def build_swimlane_svg(
 
         dash = ' stroke-dasharray="7,4"' if e.flow_type == "informatie" else ""
         pts_str = " ".join(f"{px},{py}" for px, py in e.points)
-        svg_parts.append(
+        edge_svg = (
             f'<polyline points="{pts_str}" fill="none" stroke="{color}" stroke-width="{sw}"'
-            f'{dash} stroke-linejoin="round" marker-end="{marker}" opacity="{opacity}"/>'
+            f'{dash} stroke-linejoin="round" marker-end="{marker}" opacity="{edge_opacity}"/>'
         )
+        if active:
+            active_edges.append(edge_svg)
+        else:
+            inactive_edges.append(edge_svg)
 
         lx, ly = e.label_pos
         est_w = max(36.0, len(e.label) * 5.8 + 14.0)
@@ -217,8 +227,8 @@ def build_swimlane_svg(
             border = "#CBD5E1"
             fg = "#334155"
             bw_border = "0.9"
-        edge_labels_svg.append(
-            f'<g opacity="{opacity}">'
+        lbl_svg = (
+            f'<g opacity="{lbl_opacity}">'
             f'<rect x="{lx - est_w / 2:.1f}" y="{ly - 9:.1f}" width="{est_w:.1f}" height="18" '
             f'rx="5" fill="{bg}" stroke="{border}" stroke-width="{bw_border}"/>'
             f'<text x="{lx:.1f}" y="{ly + 3.2:.1f}" text-anchor="middle" '
@@ -226,15 +236,24 @@ def build_swimlane_svg(
             f'fill="{fg}">{_esc(e.label)}</text>'
             f"</g>"
         )
+        if active:
+            active_labels.append(lbl_svg)
+        else:
+            inactive_labels.append(lbl_svg)
+
+    svg_parts.extend(inactive_edges)
+    svg_parts.extend(active_edges)
 
     # Nodes (hergebruik shape renderer van flowchart_svg via adapter-object)
+    inactive_nodes: List[str] = []
+    active_nodes: List[str] = []
     for n in d2.SWIM_NODES:
         if is_filter:
             active = n.id in active_node_ids
-            opacity = "1.0" if active else "0.22"
+            opacity = "1.0" if active else "0.60"
         elif use_calm and n.id in _CALM_DIM_NODES:
             active = False
-            opacity = "0.25"
+            opacity = "0.60"
         else:
             active = True
             opacity = "1.0"
@@ -266,44 +285,52 @@ def build_swimlane_svg(
             "detail": n.detail,
         }
         data_attr = _esc(json.dumps(payload, ensure_ascii=False))
-        svg_parts.append(f'<g class="flow-node" data-info="{data_attr}" opacity="{opacity}">')
-        svg_parts.append(fs._render_shape_svg(adapter, fill, stroke, sw))
+        node_parts = [f'<g class="flow-node" data-info="{data_attr}" opacity="{opacity}">']
+        node_parts.append(fs._render_shape_svg(adapter, fill, stroke, sw))
         text_cy = n.y + n.h * (0.65 if n.shape == "stock" else (0.55 if n.shape == "queue" else 0.50))
         font_sz = 10.0 if n.shape in ("decision", "stock") else 10.6
-        svg_parts.append(fs._render_multiline_text(n.label, n.x + n.w / 2.0, text_cy, font_sz, font_sz + 2.0))
+        node_parts.append(fs._render_multiline_text(n.label, n.x + n.w / 2.0, text_cy, font_sz, font_sz + 2.0))
 
         if n.huisregels:
             h_txt = ",".join(n.huisregels)
             bw = max(24.0, len(h_txt) * 6.5 + 10.0)
-            svg_parts.append(fs._render_badge_pill(n.x + n.w - bw - 3, n.y - 7, h_txt, "#1E3A8A"))
+            node_parts.append(fs._render_badge_pill(n.x + n.w - bw - 3, n.y - 7, h_txt, "#1E3A8A"))
 
         if n.shape == "decision" and n.decider:
             dec_lbl = f"Beslist: {n.decider}"
             dw = max(78.0, len(dec_lbl) * 5.2 + 12.0)
-            svg_parts.append(
+            node_parts.append(
                 f'<rect x="{n.x + n.w / 2 - dw / 2:.1f}" y="{n.y + n.h - 4:.1f}" '
-                f'width="{dw:.1f}" height="14" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="0.9"/>'
+                f'width="{dw:.1f}" height="14" rx="4" fill="#EDE9FE" stroke="#7C3AED" stroke-width="0.9"/>'
                 f'<text x="{n.x + n.w / 2:.1f}" y="{n.y + n.h + 6:.1f}" text-anchor="middle" '
-                f'font-family="sans-serif" font-size="8.4" font-weight="700" fill="#92400E">'
+                f'font-family="sans-serif" font-size="8.4" font-weight="700" fill="#4C1D95">'
                 f'{_esc(dec_lbl)}</text>'
             )
 
         if n.id == "s_zaag_stock":
             for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
-                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#334155", "#FFFFFF", "#1E293B")]
             ):
                 kx = n.x + n.w / 2 - 32 + ci * 22
                 ky = n.y + n.h - 10
-                svg_parts.append(
+                node_parts.append(
                     f'<rect x="{kx:.1f}" y="{ky:.1f}" width="19" height="15" rx="3" '
                     f'fill="{bg_c}" stroke="{brd_c}" stroke-width="1.1"/>'
                     f'<text x="{kx + 9.5:.1f}" y="{ky + 10.8:.1f}" text-anchor="middle" '
                     f'font-family="sans-serif" font-size="9" font-weight="800" fill="{fg_c}">{kl_lbl}</text>'
                 )
 
-        svg_parts.append("</g>")
+        node_parts.append("</g>")
+        node_svg = "\n".join(node_parts)
+        if active:
+            active_nodes.append(node_svg)
+        else:
+            inactive_nodes.append(node_svg)
 
-    svg_parts.extend(edge_labels_svg)
+    svg_parts.extend(inactive_nodes)
+    svg_parts.extend(active_nodes)
+    svg_parts.extend(inactive_labels)
+    svg_parts.extend(active_labels)
 
     # Footerbalk
     svg_parts.append(
@@ -366,7 +393,7 @@ def build_rule_change_svg(scenario_id: str) -> str:
             p1 = (sx + sw, sy + sh / 2)
             p2 = (dx, dy + dh / 2)
             mid_x = (p1[0] + p2[0]) / 2
-            col = "#1B4965" if ftype == "product" else "#B45309"
+            col = "#1B4965" if ftype == "product" else "#6D28D9"
             dash = ' stroke-dasharray="6,3"' if ftype == "informatie" else ""
             out.append(
                 f'<polyline points="{p1[0]:.1f},{p1[1]:.1f} {mid_x:.1f},{p1[1]:.1f} {mid_x:.1f},{p2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}" '
@@ -392,8 +419,8 @@ def build_rule_change_svg(scenario_id: str) -> str:
         f'<text x="16" y="24" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#0F172A">'
         f'Swimlane-wijziging: {_esc(sc.titel)}</text>',
     ]
-    parts.extend(_draw_panel(sc.before_steps, sc.before_arrows, 14, 38, w - 28, f"VOOR (huidige huisregel {sc.huisregel})", "#B45309", "#FFFBEB"))
-    parts.extend(_draw_panel(sc.after_steps, sc.after_arrows, 14, 240, w - 28, f"NA (aangepaste huisregel {sc.huisregel})", "#15803D", "#F0FDF4"))
+    parts.extend(_draw_panel(sc.before_steps, sc.before_arrows, 14, 38, w - 28, f"VOOR (huidige huisregel {sc.huisregel})", "#9D174D", "#FDF2F8"))
+    parts.extend(_draw_panel(sc.after_steps, sc.after_arrows, 14, 240, w - 28, f"NA (aangepaste huisregel {sc.huisregel})", "#1E40AF", "#EFF6FF"))
     parts.append("</svg>")
     return "\n".join(parts)
 
@@ -413,7 +440,7 @@ def _add_order_bars_to_fig(
     wachten_added = False
 
     for s in steps:
-        color = "#2A6F4E" if s.soort == "bezig" else "#C97A16"
+        color = "#1E40AF" if s.soort == "bezig" else "#BE185D"
         # Op aftellende as [25, 0] loopt balk van begin_klok naar eind_klok
         x0 = s.begin_klok
         x1 = s.eind_klok

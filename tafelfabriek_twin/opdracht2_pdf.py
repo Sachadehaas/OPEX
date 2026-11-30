@@ -37,12 +37,12 @@ def _draw_timeline_vector(
     c.drawString(x + 12, y_bot + h - 18, title)
 
     # Legenda rechtsboven in grafiek
-    c.setFillColor(_hex("#2E9E5B"))
+    c.setFillColor(_hex("#1E40AF"))
     c.rect(x + w - 122, y_bot + h - 19, 9, 7, stroke=0, fill=1)
     c.setFillColor(_hex("#334155"))
     c.setFont("Helvetica", 7.2)
     c.drawString(x + w - 110, y_bot + h - 18, "bezig")
-    c.setFillColor(_hex("#F59E0B"))
+    c.setFillColor(_hex("#BE185D"))
     c.rect(x + w - 72, y_bot + h - 19, 9, 7, stroke=0, fill=1)
     c.setFillColor(_hex("#334155"))
     c.drawString(x + w - 60, y_bot + h - 18, "wachten")
@@ -87,7 +87,7 @@ def _draw_timeline_vector(
         bx0 = kx(s.begin_klok)
         bx1 = kx(s.eind_klok)
         bw = max(1.8, bx1 - bx0)
-        col = _hex("#2E9E5B" if s.soort == "bezig" else "#F59E0B")
+        col = _hex("#1E40AF" if s.soort == "bezig" else "#BE185D")
         c.setFillColor(col)
         c.rect(bx0, yc - bar_h / 2.0, bw, bar_h, stroke=0, fill=1)
         if s.duur > 0:
@@ -190,7 +190,7 @@ def _draw_mini_swimlane_pdf(
             p1 = (sx + bw, sy + bh / 2.0)
             p2 = (dx, dy + dh / 2.0)
             mid_x = (p1[0] + p2[0]) / 2.0
-            col = _hex("#1B4965" if ftype == "product" else "#B45309")
+            col = _hex("#1B4965" if ftype == "product" else "#6D28D9")
             c.setStrokeColor(col)
             c.setLineWidth(1.1)
             if ftype == "informatie":
@@ -213,8 +213,8 @@ def _draw_mini_swimlane_pdf(
             c.setFillColor(col)
             c.drawCentredString(mid_x, ly - 1.5, albl)
 
-    _panel(sc.before_steps, sc.before_arrows, x + 12, y_bot + 10, f"VOOR (huidige regel {sc.huisregel})", "#B45309", "#FFFBEB")
-    _panel(sc.after_steps, sc.after_arrows, x + 24 + panel_w, y_bot + 10, f"NA (gewijzigde regel {sc.huisregel})", "#15803D", "#F0FDF4")
+    _panel(sc.before_steps, sc.before_arrows, x + 12, y_bot + 10, f"VOOR (huidige regel {sc.huisregel})", "#9D174D", "#FDF2F8")
+    _panel(sc.after_steps, sc.after_arrows, x + 24 + panel_w, y_bot + 10, f"NA (gewijzigde regel {sc.huisregel})", "#1E40AF", "#EFF6FF")
     c.restoreState()
 
 
@@ -270,7 +270,7 @@ def build_opdracht2_pdf_bytes(
     c.drawString(tx(36), ty(38), "Opdracht 2A - Swimlane-diagram van De Tafelfabriek (10 rollen & 24 overdrachten)")
     c.setFillColor(_hex("#475569"))
     c.setFont("Helvetica", 6.0)
-    c.drawString(tx(36), ty(58), "Oranje banen = Klant & Kantoor · Blauwe banen = Fabrieksvloer · Elke baanwissel is een gemarkeerde overdracht (O1 t/m O24)")
+    c.drawString(tx(36), ty(58), "Paarse banen = Klant & Kantoor · Blauwe banen = Fabrieksvloer · Elke baanwissel is een gemarkeerde overdracht (O1 t/m O24)")
     c.setFillColor(_hex("#1E3A8A"))
     c.setFont("Helvetica-Bold", 5.5)
     c.drawString(tx(36), ty(80), "Overdrachttypen:  product  |  orderpapiertje  |  bon (herstelbon/bestelbon)  |  vraag  |  ROOD = spoedlijn [D: H2, H4, H6]")
@@ -353,16 +353,16 @@ def build_opdracht2_pdf_bytes(
             dec_lbl = f"Beslist: {n.decider}"
             c.setFont("Helvetica-Bold", 4.0)
             dw = max(36.0, c.stringWidth(dec_lbl, "Helvetica-Bold", 4.0) + 5.0)
-            c.setFillColor(_hex("#FEF3C7"))
-            c.setStrokeColor(_hex("#D97706"))
+            c.setFillColor(_hex("#EDE9FE"))
+            c.setStrokeColor(_hex("#7C3AED"))
             c.setLineWidth(0.45)
             c.roundRect(tx(n.x + n.w / 2.0) - dw / 2.0, ty(n.y + n.h + 10), dw, 6.8, 2, stroke=1, fill=1)
-            c.setFillColor(_hex("#92400E"))
+            c.setFillColor(_hex("#4C1D95"))
             c.drawCentredString(tx(n.x + n.w / 2.0), ty(n.y + n.h + 10) + 2.0, dec_lbl)
 
         if n.id == "s_zaag_stock":
             for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
-                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#334155", "#FFFFFF", "#1E293B")]
             ):
                 kx = tx(n.x + n.w / 2 - 32 + ci * 22)
                 ky_top = ty(n.y + n.h - 10)
@@ -507,7 +507,7 @@ def build_opdracht2_pdf_bytes(
     c.setFillColor(colors.white)
     c.setStrokeColor(_hex("#CBD5E1"))
     c.roundRect(28, 30, col_w, page_h - 418, 6, stroke=1, fill=1)
-    c.setFillColor(_hex("#9A5420"))
+    c.setFillColor(_hex("#2B4C8C"))
     c.setFont("Helvetica-Bold", 11)
     c.drawString(42, page_h - 404, "Analyse 2B (antwoorden op de vragen)")
     qa_lines = [
@@ -527,11 +527,11 @@ def build_opdracht2_pdf_bytes(
         y_q -= 4
 
     # CEO-zin callout
-    c.setFillColor(_hex("#FFF7ED"))
-    c.setStrokeColor(_hex("#EA580C"))
+    c.setFillColor(_hex("#FDF2F8"))
+    c.setStrokeColor(_hex("#BE185D"))
     c.setLineWidth(1.0)
     c.roundRect(42, 46, col_w - 28, 78, 5, stroke=1, fill=1)
-    c.setFillColor(_hex("#9A3412"))
+    c.setFillColor(_hex("#831843"))
     c.setFont("Helvetica-Bold", 9.2)
     c.drawString(54, 108, "Eén zin aan de CEO:")
     c.setFillColor(_hex("#0F172A"))

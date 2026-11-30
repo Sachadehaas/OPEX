@@ -15,11 +15,12 @@ BORDER = "#DDD6CC"
 GRID = "#EAE3D9"
 INK = "#1C242B"
 MUTED = "#5E6870"
-ACCENT = "#9A5420"
-GREEN = "#2A6F4E"
-AMBER = "#C97A16"
+ACCENT = "#2B4C8C"
+SAPPHIRE = "#1E40AF"
+BERRY = "#BE185D"
+VIOLET = "#6D28D9"
 BLUEPRINT = "#1E3A5F"
-CRIMSON = "#B83227"
+CRIMSON = "#B91C1C"
 
 
 def _esc(text: str) -> str:
@@ -40,8 +41,14 @@ def inject_studio_css() -> None:
 
   /* Verberg standaard zijbalk voor maximale tekentafel-breedte */
   [data-testid="stSidebar"],
-  [data-testid="collapsedControl"] {{
+  [data-testid="collapsedControl"],
+  [data-testid="stDecoration"] {{
     display: none !important;
+  }}
+
+  [data-testid="stHeader"] {{
+    background: rgba(246, 243, 238, 0.92) !important;
+    backdrop-filter: blur(6px);
   }}
 
   .stApp {{
@@ -50,7 +57,7 @@ def inject_studio_css() -> None:
 
   .block-container {{
     max-width: 1480px;
-    padding-top: 1.1rem;
+    padding-top: 3.8rem !important;
     padding-bottom: 2.5rem;
     padding-left: 2rem;
     padding-right: 2rem;
@@ -161,6 +168,7 @@ def inject_studio_css() -> None:
     border-radius: 0 6px 6px 0;
     padding: 0.85rem 1.1rem;
     margin: 0.45rem 0 0.9rem 0;
+    min-height: 4.3rem;
   }}
   .tf-pull-quote .tf-pq-text {{
     font-size: 0.97rem;

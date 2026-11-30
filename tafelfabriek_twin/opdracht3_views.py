@@ -27,7 +27,7 @@ def build_board_plotly(board_rows: List[Dict[str, object]], k: int) -> go.Figure
             x=bezig_vals,
             name="bezig",
             orientation="h",
-            marker_color=ui.GREEN,
+            marker_color=ui.SAPPHIRE,
             text=[str(v) if v > 0 else "" for v in bezig_vals],
             textposition="inside",
             customdata=bezig_txt,
@@ -40,7 +40,7 @@ def build_board_plotly(board_rows: List[Dict[str, object]], k: int) -> go.Figure
             x=wacht_vals,
             name="wachten",
             orientation="h",
-            marker_color=ui.AMBER,
+            marker_color=ui.BERRY,
             text=[str(v) if v > 0 else "" for v in wacht_vals],
             textposition="inside",
             customdata=wacht_txt,
@@ -70,7 +70,7 @@ def build_gantt_all_orders_plotly(
     k: int,
     selected_order: Optional[str] = None,
 ) -> go.Figure:
-    """De Gantt (opdracht 2D): alle orders onder elkaar, groen=bezig, oranje=wachten, lijn bij klokstand k."""
+    """De Gantt (opdracht 2D): alle orders onder elkaar, blauw=bezig, magenta=wachten, lijn bij klokstand k."""
     fig = go.Figure()
     order_ids = [r.order_id for r in order_rows]
     ev_by_order: Dict[str, List[d3.EventLogRow]] = {}
@@ -85,7 +85,7 @@ def build_gantt_all_orders_plotly(
         for ev in evs:
             if ev.Duur <= 0:
                 continue
-            col = ui.GREEN if ev.Soort == "bezig" else ui.AMBER
+            col = ui.SAPPHIRE if ev.Soort == "bezig" else ui.BERRY
             show_leg = False
             if ev.Soort == "bezig" and not bezig_leg:
                 show_leg = True
@@ -179,7 +179,7 @@ def build_single_order_route_plotly(
         bezig_leg = False
         wacht_leg = False
         for ev in order_events:
-            col = ui.GREEN if ev.Soort == "bezig" else ui.AMBER
+            col = ui.SAPPHIRE if ev.Soort == "bezig" else ui.BERRY
             show_leg = False
             if ev.Soort == "bezig" and not bezig_leg:
                 show_leg = True
@@ -248,7 +248,7 @@ def build_wait_ranking_plotly(wait_rows: List[Dict[str, object]]) -> go.Figure:
             y=[r["Stap"] for r in rev],
             x=[int(r["Wachttijd_min"]) for r in rev],
             orientation="h",
-            marker_color=ui.AMBER,
+            marker_color=ui.BERRY,
             text=[f"{r['Wachttijd_min']} min ({r['Aandeel_pct']}%)" for r in rev],
             textposition="outside",
             hovertemplate="<b>%{y}</b><br>Totale wachttijd: %{x} min<extra></extra>",
@@ -287,9 +287,9 @@ def build_cfd_plotly(cfd_rows: List[Dict[str, int]], k: int) -> go.Figure:
             y=[r["geleverd"] for r in cfd_rows],
             mode="lines+markers",
             name="Orders geleverd",
-            line=dict(color=ui.GREEN, width=2.4),
+            line=dict(color=ui.SAPPHIRE, width=2.4),
             fill="tonexty",
-            fillcolor="rgba(201, 122, 22, 0.16)",
+            fillcolor="rgba(190, 24, 93, 0.14)",
         )
     )
     fig.add_vline(x=k, line_color=ui.INK, line_dash="dash", line_width=1.6, annotation_text=f"klok {k}")
@@ -312,7 +312,7 @@ def build_delivery_outcome_plotly(perf: Dict[str, object]) -> go.Figure:
     counts = perf["counts"]
     labels = ["Op tijd", "Te laat", "Niet geleverd (boete 25%)", "Geen papiertje"]
     vals = [int(counts[lbl]) for lbl in labels]
-    cols = [ui.GREEN, ui.AMBER, ui.CRIMSON, "#9CA3AF"]
+    cols = [ui.SAPPHIRE, ui.BERRY, ui.CRIMSON, "#9CA3AF"]
 
     fig = go.Figure(
         go.Bar(
@@ -357,7 +357,7 @@ def build_rush_vs_normal_plotly(breakdown_rows: List[Dict[str, object]]) -> go.F
             name="Gem. wachttijd (min)",
             x=cats,
             y=[float(r["Gem_wachttijd"]) for r in breakdown_rows],
-            marker_color=ui.AMBER,
+            marker_color=ui.BERRY,
             text=[f"{r['Gem_wachttijd']}m" for r in breakdown_rows],
             textposition="outside",
         )
@@ -382,8 +382,8 @@ def build_utilization_plotly(util_rows: List[Dict[str, object]]) -> go.Figure:
     rev = list(reversed(util_rows))
     stations = [r["Station"] for r in rev]
     fig = go.Figure()
-    fig.add_trace(go.Bar(y=stations, x=[float(r["Bezig_pct"]) for r in rev], name="Bezig (%)", orientation="h", marker_color=ui.GREEN))
-    fig.add_trace(go.Bar(y=stations, x=[float(r["Wachten_pct"]) for r in rev], name="Wachten (%)", orientation="h", marker_color=ui.AMBER))
+    fig.add_trace(go.Bar(y=stations, x=[float(r["Bezig_pct"]) for r in rev], name="Bezig (%)", orientation="h", marker_color=ui.SAPPHIRE))
+    fig.add_trace(go.Bar(y=stations, x=[float(r["Wachten_pct"]) for r in rev], name="Wachten (%)", orientation="h", marker_color=ui.BERRY))
     fig.add_trace(go.Bar(y=stations, x=[float(r["Leeg_pct"]) for r in rev], name="Leeg (%)", orientation="h", marker_color=ui.GRID))
     fig.update_layout(
         title=dict(text="Bezetting per station (25 minuten)", font=dict(size=13.5, color=ui.INK)),

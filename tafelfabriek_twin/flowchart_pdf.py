@@ -224,8 +224,8 @@ def build_pdf_bytes(
     c.drawString(tx(lx), ty(38), "VORMEN & PIJLEN:")
 
     # 1. Start/Eind
-    c.setFillColor(_hex("#F1E3D3"))
-    c.setStrokeColor(_hex("#9A5420"))
+    c.setFillColor(_hex("#E0E7FF"))
+    c.setStrokeColor(_hex("#3730A3"))
     c.roundRect(tx(lx + 120), ty(ly + 24), 64 * scale, 22 * scale, 5, stroke=1, fill=1)
     c.setFillColor(_hex("#1F2A33"))
     c.setFont("Helvetica-Bold", 4.6)
@@ -239,8 +239,8 @@ def build_pdf_bytes(
     c.drawCentredString(tx(lx + 230), ty(ly + 16), "Activiteit")
 
     # 3. Beslissing
-    c.setFillColor(_hex("#FFFBEB"))
-    c.setStrokeColor(_hex("#B45309"))
+    c.setFillColor(_hex("#F5F3FF"))
+    c.setStrokeColor(_hex("#6D28D9"))
     p = c.beginPath()
     p.moveTo(tx(lx + 314), ty(ly))
     p.lineTo(tx(lx + 354), ty(ly + 13))
@@ -260,8 +260,8 @@ def build_pdf_bytes(
     c.drawCentredString(tx(lx + 400), ty(ly + 17), "Wachtrij")
 
     # 5. Voorraad
-    c.setFillColor(_hex("#ECFDF5"))
-    c.setStrokeColor(_hex("#047857"))
+    c.setFillColor(_hex("#E0F2FE"))
+    c.setStrokeColor(_hex("#0369A1"))
     p = c.beginPath()
     p.moveTo(tx(lx + 478), ty(ly))
     p.lineTo(tx(lx + 510), ty(ly + 25))
@@ -288,13 +288,13 @@ def build_pdf_bytes(
     c.setFont("Helvetica-Bold", 5.0)
     c.drawString(tx(lx + 59), ty(ly2 + 13), "Productstroom")
 
-    c.setStrokeColor(_hex("#B45309"))
+    c.setStrokeColor(_hex("#6D28D9"))
     c.setDash(4, 2.5)
     c.setLineWidth(1.1)
     c.line(tx(lx + 165), ty(ly2 + 10), tx(lx + 213), ty(ly2 + 10))
     c.setDash()
-    _draw_arrowhead(c, (tx(lx + 165), ty(ly2 + 10)), (tx(lx + 217), ty(ly2 + 10)), _hex("#B45309"), size=4.2)
-    c.setFillColor(_hex("#B45309"))
+    _draw_arrowhead(c, (tx(lx + 165), ty(ly2 + 10)), (tx(lx + 217), ty(ly2 + 10)), _hex("#6D28D9"), size=4.2)
+    c.setFillColor(_hex("#6D28D9"))
     c.drawString(tx(lx + 224), ty(ly2 + 13), "Informatiestroom")
 
     c.setStrokeColor(_hex("#DC2626"))
@@ -308,7 +308,7 @@ def build_pdf_bytes(
     c.setFillColor(_hex("#334155"))
     c.setFont("Helvetica", 5.0)
     c.drawString(tx(lx + 562), ty(ly2 + 13), "Huisregel")
-    _draw_pill_pdf(c, tx(lx + 635), ty(ly2 + 1), "A-H", "#C2410C")
+    _draw_pill_pdf(c, tx(lx + 635), ty(ly2 + 1), "A-H", "#BE185D")
     c.setFillColor(_hex("#334155"))
     c.drawString(tx(lx + 676), ty(ly2 + 13), "Wat-als")
 
@@ -324,7 +324,7 @@ def build_pdf_bytes(
     c.setFillColor(_hex("#334155"))
     c.drawString(tx(1874), ty(56), "T1 Product -> Klant (+ stenen retour R11)  ·  T2 Getekend papier -> Vak Geleverd/Facturatie")
     c.drawString(tx(1874), ty(73), "T3 Statusvraag via Verkoop & Planning (H9)  ·  T4 Herstelbon na afkeur -> Vak In (H3)")
-    c.setFillColor(_hex("#047857"))
+    c.setFillColor(_hex("#3730A3"))
     c.setFont("Helvetica-Bold", 4.8)
     c.drawString(tx(1874), ty(89), "Rechts: Express-route [G] witte bijzettafels uit voorraad -> direct Verzendvak")
 
@@ -342,13 +342,13 @@ def build_pdf_bytes(
 
     # Express-strook rechts
     c.saveState()
-    c.setFillColor(_hex("#ECFDF5"))
-    c.setStrokeColor(_hex("#86EFAC"))
+    c.setFillColor(_hex("#EEF2FF"))
+    c.setStrokeColor(_hex("#818CF8"))
     c.setDash(3, 2)
     c.setLineWidth(0.8)
     c.roundRect(tx(2352), ty(1462), 112 * scale, 1338 * scale, 6, stroke=1, fill=1)
     c.setDash()
-    c.setFillColor(_hex("#047857"))
+    c.setFillColor(_hex("#3730A3"))
     c.setFont("Helvetica-Bold", 5.2)
     c.drawCentredString(tx(2408), ty(152), "EXPRESS")
     c.drawCentredString(tx(2408), ty(167), "VOORRAAD [G]")
@@ -376,22 +376,23 @@ def build_pdf_bytes(
     for idx, (code, desc) in enumerate(wat_als_items):
         ry = 1544 + idx * 20
         is_sel = highlight_wat_als == code
-        c.setFillColor(_hex("#EA580C" if is_sel else "#1E293B"))
+        c.setFillColor(_hex("#BE185D" if is_sel else "#1E293B"))
         c.roundRect(tx(1804), ty(ry + 4), 20 * scale, 15 * scale, 2, stroke=0, fill=1)
         c.setFillColor(colors.white)
         c.setFont("Helvetica-Bold", 5.0)
         c.drawCentredString(tx(1814), ty(ry), code)
-        c.setFillColor(_hex("#9A3412" if is_sel else "#334155"))
+        c.setFillColor(_hex("#831843" if is_sel else "#334155"))
         c.setFont("Helvetica-Bold" if is_sel else "Helvetica", 5.0)
         c.drawString(tx(1832), ty(ry), desc)
     c.restoreState()
 
-    # Edges
-    for e in fd.EDGES:
+    # Edges (inactieve eerst, actieve erboven)
+    ordered_edges = sorted(fd.EDGES, key=lambda e: 1 if ((not is_hl) or (e.id in hl_edges)) else 0)
+    for e in ordered_edges:
         active = (not is_hl) or (e.id in hl_edges)
-        alpha = 1.0 if active else 0.18
+        alpha = 1.0 if active else 0.38
         if is_hl and active:
-            col = _hex("#D9480F")
+            col = _hex("#BE185D")
             lw = 1.7
         elif e.id in SPOED_EDGES:
             col = _hex("#DC2626")
@@ -400,7 +401,7 @@ def build_pdf_bytes(
             col = _hex("#1B4965")
             lw = 1.25
         else:
-            col = _hex("#B45309")
+            col = _hex("#6D28D9")
             lw = 1.05
 
         c.saveState()
@@ -420,18 +421,19 @@ def build_pdf_bytes(
         _draw_arrowhead(c, pts_pdf[-2], pts_pdf[-1], col, size=4.6 if active else 3.8)
         c.restoreState()
 
-    # Nodes
-    for n in fd.NODES:
+    # Nodes (inactieve eerst, actieve erboven)
+    ordered_nodes = sorted(fd.NODES, key=lambda n: 1 if ((not is_hl) or (n.id in hl_nodes)) else 0)
+    for n in ordered_nodes:
         active = (not is_hl) or (n.id in hl_nodes)
-        alpha = 1.0 if active else 0.22
+        alpha = 1.0 if active else 0.60
         if show_role_colors:
             rc = fd.ROLE_COLORS.get(n.role, fd.ROLE_COLORS["Systeem"])
             fill_hex, stroke_hex = rc["fill"], rc["stroke"]
         else:
             fill_hex, stroke_hex = "#FFFFFF", "#1F2A33"
         if is_hl and active:
-            stroke_hex = "#D9480F"
-        sw = 1.5 if (is_hl and active) else 0.9
+            stroke_hex = "#BE185D"
+        sw = 1.8 if (is_hl and active) else 0.9
 
         c.saveState()
         c.setFillAlpha(alpha)
@@ -467,11 +469,11 @@ def build_pdf_bytes(
             dec_lbl = f"Beslist: {n.decider}"
             c.setFont("Helvetica-Bold", 4.2)
             dw = max(40.0, c.stringWidth(dec_lbl, "Helvetica-Bold", 4.2) + 6.0)
-            c.setFillColor(_hex("#FEF3C7"))
-            c.setStrokeColor(_hex("#D97706"))
+            c.setFillColor(_hex("#EDE9FE"))
+            c.setStrokeColor(_hex("#7C3AED"))
             c.setLineWidth(0.5)
             c.roundRect(tx(n.x + n.w / 2.0) - dw / 2.0, ty(n.y + n.h + 11), dw, 7.2, 2, stroke=1, fill=1)
-            c.setFillColor(_hex("#92400E"))
+            c.setFillColor(_hex("#4C1D95"))
             c.drawCentredString(tx(n.x + n.w / 2.0), ty(n.y + n.h + 11) + 2.1, dec_lbl)
 
         # Huisregel + Randvoorwaarde + Wat-als badges
@@ -490,11 +492,11 @@ def build_pdf_bytes(
 
         if n.wat_als:
             wa_txt = ",".join(n.wat_als)
-            _draw_pill_pdf(c, tx(n.x + 4), ty(n.y + n.h - 10), wa_txt, "#C2410C", font_size=4.5)
+            _draw_pill_pdf(c, tx(n.x + 4), ty(n.y + n.h - 10), wa_txt, "#BE185D", font_size=4.5)
 
         if n.id == "stock_grondstof":
             for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
-                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#334155", "#FFFFFF", "#1E293B")]
             ):
                 kx = tx(n.x + n.w / 2 - 32 + ci * 22)
                 ky_top = ty(n.y + n.h - 10)
@@ -508,10 +510,10 @@ def build_pdf_bytes(
 
         c.restoreState()
 
-    # Edge labels bovenop
-    for e in fd.EDGES:
+    # Edge labels bovenop (inactieve eerst, actieve erboven)
+    for e in ordered_edges:
         active = (not is_hl) or (e.id in hl_edges)
-        alpha = 1.0 if active else 0.18
+        alpha = 1.0 if active else 0.55
         lx, ly = e.label_pos
         c.saveState()
         c.setFillAlpha(alpha)
@@ -520,13 +522,13 @@ def build_pdf_bytes(
         lw = max(16.0, c.stringWidth(e.label, "Helvetica-Bold", 4.5) + 6.0)
         lh = 8.4
         if is_hl and active:
-            bg, st, fg = "#FFF7ED", "#EA580C", "#9A3412"
+            bg, st, fg = "#FDF2F8", "#BE185D", "#831843"
         elif e.id in SPOED_EDGES:
             bg, st, fg = "#FEF2F2", "#DC2626", "#B91C1C"
         elif e.flow_type == "product":
             bg, st, fg = "#FFFFFF", "#CBD5E1", "#0F172A"
         else:
-            bg, st, fg = "#FFFFFF", "#FDE68A", "#92400E"
+            bg, st, fg = "#FFFFFF", "#DDD6FE", "#5B21B6"
         c.setFillColor(_hex(bg))
         c.setStrokeColor(_hex(st))
         c.setLineWidth(0.5)
@@ -554,7 +556,7 @@ def build_pdf_bytes(
     col1_x = 30
     col1_w = 555
     y_cur = page_h - 80
-    c.setFillColor(_hex("#9A5420"))
+    c.setFillColor(_hex("#2B4C8C"))
     c.setFont("Helvetica-Bold", 11.5)
     c.drawString(col1_x, y_cur, "1. Wat-als uitzonderingen (A t/m H)")
     y_cur -= 14
@@ -567,7 +569,7 @@ def build_pdf_bytes(
         c.setLineWidth(0.7)
         c.roundRect(col1_x, y_cur - box_h, col1_w, box_h, 5, stroke=1, fill=1)
 
-        c.setFillColor(_hex("#C2410C"))
+        c.setFillColor(_hex("#BE185D"))
         c.roundRect(col1_x + 8, y_cur - 22, 22, 15, 3, stroke=0, fill=1)
         c.setFillColor(colors.white)
         c.setFont("Helvetica-Bold", 9.5)
@@ -622,7 +624,7 @@ def build_pdf_bytes(
 
     # 4 Terugwegen rechtsonder
     y_cur -= 8
-    c.setFillColor(_hex("#166534"))
+    c.setFillColor(_hex("#3730A3"))
     c.setFont("Helvetica-Bold", 11.5)
     c.drawString(col2_x, y_cur, "3. De vier terugwegen")
     y_cur -= 14
@@ -631,11 +633,11 @@ def build_pdf_bytes(
         lines = _wrap_text(str(info["beschrijving"]), "Helvetica", 7.8, col2_w - 48, c)
         box_h = 19 + len(lines) * 9.8
         c.setFillColor(colors.white)
-        c.setStrokeColor(_hex("#B7DEC9"))
+        c.setStrokeColor(_hex("#C7D2FE"))
         c.setLineWidth(0.8)
         c.roundRect(col2_x, y_cur - box_h, col2_w, box_h, 5, stroke=1, fill=1)
 
-        c.setFillColor(_hex("#166534"))
+        c.setFillColor(_hex("#3730A3"))
         c.roundRect(col2_x + 8, y_cur - 19, 24, 13, 3, stroke=0, fill=1)
         c.setFillColor(colors.white)
         c.setFont("Helvetica-Bold", 8.2)

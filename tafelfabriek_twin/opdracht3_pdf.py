@@ -35,12 +35,12 @@ def _draw_board_vector(
     c.drawString(x + 14, y_bot + h - 20, f"Het bord bij klokstand {k}: waar staan de orders?")
 
     # Legenda
-    c.setFillColor(_hex("#2E9E5B"))
+    c.setFillColor(_hex("#1E40AF"))
     c.rect(x + w - 125, y_bot + h - 21, 9, 8, stroke=0, fill=1)
     c.setFillColor(_hex("#334155"))
     c.setFont("Helvetica", 7.5)
     c.drawString(x + w - 113, y_bot + h - 20, "bezig")
-    c.setFillColor(_hex("#F59E0B"))
+    c.setFillColor(_hex("#BE185D"))
     c.rect(x + w - 74, y_bot + h - 21, 9, 8, stroke=0, fill=1)
     c.setFillColor(_hex("#334155"))
     c.drawString(x + w - 62, y_bot + h - 20, "wachten")
@@ -78,13 +78,13 @@ def _draw_board_vector(
         bw = (b_cnt / max_x) * pw
         ww = (w_cnt / max_x) * pw
         if b_cnt > 0:
-            c.setFillColor(_hex("#2E9E5B"))
+            c.setFillColor(_hex("#1E40AF"))
             c.rect(px, yc - bar_h / 2.0, bw, bar_h, stroke=0, fill=1)
             c.setFillColor(colors.white)
             c.setFont("Helvetica-Bold", 7.5)
             c.drawCentredString(px + bw / 2.0, yc - 2.5, str(b_cnt))
         if w_cnt > 0:
-            c.setFillColor(_hex("#F59E0B"))
+            c.setFillColor(_hex("#BE185D"))
             c.rect(px + bw, yc - bar_h / 2.0, ww, bar_h, stroke=0, fill=1)
             c.setFillColor(colors.white)
             c.setFont("Helvetica-Bold", 7.5)
@@ -160,7 +160,7 @@ def _draw_gantt_vector(
                 continue
             bx0 = kx(ev.Begin_klok)
             bx1 = kx(ev.Eind_klok)
-            col = _hex("#2E9E5B" if ev.Soort == "bezig" else "#F59E0B")
+            col = _hex("#1E40AF" if ev.Soort == "bezig" else "#BE185D")
             c.setFillColor(col)
             c.rect(bx0, yc - bar_h / 2.0, max(1.5, bx1 - bx0), bar_h, stroke=0, fill=1)
 
@@ -207,7 +207,7 @@ def _draw_wait_ranking_vector(
         c.drawRightString(px - 6, yc - 2.3, str(r["Stap"]))
         val = int(r["Wachttijd_min"])
         bw = (val / max_w) * pw
-        c.setFillColor(_hex("#F59E0B"))
+        c.setFillColor(_hex("#BE185D"))
         c.rect(px, yc - bar_h / 2.0, bw, bar_h, stroke=0, fill=1)
         c.setFillColor(_hex("#334155"))
         c.setFont("Helvetica-Bold", 7.2)
@@ -262,7 +262,7 @@ def _draw_single_route_vector(
         bx0 = kx(ev.Begin_klok)
         bx1 = kx(ev.Eind_klok)
         bw = max(1.6, bx1 - bx0)
-        col = _hex("#2E9E5B" if ev.Soort == "bezig" else "#F59E0B")
+        col = _hex("#1E40AF" if ev.Soort == "bezig" else "#BE185D")
         c.setFillColor(col)
         c.rect(bx0, yc - bar_h / 2.0, bw, bar_h, stroke=0, fill=1)
         if ev.Duur > 0:
@@ -334,7 +334,7 @@ def _draw_cfd_vector(
     c.drawPath(p, stroke=1, fill=0)
 
     # Lijn geleverd
-    c.setStrokeColor(_hex("#2E9E5B"))
+    c.setStrokeColor(_hex("#1E40AF"))
     c.setLineWidth(1.6)
     p2 = c.beginPath()
     p2.moveTo(kx(cfd_rows[0]["klok"]), ky(cfd_rows[0]["geleverd"]))
@@ -349,7 +349,7 @@ def _draw_cfd_vector(
     c.setFont("Helvetica-Bold", 6.8)
     c.setFillColor(_hex("#1D4ED8"))
     c.drawString(px + 6, py_top - 8, "— Binnen")
-    c.setFillColor(_hex("#2E9E5B"))
+    c.setFillColor(_hex("#1E40AF"))
     c.drawString(px + 54, py_top - 8, "— Geleverd")
     c.restoreState()
 
@@ -373,8 +373,8 @@ def _draw_perf_vector(
 
     counts = perf["counts"]
     items = [
-        ("Op tijd", int(counts["Op tijd"]), "#2E9E5B"),
-        ("Te laat", int(counts["Te laat"]), "#F59E0B"),
+        ("Op tijd", int(counts["Op tijd"]), "#1E40AF"),
+        ("Te laat", int(counts["Te laat"]), "#BE185D"),
         ("Niet gel.", int(counts["Niet geleverd (boete 25%)"]), "#DC2626"),
         ("Geen pap.", int(counts["Geen papiertje"]), "#94A3B8"),
     ]
@@ -576,7 +576,7 @@ def build_opdracht3_pdf_bytes(
             cx_cur = bx
             for idx_c, ((_, cw), val) in enumerate(zip(cols, vals)):
                 if idx_c == 7:
-                    c.setFillColor(_hex("#15803D" if val == "bezig" else "#B45309"))
+                    c.setFillColor(_hex("#1E40AF" if val == "bezig" else "#BE185D"))
                     c.setFont("Helvetica-Bold", 6.4)
                 else:
                     c.setFillColor(_hex("#1E293B"))

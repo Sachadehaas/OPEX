@@ -119,11 +119,11 @@ def _node_colors(node: fd.FlowNode, show_role_colors: bool) -> Tuple[str, str]:
         return rc["fill"], rc["stroke"]
     # Neutrale kleuren per vormtype
     shape_map = {
-        "start_end": ("#F1E3D3", "#9A5420"),
+        "start_end": ("#E0E7FF", "#3730A3"),
         "activity": ("#FFFFFF", "#1F2A33"),
-        "decision": ("#FFFBEB", "#B45309"),
+        "decision": ("#F5F3FF", "#6D28D9"),
         "queue": ("#EFF6FF", "#1D4ED8"),
-        "stock": ("#ECFDF5", "#047857"),
+        "stock": ("#E0F2FE", "#0369A1"),
         "document": ("#F8FAFC", "#475569"),
     }
     return shape_map.get(node.shape, ("#FFFFFF", "#1F2A33"))
@@ -264,7 +264,7 @@ def _render_header_and_legend() -> str:
     # 1. Start/Eind pil
     parts.append(
         f'<rect x="{lx + 120}" y="{ly + 2}" width="64" height="22" rx="11" '
-        f'fill="#F1E3D3" stroke="#9A5420" stroke-width="1.5"/>'
+        f'fill="#E0E7FF" stroke="#3730A3" stroke-width="1.5"/>'
         f'<text x="{lx + 152}" y="{ly + 16}" text-anchor="middle" font-family="sans-serif" '
         f'font-size="9.5" font-weight="700" fill="#1F2A33">Start/Eind</text>'
     )
@@ -278,7 +278,7 @@ def _render_header_and_legend() -> str:
     # 3. Beslissing
     parts.append(
         f'<polygon points="{lx + 314},{ly} {lx + 354},{ly + 13} {lx + 314},{ly + 26} {lx + 274},{ly + 13}" '
-        f'fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>'
+        f'fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.5"/>'
         f'<text x="{lx + 314}" y="{ly + 16}" text-anchor="middle" font-family="sans-serif" '
         f'font-size="9" font-weight="700" fill="#1F2A33">Beslissing</text>'
     )
@@ -294,7 +294,7 @@ def _render_header_and_legend() -> str:
     # 5. Voorraad (driehoek)
     parts.append(
         f'<polygon points="{lx + 478},{ly} {lx + 510},{ly + 25} {lx + 446},{ly + 25}" '
-        f'fill="#ECFDF5" stroke="#047857" stroke-width="1.4"/>'
+        f'fill="#E0F2FE" stroke="#0369A1" stroke-width="1.4"/>'
         f'<text x="{lx + 478}" y="{ly + 21}" text-anchor="middle" font-family="sans-serif" '
         f'font-size="8.5" font-weight="700" fill="#1F2A33">Voorr.</text>'
     )
@@ -317,9 +317,9 @@ def _render_header_and_legend() -> str:
     )
     parts.append(
         f'<line x1="{lx + 165}" y1="{ly2 + 10}" x2="{lx + 217}" y2="{ly2 + 10}" '
-        f'stroke="#B45309" stroke-width="2.2" stroke-dasharray="8,4" marker-end="url(#arrow-info)"/>'
+        f'stroke="#6D28D9" stroke-width="2.2" stroke-dasharray="8,4" marker-end="url(#arrow-info)"/>'
         f'<text x="{lx + 224}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
-        f'font-weight="700" fill="#B45309">Informatiestroom</text>'
+        f'font-weight="700" fill="#6D28D9">Informatiestroom</text>'
     )
     parts.append(
         f'<line x1="{lx + 345}" y1="{ly2 + 10}" x2="{lx + 397}" y2="{ly2 + 10}" '
@@ -332,7 +332,7 @@ def _render_header_and_legend() -> str:
         f'<text x="{lx + 562}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
         f'font-weight="600" fill="#334155">Huisregel</text>'
     )
-    parts.append(_render_badge_pill(lx + 635, ly2 + 2, "A-H", "#C2410C"))
+    parts.append(_render_badge_pill(lx + 635, ly2 + 2, "A-H", "#BE185D"))
     parts.append(
         f'<text x="{lx + 676}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
         f'font-weight="600" fill="#334155">Wat-als</text>'
@@ -347,7 +347,7 @@ def _render_header_and_legend() -> str:
         f'T1 Product -> Klant (+ stenen retour R11)  ·  T2 Getekend papier -> Vak Geleverd/Facturatie</text>'
         f'<text x="1874" y="74" font-family="sans-serif" font-size="10.5" fill="#334155">'
         f'T3 Statusvraag via Verkoop &amp; Planning (H9)  ·  T4 Herstelbon na afkeur -> Vak In (H3)</text>'
-        f'<text x="1874" y="90" font-family="sans-serif" font-size="10" font-weight="700" fill="#047857">'
+        f'<text x="1874" y="90" font-family="sans-serif" font-size="10" font-weight="700" fill="#3730A3">'
         f'Rechts: Express-route [G] witte bijzettafels uit voorraad -> direct Verzendvak</text>'
     )
 
@@ -383,19 +383,16 @@ def build_svg(
           </marker>
           <marker id="arrow-info" viewBox="0 0 10 10" refX="8.8" refY="5"
                   markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#B45309"/>
+            <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#6D28D9"/>
           </marker>
           <marker id="arrow-hl" viewBox="0 0 10 10" refX="8.8" refY="5"
                   markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#D9480F"/>
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#BE185D"/>
           </marker>
           <marker id="arrow-spoed" viewBox="0 0 10 10" refX="8.8" refY="5"
                   markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
             <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#DC2626"/>
           </marker>
-          <filter id="hl-glow" x="-12%" y="-12%" width="124%" height="124%">
-            <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#EA580C" flood-opacity="0.45"/>
-          </filter>
         </defs>
         """,
         _render_header_and_legend(),
@@ -415,11 +412,11 @@ def build_svg(
     # Express-strook achtergrond rechts
     svg_parts.append(
         '<rect x="2352" y="124" width="112" height="1338" rx="12" '
-        'fill="#ECFDF5" stroke="#86EFAC" stroke-width="1.5" stroke-dasharray="6,4"/>'
+        'fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="6,4"/>'
         '<text x="2408" y="152" text-anchor="middle" font-family="sans-serif" '
-        'font-size="11" font-weight="800" fill="#047857">EXPRESS</text>'
+        'font-size="11" font-weight="800" fill="#3730A3">EXPRESS</text>'
         '<text x="2408" y="167" text-anchor="middle" font-family="sans-serif" '
-        'font-size="10.5" font-weight="700" fill="#047857">VOORRAAD [G]</text>'
+        'font-size="10.5" font-weight="700" fill="#3730A3">VOORRAAD [G]</text>'
     )
 
     # Leeswijzer rechtsonder naast Band 4 (verborgen in rustige Streamlit-modus om herhaling te voorkomen)
@@ -443,8 +440,8 @@ def build_svg(
         for idx, (code, desc) in enumerate(wat_als_items):
             row_y = 1544 + idx * 20
             is_sel = highlight_wat_als == code
-            bg = "#EA580C" if is_sel else "#1E293B"
-            txt_col = "#9A3412" if is_sel else "#334155"
+            bg = "#BE185D" if is_sel else "#1E293B"
+            txt_col = "#831843" if is_sel else "#334155"
             fw = "800" if is_sel else "500"
             svg_parts.append(
                 f'<rect x="1804" y="{row_y - 12}" width="22" height="16" rx="4" fill="{bg}"/>'
@@ -454,20 +451,26 @@ def build_svg(
                 f'font-weight="{fw}" fill="{txt_col}">{_esc(desc)}</text>'
             )
 
-    # Edges eerst tekenen
-    edge_label_svgs = []
+    # Edges eerst tekenen (inactieve eerst, actieve erboven)
+    inactive_edge_svgs = []
+    active_edge_svgs = []
+    inactive_label_svgs = []
+    active_label_svgs = []
     for e in fd.EDGES:
         if is_hl:
             active = e.id in hl_edges
-            opacity = "1.0" if active else "0.18"
+            edge_opacity = "1.0" if active else "0.38"
+            lbl_opacity = "1.0" if active else "0.55"
         elif calm_dim:
             active = e.id in MAIN_ROUTE_EDGES
-            opacity = "1.0" if active else "0.26"
+            edge_opacity = "1.0" if active else "0.45"
+            lbl_opacity = "1.0" if active else "0.60"
         else:
             active = True
-            opacity = "1.0"
+            edge_opacity = "1.0"
+            lbl_opacity = "1.0"
         if is_hl and active:
-            color = "#D9480F"
+            color = "#BE185D"
             width = 3.8
             marker = "url(#arrow-hl)"
         elif e.id in SPOED_EDGES:
@@ -479,32 +482,36 @@ def build_svg(
             width = 2.6
             marker = "url(#arrow-product)"
         else:
-            color = "#B45309"
+            color = "#6D28D9"
             width = 2.2
             marker = "url(#arrow-info)"
 
         dash = ' stroke-dasharray="8,5"' if e.flow_type == "informatie" else ""
         pts_str = " ".join(f"{px},{py}" for px, py in e.points)
-        svg_parts.append(
+        edge_svg = (
             f'<polyline points="{pts_str}" fill="none" stroke="{color}" '
             f'stroke-width="{width}"{dash} stroke-linejoin="round" '
-            f'marker-end="{marker}" opacity="{opacity}"/>'
+            f'marker-end="{marker}" opacity="{edge_opacity}"/>'
         )
+        if active:
+            active_edge_svgs.append(edge_svg)
+        else:
+            inactive_edge_svgs.append(edge_svg)
 
         # Edge label pil
         lx, ly = e.label_pos
         lbl = e.label
         est_w = max(34.0, len(lbl) * 5.7 + 12.0)
         if is_hl and active:
-            lbl_bg, lbl_stroke, lbl_fg = "#FFF7ED", "#EA580C", "#9A3412"
+            lbl_bg, lbl_stroke, lbl_fg = "#FDF2F8", "#BE185D", "#831843"
         elif e.id in SPOED_EDGES:
             lbl_bg, lbl_stroke, lbl_fg = "#FEF2F2", "#DC2626", "#B91C1C"
         elif e.flow_type == "product":
             lbl_bg, lbl_stroke, lbl_fg = "#FFFFFF", "#CBD5E1", "#0F172A"
         else:
-            lbl_bg, lbl_stroke, lbl_fg = "#FFFFFF", "#FDE68A", "#92400E"
-        edge_label_svgs.append(
-            f'<g opacity="{opacity}">'
+            lbl_bg, lbl_stroke, lbl_fg = "#FFFFFF", "#DDD6FE", "#5B21B6"
+        lbl_svg = (
+            f'<g opacity="{lbl_opacity}">'
             f'<rect x="{lx - est_w / 2:.1f}" y="{ly - 9:.1f}" width="{est_w:.1f}" height="17" '
             f'rx="4" fill="{lbl_bg}" stroke="{lbl_stroke}" stroke-width="0.9"/>'
             f'<text x="{lx:.1f}" y="{ly + 2.8:.1f}" text-anchor="middle" '
@@ -512,23 +519,31 @@ def build_svg(
             f'font-weight="700" fill="{lbl_fg}">{_esc(lbl)}</text>'
             f"</g>"
         )
+        if active:
+            active_label_svgs.append(lbl_svg)
+        else:
+            inactive_label_svgs.append(lbl_svg)
 
-    # Nodes
+    svg_parts.extend(inactive_edge_svgs)
+    svg_parts.extend(active_edge_svgs)
+
+    # Nodes (inactieve eerst, actieve erboven)
+    inactive_node_svgs = []
+    active_node_svgs = []
     for n in fd.NODES:
         if is_hl:
             active = n.id in hl_nodes
-            opacity = "1.0" if active else "0.22"
+            opacity = "1.0" if active else "0.60"
         elif calm_dim:
             active = n.id in MAIN_ROUTE_NODES
-            opacity = "1.0" if active else "0.30"
+            opacity = "1.0" if active else "0.62"
         else:
             active = True
             opacity = "1.0"
         fill, stroke = _node_colors(n, show_role_colors=show_role_colors)
         sw = 3.2 if (is_hl and active) else 1.8
         if is_hl and active:
-            stroke = "#D9480F"
-        glow = ' filter="url(#hl-glow)"' if (is_hl and active) else ""
+            stroke = "#BE185D"
 
         tooltip_payload = {
             "id": n.id,
@@ -540,21 +555,27 @@ def build_svg(
             "detail": n.detail,
         }
         data_attr = _esc(json.dumps(tooltip_payload, ensure_ascii=False))
+        cls = "flow-node hl-active" if (is_hl and active) else "flow-node"
 
-        svg_parts.append(f'<g class="flow-node" data-info="{data_attr}" opacity="{opacity}"{glow}>')
-        svg_parts.append(_render_shape_svg(n, fill, stroke, sw))
+        node_parts = [
+            f'<g class="{cls}" data-x="{n.x}" data-y="{n.y}" data-w="{n.w}" data-h="{n.h}" '
+            f'data-info="{data_attr}" opacity="{opacity}">'
+        ]
+        if is_hl and active:
+            node_parts.append('<g opacity="0.30">' + _render_shape_svg(n, "none", "#DB2777", 9.5) + "</g>")
+        node_parts.append(_render_shape_svg(n, fill, stroke, sw))
 
         # Tekst in vorm (bij driehoek iets lager zetten)
         text_cy = n.y + n.h * (0.66 if n.shape == "stock" else (0.55 if n.shape == "queue" else 0.50))
         font_sz = 10.2 if n.shape in ("decision", "stock") else 11.0
         line_h = 12.2 if n.shape in ("decision", "stock") else 13.0
-        svg_parts.append(_render_multiline_text(n.label, n.x + n.w / 2.0, text_cy, font_sz, line_h))
+        node_parts.append(_render_multiline_text(n.label, n.x + n.w / 2.0, text_cy, font_sz, line_h))
 
         # Rol-tag linksboven bij activiteit/wachtrij/document
         if n.shape not in ("decision",):
             rc = fd.ROLE_COLORS.get(n.role, fd.ROLE_COLORS["Systeem"])
             role_w = max(44.0, len(n.role) * 5.8 + 10.0)
-            svg_parts.append(
+            node_parts.append(
                 f'<rect x="{n.x + 6:.1f}" y="{n.y - 8:.1f}" width="{role_w:.1f}" height="15" '
                 f'rx="4" fill="{rc["badge"]}" stroke="#FFFFFF" stroke-width="1"/>'
                 f'<text x="{n.x + 6 + role_w / 2:.1f}" y="{n.y + 2.5:.1f}" text-anchor="middle" '
@@ -566,11 +587,11 @@ def build_svg(
         if n.shape == "decision" and n.decider:
             dec_lbl = f"Beslist: {n.decider}"
             dec_w = max(84.0, len(dec_lbl) * 5.4 + 12.0)
-            svg_parts.append(
+            node_parts.append(
                 f'<rect x="{n.x + n.w / 2 - dec_w / 2:.1f}" y="{n.y + n.h - 4:.1f}" '
-                f'width="{dec_w:.1f}" height="15" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>'
+                f'width="{dec_w:.1f}" height="15" rx="4" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1"/>'
                 f'<text x="{n.x + n.w / 2:.1f}" y="{n.y + n.h + 6.5:.1f}" text-anchor="middle" '
-                f'font-family="sans-serif" font-size="8.8" font-weight="700" fill="#92400E">'
+                f'font-family="sans-serif" font-size="8.8" font-weight="700" fill="#4C1D95">'
                 f'{_esc(dec_lbl)}</text>'
             )
 
@@ -579,35 +600,44 @@ def build_svg(
         if n.huisregels:
             h_txt = ",".join(n.huisregels)
             bw = max(24.0, len(h_txt) * 6.5 + 11.0)
-            svg_parts.append(_render_badge_pill(bx - bw, n.y - 8, h_txt, "#1E3A8A"))
+            node_parts.append(_render_badge_pill(bx - bw, n.y - 8, h_txt, "#1E3A8A"))
             bx -= bw + 4
         if show_randvoorwaarden and n.randvoorwaarden:
             r_txt = ",".join(n.randvoorwaarden)
             rw = max(24.0, len(r_txt) * 6.2 + 11.0)
-            svg_parts.append(_render_badge_pill(bx - rw, n.y - 8, r_txt, "#475569"))
+            node_parts.append(_render_badge_pill(bx - rw, n.y - 8, r_txt, "#475569"))
 
         if n.wat_als:
             wa_txt = ",".join(n.wat_als)
-            svg_parts.append(_render_badge_pill(n.x + 4, n.y + n.h - 10, wa_txt, "#C2410C"))
+            node_parts.append(_render_badge_pill(n.x + 4, n.y + n.h - 10, wa_txt, "#BE185D"))
 
         # Visuele W / B / G kleurvak-badges bij de Zagerij-grondstofvakken
         if n.id == "stock_grondstof":
             for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
-                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#334155", "#FFFFFF", "#1E293B")]
             ):
                 kx = n.x + n.w / 2 - 32 + ci * 22
                 ky = n.y + n.h - 10
-                svg_parts.append(
+                node_parts.append(
                     f'<rect x="{kx:.1f}" y="{ky:.1f}" width="19" height="15" rx="3" '
                     f'fill="{bg_c}" stroke="{brd_c}" stroke-width="1.1"/>'
                     f'<text x="{kx + 9.5:.1f}" y="{ky + 10.8:.1f}" text-anchor="middle" '
                     f'font-family="sans-serif" font-size="9" font-weight="800" fill="{fg_c}">{kl_lbl}</text>'
                 )
 
-        svg_parts.append("</g>")
+        node_parts.append("</g>")
+        node_svg = "\n".join(node_parts)
+        if active:
+            active_node_svgs.append(node_svg)
+        else:
+            inactive_node_svgs.append(node_svg)
 
-    # Edge labels bovenop tekenen zodat ze altijd leesbaar zijn
-    svg_parts.extend(edge_label_svgs)
+    svg_parts.extend(inactive_node_svgs)
+    svg_parts.extend(active_node_svgs)
+
+    # Edge labels bovenop tekenen zodat ze altijd leesbaar zijn (actieve helemaal vooraan)
+    svg_parts.extend(inactive_label_svgs)
+    svg_parts.extend(active_label_svgs)
     svg_parts.append("</svg>")
     return "\n".join(svg_parts)
 
@@ -656,8 +686,8 @@ def render_interactive_svg_html(
     cursor: pointer;
   }}
   button:hover {{
-    border-color: #9A5420;
-    color: #9A5420;
+    border-color: #2B4C8C;
+    color: #2B4C8C;
   }}
   .zoom-label {{
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -709,7 +739,7 @@ def render_interactive_svg_html(
   }}
   .tooltip .tt-role {{
     font-weight: 800;
-    color: #FDBA74;
+    color: #F9A8D4;
     margin-bottom: 4px;
   }}
   .tooltip .tt-meta {{
@@ -725,6 +755,7 @@ def render_interactive_svg_html(
       <button onclick="zoomBy(1.2)">Zoom +</button>
       <button onclick="zoomBy(0.83)">Zoom -</button>
       <button onclick="fitView()">Passend (Fit)</button>
+      <button id="btnFocus" onclick="focusHighlight()" style="display:none;">Focus selectie</button>
       <button onclick="reset100()">100%</button>
       <span class="zoom-label" id="zoomPct">Fit</span>
     </div>
@@ -744,6 +775,8 @@ def render_interactive_svg_html(
   const stage = document.getElementById('stage');
   const zoomPct = document.getElementById('zoomPct');
   const tooltip = document.getElementById('tooltip');
+  const btnFocus = document.getElementById('btnFocus');
+  const hlNodes = Array.from(document.querySelectorAll('.flow-node.hl-active'));
   const W = {fd.CANVAS_W};
   const H = {fd.CANVAS_H};
 
@@ -765,6 +798,47 @@ def render_interactive_svg_html(
     scale = Math.min(vw / W, vh / H) * 0.98;
     tx = (vw - W * scale) / 2;
     ty = (vh - H * scale) / 2;
+    applyTransform();
+  }}
+
+  function focusHighlight() {{
+    if (!hlNodes.length) {{
+      fitView();
+      return;
+    }}
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    hlNodes.forEach((el) => {{
+      const x = parseFloat(el.dataset.x);
+      const y = parseFloat(el.dataset.y);
+      const w = parseFloat(el.dataset.w);
+      const h = parseFloat(el.dataset.h);
+      if (!isNaN(x) && !isNaN(y) && !isNaN(w) && !isNaN(h)) {{
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + w);
+        maxY = Math.max(maxY, y + h);
+      }}
+    }});
+    if (!isFinite(minX)) {{
+      fitView();
+      return;
+    }}
+    const pad = 150;
+    minX = Math.max(0, minX - pad);
+    minY = Math.max(0, minY - pad);
+    maxX = Math.min(W, maxX + pad);
+    maxY = Math.min(H, maxY + pad);
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+    const vw = viewport.clientWidth || 1200;
+    const vh = viewport.clientHeight || 680;
+    const fitScale = Math.min(vw / W, vh / H) * 0.98;
+    scale = Math.min(1.05, Math.max(fitScale, Math.min(vw / bw, vh / bh) * 0.94));
+    tx = vw / 2 - ((minX + maxX) / 2) * scale;
+    ty = vh / 2 - ((minY + maxY) / 2) * scale;
     applyTransform();
   }}
 
@@ -841,8 +915,19 @@ def render_interactive_svg_html(
     }});
   }});
 
-  window.addEventListener('resize', fitView);
-  fitView();
+  window.addEventListener('resize', () => {{
+    if (hlNodes.length > 0) {{
+      focusHighlight();
+    }} else {{
+      fitView();
+    }}
+  }});
+  if (hlNodes.length > 0) {{
+    btnFocus.style.display = 'inline-block';
+    focusHighlight();
+  }} else {{
+    fitView();
+  }}
 </script>
 </body>
 </html>

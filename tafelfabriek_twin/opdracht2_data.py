@@ -19,22 +19,22 @@ HandoffType = Literal["product", "orderpapiertje", "bon", "vraag"]
 
 HANDOFF_COLORS: Dict[str, str] = {
     "product": "#1B4965",
-    "orderpapiertje": "#B45309",
+    "orderpapiertje": "#6D28D9",
     "bon": "#DC2626",
-    "vraag": "#7E22CE",
+    "vraag": "#0369A1",
 }
 
 LANES: List[Dict[str, object]] = [
-    {"role": "Klant", "group": "Klant & Kantoor", "fill": "#FFF7ED", "label_bg": "#FDE6C4", "stroke": "#EA580C"},
-    {"role": "Verkoop", "group": "Klant & Kantoor", "fill": "#FFEDD5", "label_bg": "#FBD39D", "stroke": "#C2410C"},
-    {"role": "Orderbureau", "group": "Klant & Kantoor", "fill": "#FFF7ED", "label_bg": "#FDE6C4", "stroke": "#D97706"},
-    {"role": "Planning", "group": "Klant & Kantoor", "fill": "#FFEDD5", "label_bg": "#FBD39D", "stroke": "#BE185D"},
-    {"role": "Inkoop", "group": "Klant & Kantoor", "fill": "#FFF7ED", "label_bg": "#FDE6C4", "stroke": "#A16207"},
+    {"role": "Klant", "group": "Klant & Kantoor", "fill": "#F5F3FF", "label_bg": "#DDD6FE", "stroke": "#6B21A8"},
+    {"role": "Verkoop", "group": "Klant & Kantoor", "fill": "#EDE9FE", "label_bg": "#C4B5FD", "stroke": "#9D174D"},
+    {"role": "Orderbureau", "group": "Klant & Kantoor", "fill": "#F5F3FF", "label_bg": "#DDD6FE", "stroke": "#3730A3"},
+    {"role": "Planning", "group": "Klant & Kantoor", "fill": "#EDE9FE", "label_bg": "#C4B5FD", "stroke": "#86198F"},
+    {"role": "Inkoop", "group": "Klant & Kantoor", "fill": "#F5F3FF", "label_bg": "#DDD6FE", "stroke": "#334155"},
     {"role": "Zagerij", "group": "Fabriek", "fill": "#EFF6FF", "label_bg": "#DBEAFE", "stroke": "#1D4ED8"},
-    {"role": "Ketel", "group": "Fabriek", "fill": "#E0F2FE", "label_bg": "#BFDBFE", "stroke": "#4338CA"},
-    {"role": "Afwerking", "group": "Fabriek", "fill": "#EFF6FF", "label_bg": "#DBEAFE", "stroke": "#0F766E"},
-    {"role": "Meetbank", "group": "Fabriek", "fill": "#E0F2FE", "label_bg": "#BFDBFE", "stroke": "#15803D"},
-    {"role": "Verzending", "group": "Fabriek", "fill": "#EFF6FF", "label_bg": "#DBEAFE", "stroke": "#0369A1"},
+    {"role": "Ketel", "group": "Fabriek", "fill": "#E0F2FE", "label_bg": "#BFDBFE", "stroke": "#312E81"},
+    {"role": "Afwerking", "group": "Fabriek", "fill": "#EFF6FF", "label_bg": "#DBEAFE", "stroke": "#0369A1"},
+    {"role": "Meetbank", "group": "Fabriek", "fill": "#E0F2FE", "label_bg": "#BFDBFE", "stroke": "#9F1239"},
+    {"role": "Verzending", "group": "Fabriek", "fill": "#EFF6FF", "label_bg": "#DBEAFE", "stroke": "#1E3A8A"},
 ]
 
 LANE_INDEX: Dict[str, int] = {str(l["role"]): idx for idx, l in enumerate(LANES)}
