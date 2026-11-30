@@ -1,4 +1,4 @@
-"""Plotly-visualisaties voor Opdracht 3 (Bord, Gantt 2D, Order-route, Wachttijd-ranking 2D en 4 Extra's)."""
+"""Plotly-visualisaties voor Opdracht 3 in eenduidige werkplaats- & tekentafel-stijl."""
 
 from __future__ import annotations
 
@@ -7,6 +7,9 @@ from typing import Dict, List, Optional
 import plotly.graph_objects as go
 
 import opdracht3_data as d3
+import ui_theme as ui
+
+_FONT = dict(family="Plus Jakarta Sans, Helvetica, Arial, sans-serif", color=ui.INK)
 
 
 def build_board_plotly(board_rows: List[Dict[str, object]], k: int) -> go.Figure:
@@ -24,7 +27,7 @@ def build_board_plotly(board_rows: List[Dict[str, object]], k: int) -> go.Figure
             x=bezig_vals,
             name="bezig",
             orientation="h",
-            marker_color="#2E9E5B",
+            marker_color=ui.GREEN,
             text=[str(v) if v > 0 else "" for v in bezig_vals],
             textposition="inside",
             customdata=bezig_txt,
@@ -37,7 +40,7 @@ def build_board_plotly(board_rows: List[Dict[str, object]], k: int) -> go.Figure
             x=wacht_vals,
             name="wachten",
             orientation="h",
-            marker_color="#F59E0B",
+            marker_color=ui.AMBER,
             text=[str(v) if v > 0 else "" for v in wacht_vals],
             textposition="inside",
             customdata=wacht_txt,
@@ -47,15 +50,16 @@ def build_board_plotly(board_rows: List[Dict[str, object]], k: int) -> go.Figure
 
     max_x = max(3, max((int(r["totaal"]) for r in board_rows), default=0) + 1)
     fig.update_layout(
-        title=dict(text=f"Het bord bij klokstand {k}: waar staan de orders?", font=dict(size=15, color="#0F172A")),
+        title=dict(text=f"Het bord bij klokstand {k}", font=dict(size=14, color=ui.INK)),
+        font=_FONT,
         barmode="stack",
         height=470,
-        margin=dict(l=165, r=24, t=54, b=46),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        margin=dict(l=160, r=20, t=50, b=44),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
-        xaxis=dict(title="aantal orders", range=[0, max_x], dtick=1, gridcolor="#E2E8F0"),
-        yaxis=dict(title="", gridcolor="#F1F5F9"),
+        xaxis=dict(title="aantal orders", range=[0, max_x], dtick=1, gridcolor=ui.GRID),
+        yaxis=dict(title="", gridcolor=ui.SURFACE_ALT),
     )
     return fig
 
@@ -81,7 +85,7 @@ def build_gantt_all_orders_plotly(
         for ev in evs:
             if ev.Duur <= 0:
                 continue
-            col = "#2E9E5B" if ev.Soort == "bezig" else "#F59E0B"
+            col = ui.GREEN if ev.Soort == "bezig" else ui.AMBER
             show_leg = False
             if ev.Soort == "bezig" and not bezig_leg:
                 show_leg = True
@@ -100,8 +104,8 @@ def build_gantt_all_orders_plotly(
                     showlegend=show_leg,
                     marker=dict(
                         color=col,
-                        opacity=1.0 if (selected_order is None or is_sel) else 0.65,
-                        line=dict(color="#0F172A" if is_sel else "#FFFFFF", width=1.4 if is_sel else 0.6),
+                        opacity=1.0 if (selected_order is None or is_sel) else 0.72,
+                        line=dict(color=ui.INK if is_sel else ui.SURFACE, width=1.4 if is_sel else 0.5),
                     ),
                     hovertemplate=(
                         f"<b>{r.order_id}</b> ({r.klant})<br>"
@@ -111,7 +115,6 @@ def build_gantt_all_orders_plotly(
                 )
             )
         if not r.heeft_papiertje:
-            # Order zonder papiertje toch in de Gantt tonen (op klok Afgeven)
             marker_x = r.vrijgave if r.vrijgave is not None else 10
             fig.add_trace(
                 go.Scatter(
@@ -120,7 +123,7 @@ def build_gantt_all_orders_plotly(
                     mode="markers+text",
                     text=["geen papiertje"],
                     textposition="middle right",
-                    marker=dict(symbol="x", size=9, color="#DC2626"),
+                    marker=dict(symbol="x", size=8, color=ui.CRIMSON),
                     showlegend=False,
                     hovertemplate=f"<b>{r.order_id}</b> ({r.klant})<br>Geen orderpapiertje gekregen<extra></extra>",
                 )
@@ -134,7 +137,7 @@ def build_gantt_all_orders_plotly(
                     mode="markers+text",
                     text=["0 min"],
                     textposition="middle right",
-                    marker=dict(symbol="circle", size=7, color="#64748B"),
+                    marker=dict(symbol="circle", size=7, color=ui.MUTED),
                     showlegend=False,
                     hovertemplate=f"<b>{r.order_id}</b> ({r.klant})<br>Alle stappen duur 0 min<extra></extra>",
                 )
@@ -142,23 +145,24 @@ def build_gantt_all_orders_plotly(
 
     fig.add_vline(
         x=k,
-        line_color="#1D4ED8",
-        line_width=2.8,
-        annotation_text=f"klokstand {k}",
+        line_color=ui.BLUEPRINT,
+        line_width=2.6,
+        annotation_text=f"klok {k}",
         annotation_position="bottom right",
-        annotation_font=dict(color="#1D4ED8", size=11),
+        annotation_font=dict(color=ui.BLUEPRINT, size=11),
     )
 
     fig.update_layout(
-        title=dict(text="De Gantt (2D): één rij per order, groen bezig, oranje wachten", font=dict(size=15, color="#0F172A")),
+        title=dict(text="De Gantt (2D): één rij per order", font=dict(size=14, color=ui.INK)),
+        font=_FONT,
         barmode="overlay",
-        height=max(470, 32 * len(order_rows) + 100),
-        margin=dict(l=120, r=24, t=54, b=52),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        height=max(470, 30 * len(order_rows) + 95),
+        margin=dict(l=115, r=20, t=50, b=48),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
-        xaxis=dict(title="klokstand (telt af)", range=[25.5, -0.5], dtick=5, gridcolor="#E2E8F0"),
-        yaxis=dict(categoryorder="array", categoryarray=list(reversed(order_ids)), gridcolor="#F1F5F9"),
+        xaxis=dict(title="klokstand (telt af)", range=[25.5, -0.5], dtick=5, gridcolor=ui.GRID),
+        yaxis=dict(categoryorder="array", categoryarray=list(reversed(order_ids)), gridcolor=ui.SURFACE_ALT),
     )
     return fig
 
@@ -175,7 +179,7 @@ def build_single_order_route_plotly(
         bezig_leg = False
         wacht_leg = False
         for ev in order_events:
-            col = "#2E9E5B" if ev.Soort == "bezig" else "#F59E0B"
+            col = ui.GREEN if ev.Soort == "bezig" else ui.AMBER
             show_leg = False
             if ev.Soort == "bezig" and not bezig_leg:
                 show_leg = True
@@ -193,7 +197,7 @@ def build_single_order_route_plotly(
                     name=ev.Soort,
                     legendgroup=ev.Soort,
                     showlegend=show_leg,
-                    marker=dict(color=col, opacity=0.92 if dur > 0 else 0.3),
+                    marker=dict(color=col, opacity=0.94 if dur > 0 else 0.3),
                     text=f"{dur}m" if dur > 0 else "0m",
                     textposition="inside" if dur >= 2 else "outside",
                     hovertemplate=(
@@ -206,8 +210,8 @@ def build_single_order_route_plotly(
 
     fig.add_vline(
         x=k,
-        line_color="#1D4ED8",
-        line_width=2.5,
+        line_color=ui.BLUEPRINT,
+        line_width=2.3,
         annotation_text=f"nu: {k}",
         annotation_position="top left",
     )
@@ -215,22 +219,23 @@ def build_single_order_route_plotly(
         fig.add_vline(
             x=row.beloofd,
             line_dash="dash",
-            line_color="#0F172A",
+            line_color=ui.ACCENT,
             line_width=1.6,
             annotation_text=f"beloofd: {row.beloofd}",
             annotation_position="bottom right",
         )
 
     fig.update_layout(
-        title=dict(text=f"Route van {row.order_id} · {row.aantal}x {row.artikel} {row.kleur} ({row.klant})", font=dict(size=14, color="#0F172A")),
+        title=dict(text=f"Route van {row.order_id} · {row.aantal}x {row.artikel} {row.kleur}", font=dict(size=13.5, color=ui.INK)),
+        font=_FONT,
         barmode="overlay",
-        height=350,
-        margin=dict(l=165, r=24, t=54, b=46),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        height=340,
+        margin=dict(l=160, r=20, t=50, b=44),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
-        xaxis=dict(title="klokstand (telt af)", range=[25.5, -0.5], dtick=5, gridcolor="#E2E8F0"),
-        yaxis=dict(gridcolor="#F1F5F9"),
+        xaxis=dict(title="klokstand (telt af)", range=[25.5, -0.5], dtick=5, gridcolor=ui.GRID),
+        yaxis=dict(gridcolor=ui.SURFACE_ALT),
     )
     return fig
 
@@ -243,7 +248,7 @@ def build_wait_ranking_plotly(wait_rows: List[Dict[str, object]]) -> go.Figure:
             y=[r["Stap"] for r in rev],
             x=[int(r["Wachttijd_min"]) for r in rev],
             orientation="h",
-            marker_color="#F59E0B",
+            marker_color=ui.AMBER,
             text=[f"{r['Wachttijd_min']} min ({r['Aandeel_pct']}%)" for r in rev],
             textposition="outside",
             hovertemplate="<b>%{y}</b><br>Totale wachttijd: %{x} min<extra></extra>",
@@ -251,13 +256,14 @@ def build_wait_ranking_plotly(wait_rows: List[Dict[str, object]]) -> go.Figure:
     )
     max_w = max((int(r["Wachttijd_min"]) for r in wait_rows), default=5)
     fig.update_layout(
-        title=dict(text="Wachttijd per stap over alle orders samen (2D)", font=dict(size=14, color="#0F172A")),
-        height=350,
-        margin=dict(l=155, r=80, t=54, b=46),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
-        xaxis=dict(title="totale wachtminuten", range=[0, max_w * 1.28 + 2], gridcolor="#E2E8F0"),
-        yaxis=dict(gridcolor="#F1F5F9"),
+        title=dict(text="Wachttijd per stap over alle orders (2D)", font=dict(size=13.5, color=ui.INK)),
+        font=_FONT,
+        height=340,
+        margin=dict(l=150, r=76, t=50, b=44),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
+        xaxis=dict(title="totale wachtminuten", range=[0, max_w * 1.28 + 2], gridcolor=ui.GRID),
+        yaxis=dict(gridcolor=ui.SURFACE_ALT),
     )
     return fig
 
@@ -271,8 +277,8 @@ def build_cfd_plotly(cfd_rows: List[Dict[str, int]], k: int) -> go.Figure:
             x=klokken,
             y=[r["binnen"] for r in cfd_rows],
             mode="lines+markers",
-            name="Orders binnen (met papiertje)",
-            line=dict(color="#1D4ED8", width=2.6),
+            name="Orders binnen",
+            line=dict(color=ui.BLUEPRINT, width=2.4),
         )
     )
     fig.add_trace(
@@ -281,21 +287,22 @@ def build_cfd_plotly(cfd_rows: List[Dict[str, int]], k: int) -> go.Figure:
             y=[r["geleverd"] for r in cfd_rows],
             mode="lines+markers",
             name="Orders geleverd",
-            line=dict(color="#2E9E5B", width=2.6),
+            line=dict(color=ui.GREEN, width=2.4),
             fill="tonexty",
-            fillcolor="rgba(245, 158, 11, 0.18)",
+            fillcolor="rgba(201, 122, 22, 0.16)",
         )
     )
-    fig.add_vline(x=k, line_color="#0F172A", line_dash="dash", line_width=1.8, annotation_text=f"klok {k}")
+    fig.add_vline(x=k, line_color=ui.INK, line_dash="dash", line_width=1.6, annotation_text=f"klok {k}")
     fig.update_layout(
-        title=dict(text="Extra 1 · Cumulatieve stroom (binnen vs. geleverd = onderhanden werk)", font=dict(size=13.5, color="#0F172A")),
+        title=dict(text="Cumulatieve stroom (binnen vs. geleverd)", font=dict(size=13.5, color=ui.INK)),
+        font=_FONT,
         height=330,
-        margin=dict(l=55, r=20, t=54, b=46),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        margin=dict(l=52, r=20, t=50, b=44),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
-        xaxis=dict(title="klokstand (telt af)", range=[25.5, -0.5], dtick=5, gridcolor="#E2E8F0"),
-        yaxis=dict(title="cumulatief aantal orders", dtick=2, gridcolor="#F1F5F9"),
+        xaxis=dict(title="klokstand (telt af)", range=[25.5, -0.5], dtick=5, gridcolor=ui.GRID),
+        yaxis=dict(title="cumulatief aantal orders", dtick=2, gridcolor=ui.SURFACE_ALT),
     )
     return fig
 
@@ -305,7 +312,7 @@ def build_delivery_outcome_plotly(perf: Dict[str, object]) -> go.Figure:
     counts = perf["counts"]
     labels = ["Op tijd", "Te laat", "Niet geleverd (boete 25%)", "Geen papiertje"]
     vals = [int(counts[lbl]) for lbl in labels]
-    cols = ["#2E9E5B", "#F59E0B", "#DC2626", "#94A3B8"]
+    cols = [ui.GREEN, ui.AMBER, ui.CRIMSON, "#9CA3AF"]
 
     fig = go.Figure(
         go.Bar(
@@ -318,14 +325,15 @@ def build_delivery_outcome_plotly(perf: Dict[str, object]) -> go.Figure:
     )
     fig.update_layout(
         title=dict(
-            text=f"Extra 2 · Op tijd vs. te laat (Netto € {perf['netto']:.0f} = omzet € {perf['omzet']:.0f} - boetes € {perf['boetes']:.0f})",
-            font=dict(size=13.0, color="#0F172A"),
+            text=f"Op tijd vs. te laat (Netto € {perf['netto']:.0f} = omzet € {perf['omzet']:.0f} - boetes € {perf['boetes']:.0f})",
+            font=dict(size=13.0, color=ui.INK),
         ),
+        font=_FONT,
         height=330,
-        margin=dict(l=50, r=20, t=54, b=46),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
-        yaxis=dict(title="aantal klantorders", range=[0, max(3, max(vals) + 2)], dtick=1, gridcolor="#E2E8F0"),
+        margin=dict(l=48, r=20, t=50, b=44),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
+        yaxis=dict(title="aantal klantorders", range=[0, max(3, max(vals) + 2)], dtick=1, gridcolor=ui.GRID),
     )
     return fig
 
@@ -339,7 +347,7 @@ def build_rush_vs_normal_plotly(breakdown_rows: List[Dict[str, object]]) -> go.F
             name="Gem. doorlooptijd (min)",
             x=cats,
             y=[float(r["Gem_doorlooptijd"]) for r in breakdown_rows],
-            marker_color="#1B4965",
+            marker_color=ui.BLUEPRINT,
             text=[f"{r['Gem_doorlooptijd']}m" for r in breakdown_rows],
             textposition="outside",
         )
@@ -349,21 +357,22 @@ def build_rush_vs_normal_plotly(breakdown_rows: List[Dict[str, object]]) -> go.F
             name="Gem. wachttijd (min)",
             x=cats,
             y=[float(r["Gem_wachttijd"]) for r in breakdown_rows],
-            marker_color="#F59E0B",
+            marker_color=ui.AMBER,
             text=[f"{r['Gem_wachttijd']}m" for r in breakdown_rows],
             textposition="outside",
         )
     )
     max_y = max([float(r["Gem_doorlooptijd"]) for r in breakdown_rows] + [5.0])
     fig.update_layout(
-        title=dict(text="Extra 3 · Spoed vs. Gewoon vs. Afkeur/Herstel (doorlooptijd & wachten)", font=dict(size=13.5, color="#0F172A")),
+        title=dict(text="Spoed vs. Gewoon vs. Afkeur/Herstel", font=dict(size=13.5, color=ui.INK)),
+        font=_FONT,
         barmode="group",
-        height=330,
-        margin=dict(l=50, r=20, t=54, b=46),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        height=320,
+        margin=dict(l=48, r=20, t=50, b=44),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
-        yaxis=dict(title="minuten per order", range=[0, max_y * 1.28 + 2], gridcolor="#E2E8F0"),
+        yaxis=dict(title="minuten per order", range=[0, max_y * 1.28 + 2], gridcolor=ui.GRID),
     )
     return fig
 
@@ -373,42 +382,19 @@ def build_utilization_plotly(util_rows: List[Dict[str, object]]) -> go.Figure:
     rev = list(reversed(util_rows))
     stations = [r["Station"] for r in rev]
     fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            y=stations,
-            x=[float(r["Bezig_pct"]) for r in rev],
-            name="Bezig (%)",
-            orientation="h",
-            marker_color="#2E9E5B",
-        )
-    )
-    fig.add_trace(
-        go.Bar(
-            y=stations,
-            x=[float(r["Wachten_pct"]) for r in rev],
-            name="Wachten (%)",
-            orientation="h",
-            marker_color="#F59E0B",
-        )
-    )
-    fig.add_trace(
-        go.Bar(
-            y=stations,
-            x=[float(r["Leeg_pct"]) for r in rev],
-            name="Leeg (%)",
-            orientation="h",
-            marker_color="#E2E8F0",
-        )
-    )
+    fig.add_trace(go.Bar(y=stations, x=[float(r["Bezig_pct"]) for r in rev], name="Bezig (%)", orientation="h", marker_color=ui.GREEN))
+    fig.add_trace(go.Bar(y=stations, x=[float(r["Wachten_pct"]) for r in rev], name="Wachten (%)", orientation="h", marker_color=ui.AMBER))
+    fig.add_trace(go.Bar(y=stations, x=[float(r["Leeg_pct"]) for r in rev], name="Leeg (%)", orientation="h", marker_color=ui.GRID))
     fig.update_layout(
-        title=dict(text="Extra 4 · Bezetting per station uit momentopnames (25 minuten)", font=dict(size=13.5, color="#0F172A")),
+        title=dict(text="Bezetting per station (25 minuten)", font=dict(size=13.5, color=ui.INK)),
+        font=_FONT,
         barmode="stack",
-        height=330,
-        margin=dict(l=155, r=20, t=54, b=46),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        height=320,
+        margin=dict(l=150, r=20, t=50, b=44),
+        plot_bgcolor=ui.SURFACE,
+        paper_bgcolor=ui.SURFACE,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
-        xaxis=dict(title="% van de 25 minuten", range=[0, 100], gridcolor="#E2E8F0"),
-        yaxis=dict(gridcolor="#F1F5F9"),
+        xaxis=dict(title="% van de 25 minuten", range=[0, 100], gridcolor=ui.GRID),
+        yaxis=dict(gridcolor=ui.SURFACE_ALT),
     )
     return fig

@@ -1,12 +1,12 @@
-# De Tafelfabriek (F1–F8) · Digital Twin (Streamlit)
+# De Tafelfabriek (F1–F8) · Tekentafel & Digital Twin (Streamlit)
 
-Rustige, overzichtelijke Streamlit-applicatie voor **Operational Excellence · Week 3**, met één centrale data-invoer (`0 · Onze Ronde`) die zowel Opdracht 2 als Opdracht 3 voedt.
+Overzichtelijke Streamlit-applicatie in Nederlandse werkplaats- & tekentafel-stijl voor **Operational Excellence · Week 3**, met top-masthead navigatie (zonder zijbalk) en één centrale data-invoer (`Ronde-data`) die Opdracht 2 en Opdracht 3 voedt.
 
-## Pagina's in de app
-- **0 · Onze Ronde (Data)** — Kies jullie fabriek & ronde uit `orderlijsten_per_fabriek.xlsx` (of gebruik de complete F1-R1 voorbeeldronde) en vul één keer de 9 kloktijden van jullie orderpapiertjes in.
-- **1 · Opdracht 1: Flowchart** — Rustige hoofdroute-weergave met één focus-kiezer voor Wat-als `A–H`, Terugwegen `T1–T4` en Huisregels `H1–H9` + A3 PDF-export.
-- **2 · Opdracht 2: Swimlane & Route** — 10-banen Swimlane (met rustige hoofdroute-schakelaar), Rollentabel, Orderroute 2B (`F1-R1-04`), Tweede order & Huisregel-scenario 2C + 4-pagina A3 PDF-export.
-- **3 · Opdracht 3: Replay** — Korte conclusietitel, klokstand-schuifbalk (`25 → 0`), Bord, Gantt (2D), Order-route, Wachttijd per stap (2D), Extra inzichten, schone Eventlog (zonder 0-min ruis) + 3-pagina A3 PDF en CSV-export.
+## Views in de app
+- **01 Flowchart** — Volledige flowchart met rustige hoofdroute-stand, directe `Wat-als A–H` pills, `Filters & lagen` popover en A3 PDF/SVG export.
+- **02 Swimlane & Route** — 10-banen Swimlane (`2A`), te late order met CEO-zin (`2B`), tweede order + huisregel-wijziging (`2C`) en 4-pagina A3 PDF export.
+- **03 Replay** — Fabrieksklok (`25 → 0`), Bord & Gantt 2D naast elkaar, en verdiepingskeuze voor Orderroute/Wachttijden, Extra inzichten en Eventlog + 3-pagina A3 PDF en CSV export.
+- **Ronde-data** — Centrale ordertijden-invoer (F1-R1 voorbeeldronde of elke fabriek `F1`–`F8` uit `orderlijsten_per_fabriek.xlsx`).
 
 ## Starten van de Streamlit-app
 ```bash

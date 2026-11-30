@@ -107,7 +107,7 @@ def build_swimlane_svg(
     svg_parts = [
         f'<svg id="swimlane-svg" xmlns="http://www.w3.org/2000/svg" '
         f'viewBox="0 0 {d2.SWIM_W} {d2.SWIM_H}" width="100%" height="100%" '
-        f'style="background:#F8FAFC;">',
+        f'style="background:#FFFDF9;">',
         """
         <defs>
           <marker id="sw-arrow-product" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -413,7 +413,7 @@ def _add_order_bars_to_fig(
     wachten_added = False
 
     for s in steps:
-        color = "#2E9E5B" if s.soort == "bezig" else "#F59E0B"
+        color = "#2A6F4E" if s.soort == "bezig" else "#C97A16"
         # Op aftellende as [25, 0] loopt balk van begin_klok naar eind_klok
         x0 = s.begin_klok
         x1 = s.eind_klok
@@ -442,8 +442,8 @@ def _add_order_bars_to_fig(
             showlegend=show_leg,
             marker=dict(
                 color=color,
-                opacity=0.92 if dur > 0 else 0.35,
-                line=dict(color="#1F2937" if dur > 0 else color, width=0.6),
+                opacity=0.94 if dur > 0 else 0.32,
+                line=dict(color="#1C242B" if dur > 0 else color, width=0.5),
             ),
             text=f"{dur}m" if dur > 0 else "0m",
             textposition="inside" if dur >= 2 else "outside",
@@ -459,7 +459,7 @@ def _add_order_bars_to_fig(
     vline_kwargs = dict(
         x=order.beloofd,
         line_dash="dash",
-        line_color="#1E293B",
+        line_color="#1E3A5F",
         line_width=2,
         annotation_text=f"beloofd: klok {order.beloofd}",
         annotation_position="top right",
@@ -479,22 +479,23 @@ def build_timeline_plotly(order: d2.OrderRecord, title: str = "", height: int = 
 
     chart_title = title or f"Order {order.order_id} · {order.aantal}x {order.artikel} ({order.kleur}) — {order.klant}"
     fig.update_layout(
-        title=dict(text=chart_title, font=dict(size=15, color="#0F172A")),
+        title=dict(text=chart_title, font=dict(size=14, color="#1C242B")),
+        font=dict(family="Plus Jakarta Sans, Helvetica, Arial, sans-serif", color="#1C242B"),
         barmode="overlay",
         height=height,
-        margin=dict(l=175, r=30, t=58, b=48),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        margin=dict(l=170, r=24, t=54, b=46),
+        plot_bgcolor="#FFFDF9",
+        paper_bgcolor="#FFFDF9",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
         xaxis=dict(
             title="klokstand (telt af)",
             range=[25.5, -0.5],
             dtick=5,
-            gridcolor="#E2E8F0",
+            gridcolor="#EAE3D9",
             zeroline=True,
-            zerolinecolor="#94A3B8",
+            zerolinecolor="#B8AEA0",
         ),
-        yaxis=dict(title="", gridcolor="#F1F5F9"),
+        yaxis=dict(title="", gridcolor="#F2ECE3"),
     )
     return fig
 
@@ -519,13 +520,14 @@ def build_prediction_comparison_plotly(
     _add_order_bars_to_fig(fig, pred_order, row=2, show_legend=False)
 
     fig.update_layout(
+        font=dict(family="Plus Jakarta Sans, Helvetica, Arial, sans-serif", color="#1C242B"),
         barmode="overlay",
-        height=620,
-        margin=dict(l=175, r=30, t=65, b=48),
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
+        height=580,
+        margin=dict(l=170, r=24, t=60, b=46),
+        plot_bgcolor="#FFFDF9",
+        paper_bgcolor="#FFFDF9",
         legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1.0),
     )
-    fig.update_xaxes(range=[25.5, -0.5], dtick=5, gridcolor="#E2E8F0")
+    fig.update_xaxes(range=[25.5, -0.5], dtick=5, gridcolor="#EAE3D9")
     fig.update_xaxes(title_text="klokstand (telt af)", row=2, col=1)
     return fig

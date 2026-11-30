@@ -374,7 +374,7 @@ def build_svg(
     svg_parts = [
         f'<svg id="tafelfabriek-svg" xmlns="http://www.w3.org/2000/svg" '
         f'viewBox="0 0 {fd.CANVAS_W} {fd.CANVAS_H}" width="100%" height="100%" '
-        f'style="background:#F8FAFC;">',
+        f'style="background:#FFFDF9;">',
         """
         <defs>
           <marker id="arrow-product" viewBox="0 0 10 10" refX="8.8" refY="5"
@@ -626,8 +626,8 @@ def render_interactive_svg_html(
   body {{
     margin: 0;
     padding: 0;
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #F8FAFC;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #F6F3EE;
     overflow: hidden;
   }}
   .toolbar {{
@@ -635,9 +635,9 @@ def render_interactive_svg_html(
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    background: #FFFFFF;
-    border: 1px solid #CBD5E1;
-    border-radius: 10px 10px 0 0;
+    background: #FFFDF9;
+    border: 1px solid #DDD6CC;
+    border-radius: 6px 6px 0 0;
     gap: 8px;
   }}
   .btn-group {{
@@ -646,37 +646,39 @@ def render_interactive_svg_html(
     gap: 6px;
   }}
   button {{
-    background: #F1F5F9;
-    border: 1px solid #CBD5E1;
-    color: #0F172A;
+    background: #F6F3EE;
+    border: 1px solid #DDD6CC;
+    color: #1C242B;
     font-weight: 600;
     font-size: 12px;
-    padding: 5px 10px;
-    border-radius: 6px;
+    padding: 4px 10px;
+    border-radius: 4px;
     cursor: pointer;
   }}
   button:hover {{
-    background: #E2E8F0;
+    border-color: #9A5420;
+    color: #9A5420;
   }}
   .zoom-label {{
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
     font-weight: 700;
-    color: #334155;
+    color: #1C242B;
     min-width: 52px;
     text-align: center;
   }}
   .hint {{
     font-size: 11.5px;
-    color: #64748B;
+    color: #5E6870;
   }}
   .viewport {{
     position: relative;
     width: 100%;
     height: {height_px - 44}px;
-    background: #F8FAFC;
-    border: 1px solid #CBD5E1;
+    background: #FFFDF9;
+    border: 1px solid #DDD6CC;
     border-top: none;
-    border-radius: 0 0 10px 10px;
+    border-radius: 0 0 6px 6px;
     overflow: hidden;
     cursor: grab;
   }}
