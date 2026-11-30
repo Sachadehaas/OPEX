@@ -12,7 +12,7 @@ from reportlab.lib.pagesizes import A3, landscape
 from reportlab.pdfgen import canvas
 
 import flowchart_data as fd
-from flowchart_svg import compute_highlight_sets
+from flowchart_svg import SPOED_EDGES, compute_highlight_sets
 
 
 def _hex(h: str) -> colors.Color:
@@ -278,32 +278,39 @@ def build_pdf_bytes(
     c.setFillColor(_hex("#1F2A33"))
     c.drawCentredString(tx(lx + 555), ty(ly + 16), "Papier")
 
-    # Tweede rij legenda: pijlen
+    # Tweede rij legenda: pijlen + spoedlijn
     ly2 = 66
     c.setStrokeColor(_hex("#1B4965"))
     c.setLineWidth(1.3)
-    c.line(tx(lx), ty(ly2 + 10), tx(lx + 60), ty(ly2 + 10))
-    _draw_arrowhead(c, (tx(lx), ty(ly2 + 10)), (tx(lx + 64), ty(ly2 + 10)), _hex("#1B4965"), size=4.2)
+    c.line(tx(lx), ty(ly2 + 10), tx(lx + 48), ty(ly2 + 10))
+    _draw_arrowhead(c, (tx(lx), ty(ly2 + 10)), (tx(lx + 52), ty(ly2 + 10)), _hex("#1B4965"), size=4.2)
     c.setFillColor(_hex("#1B4965"))
-    c.setFont("Helvetica-Bold", 5.2)
-    c.drawString(tx(lx + 72), ty(ly2 + 13), "Productstroom (stenen / tafels)")
+    c.setFont("Helvetica-Bold", 5.0)
+    c.drawString(tx(lx + 59), ty(ly2 + 13), "Productstroom")
 
     c.setStrokeColor(_hex("#B45309"))
     c.setDash(4, 2.5)
     c.setLineWidth(1.1)
-    c.line(tx(lx + 280), ty(ly2 + 10), tx(lx + 340), ty(ly2 + 10))
+    c.line(tx(lx + 165), ty(ly2 + 10), tx(lx + 213), ty(ly2 + 10))
     c.setDash()
-    _draw_arrowhead(c, (tx(lx + 280), ty(ly2 + 10)), (tx(lx + 344), ty(ly2 + 10)), _hex("#B45309"), size=4.2)
+    _draw_arrowhead(c, (tx(lx + 165), ty(ly2 + 10)), (tx(lx + 217), ty(ly2 + 10)), _hex("#B45309"), size=4.2)
     c.setFillColor(_hex("#B45309"))
-    c.drawString(tx(lx + 352), ty(ly2 + 13), "Informatiestroom (order, bon, vraag)")
+    c.drawString(tx(lx + 224), ty(ly2 + 13), "Informatiestroom")
 
-    _draw_pill_pdf(c, tx(lx + 610), ty(ly2 + 1), "H1-H9", "#1E3A8A")
+    c.setStrokeColor(_hex("#DC2626"))
+    c.setLineWidth(1.45)
+    c.line(tx(lx + 345), ty(ly2 + 10), tx(lx + 393), ty(ly2 + 10))
+    _draw_arrowhead(c, (tx(lx + 345), ty(ly2 + 10)), (tx(lx + 397), ty(ly2 + 10)), _hex("#DC2626"), size=4.4)
+    c.setFillColor(_hex("#DC2626"))
+    c.drawString(tx(lx + 404), ty(ly2 + 13), "Spoedlijn [D]")
+
+    _draw_pill_pdf(c, tx(lx + 510), ty(ly2 + 1), "H1-H9", "#1E3A8A")
     c.setFillColor(_hex("#334155"))
-    c.setFont("Helvetica", 5.2)
-    c.drawString(tx(lx + 662), ty(ly2 + 13), "Huisregel")
-    _draw_pill_pdf(c, tx(lx + 735), ty(ly2 + 1), "A-H", "#C2410C")
+    c.setFont("Helvetica", 5.0)
+    c.drawString(tx(lx + 562), ty(ly2 + 13), "Huisregel")
+    _draw_pill_pdf(c, tx(lx + 635), ty(ly2 + 1), "A-H", "#C2410C")
     c.setFillColor(_hex("#334155"))
-    c.drawString(tx(lx + 776), ty(ly2 + 13), "Wat-als pad")
+    c.drawString(tx(lx + 676), ty(ly2 + 13), "Wat-als")
 
     # Samenvattingskader rechtsboven
     c.setFillColor(_hex("#F8FAFC"))
@@ -386,6 +393,9 @@ def build_pdf_bytes(
         if is_hl and active:
             col = _hex("#D9480F")
             lw = 1.7
+        elif e.id in SPOED_EDGES:
+            col = _hex("#DC2626")
+            lw = 1.45
         elif e.flow_type == "product":
             col = _hex("#1B4965")
             lw = 1.25
@@ -482,6 +492,20 @@ def build_pdf_bytes(
             wa_txt = ",".join(n.wat_als)
             _draw_pill_pdf(c, tx(n.x + 4), ty(n.y + n.h - 10), wa_txt, "#C2410C", font_size=4.5)
 
+        if n.id == "stock_grondstof":
+            for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+            ):
+                kx = tx(n.x + n.w / 2 - 32 + ci * 22)
+                ky_top = ty(n.y + n.h - 10)
+                c.setFillColor(_hex(bg_c))
+                c.setStrokeColor(_hex(brd_c))
+                c.setLineWidth(0.6)
+                c.roundRect(kx, ky_top - 7.5, 9.2, 7.5, 1.5, stroke=1, fill=1)
+                c.setFillColor(_hex(fg_c))
+                c.setFont("Helvetica-Bold", 4.4)
+                c.drawCentredString(kx + 4.6, ky_top - 5.4, kl_lbl)
+
         c.restoreState()
 
     # Edge labels bovenop
@@ -495,9 +519,14 @@ def build_pdf_bytes(
         c.setFont("Helvetica-Bold", 4.5)
         lw = max(16.0, c.stringWidth(e.label, "Helvetica-Bold", 4.5) + 6.0)
         lh = 8.4
-        bg = "#FFF7ED" if (is_hl and active) else "#FFFFFF"
-        st = "#EA580C" if (is_hl and active) else ("#CBD5E1" if e.flow_type == "product" else "#FDE68A")
-        fg = "#9A3412" if (is_hl and active) else ("#0F172A" if e.flow_type == "product" else "#92400E")
+        if is_hl and active:
+            bg, st, fg = "#FFF7ED", "#EA580C", "#9A3412"
+        elif e.id in SPOED_EDGES:
+            bg, st, fg = "#FEF2F2", "#DC2626", "#B91C1C"
+        elif e.flow_type == "product":
+            bg, st, fg = "#FFFFFF", "#CBD5E1", "#0F172A"
+        else:
+            bg, st, fg = "#FFFFFF", "#FDE68A", "#92400E"
         c.setFillColor(_hex(bg))
         c.setStrokeColor(_hex(st))
         c.setLineWidth(0.5)

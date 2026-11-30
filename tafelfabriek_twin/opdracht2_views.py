@@ -24,14 +24,15 @@ def _render_swim_header() -> str:
         f'fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>',
         '<text x="36" y="40" font-family="Inter, Helvetica, Arial, sans-serif" '
         'font-size="22" font-weight="800" fill="#0F172A">'
-        "Opdracht 2A · Swimlane-diagram van De Tafelfabriek (10 rollen &amp; 23 overdrachten)</text>",
+        "Opdracht 2A · Swimlane-diagram van De Tafelfabriek (10 rollen &amp; 24 overdrachten)</text>",
         '<text x="36" y="62" font-family="Inter, Helvetica, Arial, sans-serif" '
         'font-size="12.5" font-weight="500" fill="#475569">'
         "Oranje banen = Klant &amp; Kantoor · Blauwe banen = Fabrieksvloer · "
-        "Elke pijl die van baan wisselt is een gemarkeerde overdracht (O1 t/m O23) met wat er overgaat</text>",
+        "Elke pijl die van baan wisselt is een gemarkeerde overdracht (O1 t/m O24) met wat er overgaat</text>",
         '<text x="36" y="84" font-family="Inter, Helvetica, Arial, sans-serif" '
         'font-size="11.5" font-weight="700" fill="#1E3A8A">'
-        "Legenda overdrachten:  product  |  orderpapiertje  |  bon (bestelbon / herstelbon)  |  vraag (belofte / voorraad / status)</text>",
+        "Legenda overdrachten:  product  |  orderpapiertje  |  bon (bestelbon / herstelbon)  |  vraag  |  "
+        '<tspan fill="#DC2626">spoedlijn [D: H2, H4, H6]</tspan></text>',
     ]
 
     # Overdracht-type legenda rechts
@@ -63,11 +64,18 @@ def _render_swim_header() -> str:
         '<text x="1952" y="38" font-family="sans-serif" font-size="11" font-weight="800" fill="#0F172A">'
         'OVERDRACHTEN PER TYPE:</text>'
         '<text x="1952" y="57" font-family="sans-serif" font-size="10.5" fill="#334155">'
-        '9x Product (O6, O10, O11, O12, O13, O15, O16, O17, O19) · 7x Orderpapiertje (O1, O3, O4, O5, O7, O8, O18)</text>'
+        '9x Product (O6, O10-13, O15-17, O19) · 8x Orderpapiertje (O1, O3-5, O7-8, O18, O24)</text>'
         '<text x="1952" y="75" font-family="sans-serif" font-size="10.5" fill="#334155">'
-        '1x Bon over baan (O14 Herstelbon) · 6x Vraag/belofte (O2, O9, O20, O21, O22, O23)</text>'
+        '1x Bon over baan (O14 Herstelbon) · 6x Vraag/belofte (O2, O9, O20-23)</text>'
     )
     return "\n".join(parts)
+
+
+SWIM_SPOED_EDGES = {
+    "se_ob_spoed_ja",
+    "se_spoed_zaag",
+    "se_spoed_ketel",
+}
 
 
 _CALM_DIM_EDGES = {
@@ -116,6 +124,9 @@ def build_swimlane_svg(
           </marker>
           <marker id="sw-arrow-internal" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
             <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+          </marker>
+          <marker id="sw-arrow-spoed" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+            <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#DC2626"/>
           </marker>
         </defs>
         """,
@@ -172,7 +183,11 @@ def build_swimlane_svg(
             opacity = "1.0"
         is_handoff = bool(e.handoff_id)
 
-        if is_handoff and e.handoff_type:
+        if e.id in SWIM_SPOED_EDGES:
+            color = "#DC2626"
+            marker = "url(#sw-arrow-spoed)"
+            sw = 3.0
+        elif is_handoff and e.handoff_type:
             color = d2.HANDOFF_COLORS[e.handoff_type]
             marker = f"url(#sw-arrow-{e.handoff_type})"
             sw = 2.8
@@ -190,7 +205,9 @@ def build_swimlane_svg(
 
         lx, ly = e.label_pos
         est_w = max(36.0, len(e.label) * 5.8 + 14.0)
-        if is_handoff and e.handoff_type:
+        if e.id in SWIM_SPOED_EDGES:
+            bg, border, fg, bw_border = "#FEF2F2", "#DC2626", "#B91C1C", "1.6"
+        elif is_handoff and e.handoff_type:
             bg = "#FFFFFF"
             border = d2.HANDOFF_COLORS[e.handoff_type]
             fg = border
@@ -271,6 +288,19 @@ def build_swimlane_svg(
                 f'{_esc(dec_lbl)}</text>'
             )
 
+        if n.id == "s_zaag_stock":
+            for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+            ):
+                kx = n.x + n.w / 2 - 32 + ci * 22
+                ky = n.y + n.h - 10
+                svg_parts.append(
+                    f'<rect x="{kx:.1f}" y="{ky:.1f}" width="19" height="15" rx="3" '
+                    f'fill="{bg_c}" stroke="{brd_c}" stroke-width="1.1"/>'
+                    f'<text x="{kx + 9.5:.1f}" y="{ky + 10.8:.1f}" text-anchor="middle" '
+                    f'font-family="sans-serif" font-size="9" font-weight="800" fill="{fg_c}">{kl_lbl}</text>'
+                )
+
         svg_parts.append("</g>")
 
     svg_parts.extend(edge_labels_svg)
@@ -279,8 +309,8 @@ def build_swimlane_svg(
     svg_parts.append(
         '<rect x="24" y="1704" width="2432" height="34" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>'
         '<text x="42" y="1725" font-family="sans-serif" font-size="11.5" font-weight="600" fill="#334155">'
-        'Opdracht 2A Check: 10 banen (Klant t/m Verzending) · 23 genummerde overdrachten (O1-O23) met overdrachtstype '
-        '(product / orderpapiertje / bon / vraag) · Alle huisregels H1 t/m H9 gekoppeld</text>'
+        'Opdracht 2A Check: 10 banen (Klant t/m Verzending) · 24 genummerde overdrachten (O1-O24) met overdrachtstype '
+        '(product / orderpapiertje / bon / vraag) · Spoedlijn [D] · Alle huisregels H1 t/m H9 gekoppeld</text>'
     )
     svg_parts.append("</svg>")
     return "\n".join(svg_parts)

@@ -18,6 +18,7 @@ MAIN_ROUTE_NODES: Set[str] = {
     "doc_klantorder",
     "act_verkoop",
     "dec_accepteert",
+    "act_geannuleerd",
     "q_vak_in",
     "act_orderbureau",
     "dec_spoed",
@@ -26,6 +27,7 @@ MAIN_ROUTE_NODES: Set[str] = {
     "act_planning_sort",
     "dec_witte_bt",
     "q_zaagwachtrij",
+    "stock_grondstof",
     "dec_genoeg_hout",
     "dec_andere_kleur",
     "act_zagerij",
@@ -45,10 +47,17 @@ MAIN_ROUTE_NODES: Set[str] = {
     "end_facturatie",
 }
 
+SPOED_EDGES: Set[str] = {
+    "e_spoed_ja",
+    "e_spoed_plek1",
+    "e_spoed_ketel_bypass",
+}
+
 MAIN_ROUTE_EDGES: Set[str] = {
     "e_start_doc",
     "e_doc_verkoop",
     "e_verkoop_accept",
+    "e_accept_nee",
     "e_accept_ja",
     "e_vakin_orderbureau",
     "e_orderbureau_spoed",
@@ -58,6 +67,7 @@ MAIN_ROUTE_EDGES: Set[str] = {
     "e_planning_wittebt",
     "e_wittebt_nee",
     "e_zaagwacht_hout",
+    "e_grondstof_zagerij",
     "e_hout_ja",
     "e_kleur_nee",
     "e_zagerij_ketelwacht",
@@ -74,7 +84,7 @@ MAIN_ROUTE_EDGES: Set[str] = {
     "e_klopt_ja",
     "e_klant_getekend",
     "e_getekend_eind",
-}
+} | SPOED_EDGES
 
 
 def compute_highlight_sets(
@@ -297,29 +307,35 @@ def _render_header_and_legend() -> str:
         f'font-size="9.5" font-weight="700" fill="#1F2A33">Papier</text>'
     )
 
-    # Tweede rij legenda: pijlen + badges + express strook
+    # Tweede rij legenda: pijlen + badges + spoedlijn
     ly2 = 66
     parts.append(
-        f'<line x1="{lx}" y1="{ly2 + 10}" x2="{lx + 64}" y2="{ly2 + 10}" '
+        f'<line x1="{lx}" y1="{ly2 + 10}" x2="{lx + 52}" y2="{ly2 + 10}" '
         f'stroke="#1B4965" stroke-width="2.6" marker-end="url(#arrow-product)"/>'
-        f'<text x="{lx + 72}" y="{ly2 + 14}" font-family="sans-serif" font-size="11" '
-        f'font-weight="700" fill="#1B4965">Productstroom (stenen / tafels)</text>'
+        f'<text x="{lx + 59}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
+        f'font-weight="700" fill="#1B4965">Productstroom</text>'
     )
     parts.append(
-        f'<line x1="{lx + 280}" y1="{ly2 + 10}" x2="{lx + 344}" y2="{ly2 + 10}" '
+        f'<line x1="{lx + 165}" y1="{ly2 + 10}" x2="{lx + 217}" y2="{ly2 + 10}" '
         f'stroke="#B45309" stroke-width="2.2" stroke-dasharray="8,4" marker-end="url(#arrow-info)"/>'
-        f'<text x="{lx + 352}" y="{ly2 + 14}" font-family="sans-serif" font-size="11" '
-        f'font-weight="700" fill="#B45309">Informatiestroom (order, bon, vraag)</text>'
+        f'<text x="{lx + 224}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
+        f'font-weight="700" fill="#B45309">Informatiestroom</text>'
     )
-    parts.append(_render_badge_pill(lx + 610, ly2 + 2, "H1-H9", "#1E3A8A"))
     parts.append(
-        f'<text x="{lx + 662}" y="{ly2 + 14}" font-family="sans-serif" font-size="11" '
+        f'<line x1="{lx + 345}" y1="{ly2 + 10}" x2="{lx + 397}" y2="{ly2 + 10}" '
+        f'stroke="#DC2626" stroke-width="3.0" marker-end="url(#arrow-spoed)"/>'
+        f'<text x="{lx + 404}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
+        f'font-weight="800" fill="#DC2626">Spoedlijn [D]</text>'
+    )
+    parts.append(_render_badge_pill(lx + 510, ly2 + 2, "H1-H9", "#1E3A8A"))
+    parts.append(
+        f'<text x="{lx + 562}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
         f'font-weight="600" fill="#334155">Huisregel</text>'
     )
-    parts.append(_render_badge_pill(lx + 735, ly2 + 2, "A-H", "#C2410C"))
+    parts.append(_render_badge_pill(lx + 635, ly2 + 2, "A-H", "#C2410C"))
     parts.append(
-        f'<text x="{lx + 776}" y="{ly2 + 14}" font-family="sans-serif" font-size="11" '
-        f'font-weight="600" fill="#334155">Wat-als pad</text>'
+        f'<text x="{lx + 676}" y="{ly2 + 14}" font-family="sans-serif" font-size="10.5" '
+        f'font-weight="600" fill="#334155">Wat-als</text>'
     )
 
     # Korte samenvatting rechtsboven (4 terugwegen)
@@ -372,6 +388,10 @@ def build_svg(
           <marker id="arrow-hl" viewBox="0 0 10 10" refX="8.8" refY="5"
                   markerWidth="8" markerHeight="8" orient="auto-start-reverse">
             <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#D9480F"/>
+          </marker>
+          <marker id="arrow-spoed" viewBox="0 0 10 10" refX="8.8" refY="5"
+                  markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#DC2626"/>
           </marker>
           <filter id="hl-glow" x="-12%" y="-12%" width="124%" height="124%">
             <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#EA580C" flood-opacity="0.45"/>
@@ -450,6 +470,10 @@ def build_svg(
             color = "#D9480F"
             width = 3.8
             marker = "url(#arrow-hl)"
+        elif e.id in SPOED_EDGES:
+            color = "#DC2626"
+            width = 3.0
+            marker = "url(#arrow-spoed)"
         elif e.flow_type == "product":
             color = "#1B4965"
             width = 2.6
@@ -471,9 +495,14 @@ def build_svg(
         lx, ly = e.label_pos
         lbl = e.label
         est_w = max(34.0, len(lbl) * 5.7 + 12.0)
-        lbl_bg = "#FFF7ED" if (is_hl and active) else "#FFFFFF"
-        lbl_stroke = "#EA580C" if (is_hl and active) else ("#CBD5E1" if e.flow_type == "product" else "#FDE68A")
-        lbl_fg = "#9A3412" if (is_hl and active) else ("#0F172A" if e.flow_type == "product" else "#92400E")
+        if is_hl and active:
+            lbl_bg, lbl_stroke, lbl_fg = "#FFF7ED", "#EA580C", "#9A3412"
+        elif e.id in SPOED_EDGES:
+            lbl_bg, lbl_stroke, lbl_fg = "#FEF2F2", "#DC2626", "#B91C1C"
+        elif e.flow_type == "product":
+            lbl_bg, lbl_stroke, lbl_fg = "#FFFFFF", "#CBD5E1", "#0F172A"
+        else:
+            lbl_bg, lbl_stroke, lbl_fg = "#FFFFFF", "#FDE68A", "#92400E"
         edge_label_svgs.append(
             f'<g opacity="{opacity}">'
             f'<rect x="{lx - est_w / 2:.1f}" y="{ly - 9:.1f}" width="{est_w:.1f}" height="17" '
@@ -560,6 +589,20 @@ def build_svg(
         if n.wat_als:
             wa_txt = ",".join(n.wat_als)
             svg_parts.append(_render_badge_pill(n.x + 4, n.y + n.h - 10, wa_txt, "#C2410C"))
+
+        # Visuele W / B / G kleurvak-badges bij de Zagerij-grondstofvakken
+        if n.id == "stock_grondstof":
+            for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+            ):
+                kx = n.x + n.w / 2 - 32 + ci * 22
+                ky = n.y + n.h - 10
+                svg_parts.append(
+                    f'<rect x="{kx:.1f}" y="{ky:.1f}" width="19" height="15" rx="3" '
+                    f'fill="{bg_c}" stroke="{brd_c}" stroke-width="1.1"/>'
+                    f'<text x="{kx + 9.5:.1f}" y="{ky + 10.8:.1f}" text-anchor="middle" '
+                    f'font-family="sans-serif" font-size="9" font-weight="800" fill="{fg_c}">{kl_lbl}</text>'
+                )
 
         svg_parts.append("</g>")
 

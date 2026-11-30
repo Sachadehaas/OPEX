@@ -78,8 +78,8 @@ class SwimEdge:
 SWIM_NODES: List[SwimNode] = [
     # 0. Klant (y: 116 .. 274)
     SwimNode("s_klant_start", "START: Order afgeven\n(tijdstip Afgeven)", "start_end", "Klant", 206, 152, 168, 76, detail="Klant levert klantorderkaart in bij verkoopbalie op de exacte klokstand (R9)."),
-    SwimNode("s_klant_accept", "Accepteert klant\nbelofte? (>= uit.-2)", "decision", "Klant", 626, 140, 184, 100, decider="Klant (R9)", huisregels=["H1"], detail="Klant accepteert als beloofd hoogstens 2 lager ligt dan uiterlijk (R9)."),
-    SwimNode("s_klant_weiger", "Schrijf 'W'; kaart\nterug (€ 0 omzet)", "start_end", "Klant", 854, 154, 156, 70, detail="Geweigerde order levert niets op en kost niets (R9, Wat-als A)."),
+    SwimNode("s_klant_accept", "Accepteert klant\nbelofte? (of weigert)", "decision", "Klant", 626, 140, 184, 100, decider="Klant (R9) / Verkoop (H1)", huisregels=["H1"], detail="Klant accepteert als beloofd hoogstens 2 lager ligt dan uiterlijk (R9). Verkoop mag weigeren in ronde 3."),
+    SwimNode("s_klant_weiger", "Geweigerd ('W'):\nkaart terug (€ 0)", "start_end", "Klant", 854, 154, 156, 70, detail="Geweigerde order levert niets op en kost niets (R9, Wat-als A)."),
     SwimNode("s_klant_vraag", "Statusvraag: 'Waar\nblijft order?' (1x)", "activity", "Klant", 1360, 152, 184, 76, huisregels=["H9"], detail="Als klok < Beloofd en order er nog niet is, vraagt klant 1x na (R9, Wat-als H)."),
     SwimNode("s_klant_klopt", "Klopt artikel, kleur\nen aantal?", "decision", "Klant", 1840, 140, 186, 100, decider="Klant (R9)", detail="Klant controleert de levering tegen de klantlijst (R9)."),
     SwimNode("s_klant_akkoord", "Noteer Geleverd &\nbedrag; teken &\ndemonteer [R11]", "activity", "Klant", 2070, 146, 206, 88, detail="Op tijd = 100%, te laat = 50% (R9). Tafels uit elkaar en stenen retour (R11)."),
@@ -106,7 +106,7 @@ SWIM_NODES: List[SwimNode] = [
     SwimNode("s_plan_zoek", "Zoek order op\nfabrieksvloer [H9]", "activity", "Planning", 2120, 626, 176, 82, huisregels=["H9"], detail="Omdat er geen orderoverzicht is, loopt Planning de vloer af (H9)."),
 
     # 4. Inkoop (y: 748 .. 906)
-    SwimNode("s_ink_check", "Grondstofvak\n<= 4 stenen?", "decision", "Inkoop", 406, 774, 180, 100, decider="Inkoop (H8)", huisregels=["H8"], detail="Inkoop bestelt pas als er 4 of minder stenen in een vak liggen (H8)."),
+    SwimNode("s_ink_check", "Kleurvak W/B/G\n<= 4 stenen?", "decision", "Inkoop", 406, 774, 180, 100, decider="Inkoop (H8)", huisregels=["H8"], detail="Inkoop bestelt per kleur (Wit, Blauw, Groen) bij <= 4 stenen (H8)."),
     SwimNode("s_ink_mon", "Blijf zaagmat\nmonitoren", "activity", "Inkoop", 208, 790, 160, 70, huisregels=["H8"], detail="Boven 4 stenen wordt niet besteld (H8)."),
     SwimNode("s_ink_bon", "Bestelbon:\n20 stenen, klok", "document", "Inkoop", 622, 788, 166, 74, huisregels=["H8"], detail="Bestelbon van 20 stenen van 1 kleur en maat (R6)."),
     SwimNode("s_ink_mat", "Leveranciersmat\n(Bonnen & retour)", "queue", "Inkoop", 826, 786, 174, 78, detail="Alleen Inkoop komt aan de leveranciersmat; klant legt stenen hier terug (R11)."),
@@ -115,12 +115,12 @@ SWIM_NODES: List[SwimNode] = [
 
     # 5. Zagerij (y: 906 .. 1064)
     SwimNode("s_zaag_rij", "Zaagwachtrij\n(plek 1 eerst)", "queue", "Zagerij", 210, 944, 152, 78, huisregels=["H4", "H5"], detail="Zagerij pakt uitsluitend plek 1; Planning bepaalt de volgorde."),
-    SwimNode("s_zaag_stock", "Grondstofvakken\n(W / B / G stenen)", "stock", "Zagerij", 400, 942, 162, 82, huisregels=["H8"], detail="Drie grondstofvakken op de zaagmat."),
-    SwimNode("s_zaag_hout", "Genoeg hout\nin vak?", "decision", "Zagerij", 602, 932, 178, 100, decider="Zagerij (R2, H8)", huisregels=["H8"], detail="Is een vak leeg, dan wacht Zagerij geblokkeerd op Inkoop (Wat-als C)."),
+    SwimNode("s_zaag_stock", "Grondstofvakken\nper kleur:\nW · B · G", "stock", "Zagerij", 400, 942, 162, 82, huisregels=["H8"], detail="Drie aparte kleurvakken op de zaagmat: Wit (2x4/2x3), Blauw (2x6) en Groen (2x3)."),
+    SwimNode("s_zaag_hout", "Genoeg hout van\ndeze kleur? (W/B/G)", "decision", "Zagerij", 602, 932, 178, 100, decider="Zagerij (R2, H8)", huisregels=["H8"], detail="Is een kleurvak leeg, dan wacht Zagerij geblokkeerd op Inkoop (Wat-als C)."),
     SwimNode("s_zaag_wacht", "Wacht geblokkeerd\nop hout [C]", "activity", "Zagerij", 818, 948, 164, 70, detail="Zagerij mag zelf geen stenen halen (R8)."),
-    SwimNode("s_zaag_kleur", "Andere kleur dan\nvorig product?", "decision", "Zagerij", 1018, 932, 182, 100, decider="Zagerij (R2)", detail="Kleurwissel kost 30 seconden omsteltijd (R2)."),
+    SwimNode("s_zaag_kleur", "Andere kleur?\n(W / B / G)", "decision", "Zagerij", 1018, 932, 182, 100, decider="Zagerij (R2)", detail="Kleurwissel tussen Wit, Blauw en Groen kost 30 seconden omsteltijd (R2)."),
     SwimNode("s_zaag_omstel", "30 sec omstellen;\nhanden plat [R2]", "activity", "Zagerij", 1236, 948, 164, 70, detail="Timer van 30 seconden op telefoon (R2)."),
-    SwimNode("s_zaag_bouw", "Bouw tafel; noteer\n'Zagerij klaar'", "activity", "Zagerij", 1436, 940, 188, 86, detail="Bouw volgens bouwkaart; schrijf klokstand op orderpapiertje."),
+    SwimNode("s_zaag_bouw", "Bouw per kleur (W/B/G);\nnoteer 'Zagerij klaar'", "activity", "Zagerij", 1436, 940, 188, 86, detail="Bouw volgens kleur-bouwkaart; schrijf klokstand op orderpapiertje."),
 
     # 6. Ketel (y: 1064 .. 1222)
     SwimNode("s_ketel_rij", "Ketelwachtrij\n(op volgorde)", "queue", "Ketel", 1452, 1102, 156, 78, huisregels=["H6"], detail="Tafels met orderpapiertje wachten achteraan in de rij."),
@@ -177,7 +177,7 @@ SWIM_EDGES: List[SwimEdge] = [
         src="s_klant_accept",
         dst="s_klant_weiger",
         flow_type="informatie",
-        label="Nee [A]",
+        label="Nee [A]: weigert",
         points=[(810, 190), (854, 190)],
         label_pos=(832, 174),
     ),
@@ -319,7 +319,7 @@ SWIM_EDGES: List[SwimEdge] = [
         handoff_type="product",
         huisregels=["H5"],
     ),
-    # Planning -> Zagerij (O7, O8)
+    # Planning -> Zagerij (O7, O8, O24 spoed)
     SwimEdge(
         id="se_plan_zaag",
         src="s_plan_witte",
@@ -330,6 +330,18 @@ SWIM_EDGES: List[SwimEdge] = [
         label_pos=(820, 734),
         handoff_id="O7",
         handoff_type="orderpapiertje",
+    ),
+    SwimEdge(
+        id="se_spoed_zaag",
+        src="s_plan_sort",
+        dst="s_zaag_rij",
+        flow_type="informatie",
+        label="O24: SPOED -> plek 1 Zaagrij [H4]",
+        points=[(1090, 710), (1090, 742), (376, 742), (376, 932), (318, 932), (318, 944)],
+        label_pos=(620, 742),
+        handoff_id="O24",
+        handoff_type="orderpapiertje",
+        huisregels=["H4"],
     ),
     SwimEdge(
         id="se_plan_kaart_zaag",
@@ -543,8 +555,18 @@ SWIM_EDGES: List[SwimEdge] = [
         dst="s_ketel_impreg",
         flow_type="product",
         label="Ja [D, E]",
-        points=[(1742, 1090), (1742, 1076), (2183, 1076), (2183, 1098)],
-        label_pos=(1965, 1076),
+        points=[(1742, 1090), (1742, 1084), (2183, 1084), (2183, 1098)],
+        label_pos=(1995, 1084),
+        huisregels=["H6"],
+    ),
+    SwimEdge(
+        id="se_spoed_ketel",
+        src="s_ketel_rij",
+        dst="s_ketel_impreg",
+        flow_type="product",
+        label="SPOED [D, H6]: direct ketel in",
+        points=[(1530, 1102), (1530, 1070), (2135, 1070), (2135, 1098)],
+        label_pos=(1710, 1070),
         huisregels=["H6"],
     ),
     # Ketel -> Afwerking (O12)

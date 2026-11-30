@@ -13,6 +13,7 @@ from reportlab.pdfgen import canvas
 import flowchart_data as fd
 import opdracht2_data as d2
 from flowchart_pdf import _draw_arrowhead, _draw_pill_pdf, _draw_shape_pdf, _hex, _wrap_text
+from opdracht2_views import SWIM_SPOED_EDGES
 
 
 def _draw_timeline_vector(
@@ -266,13 +267,13 @@ def build_opdracht2_pdf_bytes(
     c.roundRect(tx(16), ty(106), (d2.SWIM_W - 32) * scale, 96 * scale, 5, stroke=1, fill=1)
     c.setFillColor(_hex("#0F172A"))
     c.setFont("Helvetica-Bold", 10.5)
-    c.drawString(tx(36), ty(38), "Opdracht 2A - Swimlane-diagram van De Tafelfabriek (10 rollen & 23 overdrachten)")
+    c.drawString(tx(36), ty(38), "Opdracht 2A - Swimlane-diagram van De Tafelfabriek (10 rollen & 24 overdrachten)")
     c.setFillColor(_hex("#475569"))
     c.setFont("Helvetica", 6.0)
-    c.drawString(tx(36), ty(58), "Oranje banen = Klant & Kantoor · Blauwe banen = Fabrieksvloer · Elke baanwissel is een gemarkeerde overdracht (O1 t/m O23)")
+    c.drawString(tx(36), ty(58), "Oranje banen = Klant & Kantoor · Blauwe banen = Fabrieksvloer · Elke baanwissel is een gemarkeerde overdracht (O1 t/m O24)")
     c.setFillColor(_hex("#1E3A8A"))
     c.setFont("Helvetica-Bold", 5.5)
-    c.drawString(tx(36), ty(80), "Overdrachttypen:  product  |  orderpapiertje  |  bon (herstelbon/bestelbon)  |  vraag (belofte/voorraad/status)")
+    c.drawString(tx(36), ty(80), "Overdrachttypen:  product  |  orderpapiertje  |  bon (herstelbon/bestelbon)  |  vraag  |  ROOD = spoedlijn [D: H2, H4, H6]")
 
     # Legend right in header
     c.setFillColor(_hex("#F8FAFC"))
@@ -283,8 +284,8 @@ def build_opdracht2_pdf_bytes(
     c.drawString(tx(1952), ty(36), "OVERDRACHTEN PER TYPE:")
     c.setFont("Helvetica", 4.9)
     c.setFillColor(_hex("#334155"))
-    c.drawString(tx(1952), ty(55), "9x Product (O6, O10, O11, O12, O13, O15, O16, O17, O19) · 7x Orderpapiertje (O1, O3, O4, O5, O7, O8, O18)")
-    c.drawString(tx(1952), ty(73), "1x Bon over baan (O14 Herstelbon) · 6x Vraag/belofte (O2, O9, O20, O21, O22, O23)")
+    c.drawString(tx(1952), ty(55), "9x Product (O6, O10-13, O15-17, O19) · 8x Orderpapiertje (O1, O3-5, O7-8, O18, O24)")
+    c.drawString(tx(1952), ty(73), "1x Bon over baan (O14 Herstelbon) · 6x Vraag/belofte (O2, O9, O20-23)")
 
     # 10 Lanes
     for idx, lane in enumerate(d2.LANES):
@@ -305,7 +306,10 @@ def build_opdracht2_pdf_bytes(
     # Swimlane edges
     for e in d2.SWIM_EDGES:
         is_h = bool(e.handoff_id)
-        if is_h and e.handoff_type:
+        if e.id in SWIM_SPOED_EDGES:
+            col = _hex("#DC2626")
+            lw = 1.45
+        elif is_h and e.handoff_type:
             col = _hex(d2.HANDOFF_COLORS[e.handoff_type])
             lw = 1.35
         else:
@@ -356,6 +360,20 @@ def build_opdracht2_pdf_bytes(
             c.setFillColor(_hex("#92400E"))
             c.drawCentredString(tx(n.x + n.w / 2.0), ty(n.y + n.h + 10) + 2.0, dec_lbl)
 
+        if n.id == "s_zaag_stock":
+            for ci, (kl_lbl, bg_c, fg_c, brd_c) in enumerate(
+                [("W", "#FFFFFF", "#0F172A", "#475569"), ("B", "#2563EB", "#FFFFFF", "#1D4ED8"), ("G", "#16A34A", "#FFFFFF", "#15803D")]
+            ):
+                kx = tx(n.x + n.w / 2 - 32 + ci * 22)
+                ky_top = ty(n.y + n.h - 10)
+                c.setFillColor(_hex(bg_c))
+                c.setStrokeColor(_hex(brd_c))
+                c.setLineWidth(0.55)
+                c.roundRect(kx, ky_top - 7.2, 9.0, 7.2, 1.4, stroke=1, fill=1)
+                c.setFillColor(_hex(fg_c))
+                c.setFont("Helvetica-Bold", 4.3)
+                c.drawCentredString(kx + 4.5, ky_top - 5.2, kl_lbl)
+
     # Edge labels
     for e in d2.SWIM_EDGES:
         lx, ly = e.label_pos
@@ -364,9 +382,13 @@ def build_opdracht2_pdf_bytes(
         c.setFont("Helvetica-Bold", 4.4)
         lw = max(16.0, c.stringWidth(e.label, "Helvetica-Bold", 4.4) + 6.0)
         lh = 8.4
-        border = d2.HANDOFF_COLORS[e.handoff_type] if (is_h and e.handoff_type) else "#CBD5E1"
-        fg = border if (is_h and e.handoff_type) else "#334155"
-        c.setFillColor(colors.white)
+        if e.id in SWIM_SPOED_EDGES:
+            bg, border, fg = "#FEF2F2", "#DC2626", "#B91C1C"
+        else:
+            bg = "#FFFFFF"
+            border = d2.HANDOFF_COLORS[e.handoff_type] if (is_h and e.handoff_type) else "#CBD5E1"
+            fg = border if (is_h and e.handoff_type) else "#334155"
+        c.setFillColor(_hex(bg))
         c.setStrokeColor(_hex(border))
         c.setLineWidth(0.75 if is_h else 0.45)
         c.roundRect(tx(lx) - lw / 2.0, ty(ly) - lh / 2.0, lw, lh, 2.0, stroke=1, fill=1)
@@ -444,8 +466,8 @@ def build_opdracht2_pdf_bytes(
     c.roundRect(tbl_x, 26, sum(cw for _, cw in cols), max(72, y_cur - 26), 5, stroke=1, fill=1)
     c.setFillColor(_hex("#0F172A"))
     c.setFont("Helvetica-Bold", 9.5)
-    c.drawString(tbl_x + 12, y_cur - 16, "Alle 23 overdrachten (baanwissels) uit het swimlane-diagram, per type:")
     handoffs = [e for e in d2.SWIM_EDGES if e.handoff_id]
+    c.drawString(tbl_x + 12, y_cur - 16, f"Alle {len(handoffs)} overdrachten (baanwissels) uit het swimlane-diagram, per type:")
     nmap = d2.get_swim_node_map()
     by_type = {t: [] for t in ("product", "orderpapiertje", "bon", "vraag")}
     for e in handoffs:
@@ -453,9 +475,9 @@ def build_opdracht2_pdf_bytes(
             by_type[e.handoff_type].append(f"{e.handoff_id} ({nmap[e.src].role}->{nmap[e.dst].role})")
     c.setFont("Helvetica", 7.6)
     c.setFillColor(_hex("#334155"))
-    c.drawString(tbl_x + 12, y_cur - 32, "Product (9x): " + ", ".join(by_type["product"]))
-    c.drawString(tbl_x + 12, y_cur - 46, "Orderpapiertje (7x): " + ", ".join(by_type["orderpapiertje"]))
-    c.drawString(tbl_x + 12, y_cur - 60, "Bon (1x): " + ", ".join(by_type["bon"]) + "   |   Vraag/belofte (6x): " + ", ".join(by_type["vraag"]))
+    c.drawString(tbl_x + 12, y_cur - 32, f"Product ({len(by_type['product'])}x): " + ", ".join(by_type["product"]))
+    c.drawString(tbl_x + 12, y_cur - 46, f"Orderpapiertje ({len(by_type['orderpapiertje'])}x): " + ", ".join(by_type["orderpapiertje"]))
+    c.drawString(tbl_x + 12, y_cur - 60, f"Bon ({len(by_type['bon'])}x): " + ", ".join(by_type["bon"]) + f"   |   Vraag/belofte ({len(by_type['vraag'])}x): " + ", ".join(by_type["vraag"]))
 
     c.showPage()
 
