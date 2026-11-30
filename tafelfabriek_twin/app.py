@@ -56,46 +56,68 @@ def _cached_orders() -> dict:
     return ol.load_all_orders()
 
 
+def _sync_order_state(prefix: str, rec: d2.OrderRecord) -> None:
+    """Synchroniseer editor-widget keys in session_state wanneer een andere preset/order gekozen wordt."""
+    st.session_state[f"{prefix}_id"] = rec.order_id
+    st.session_state[f"{prefix}_klant"] = rec.klant
+    st.session_state[f"{prefix}_art"] = rec.artikel if rec.artikel in ["Bijzettafel", "Statafel", "Salontafel", "Eettafel"] else "Eettafel"
+    st.session_state[f"{prefix}_kleur"] = rec.kleur if rec.kleur in ["wit", "blauw", "groen"] else "blauw"
+    st.session_state[f"{prefix}_aant"] = rec.aantal
+    st.session_state[f"{prefix}_bel"] = rec.beloofd
+    st.session_state[f"{prefix}_afk"] = rec.afgekeurd
+    st.session_state[f"{prefix}_spoed"] = rec.spoed
+    st.session_state[f"{prefix}_voorr"] = rec.uit_voorraad
+    st.session_state[f"{prefix}_t0"] = rec.vrijgave
+    st.session_state[f"{prefix}_t1"] = rec.bij_orderbureau
+    st.session_state[f"{prefix}_t2"] = rec.naar_planning
+    st.session_state[f"{prefix}_t3"] = rec.bij_zagerij
+    st.session_state[f"{prefix}_t4"] = rec.zagerij_klaar
+    st.session_state[f"{prefix}_t5"] = rec.ketel_in
+    st.session_state[f"{prefix}_t6"] = rec.ketel_uit
+    st.session_state[f"{prefix}_t7"] = rec.meetbank_klaar
+    st.session_state[f"{prefix}_t8"] = rec.geleverd
+    st.session_state[f"{prefix}_opm"] = rec.herstel_opmerking
+
+
 def _order_input_editor(prefix: str, base_order: d2.OrderRecord) -> d2.OrderRecord:
     """Interactieve editor voor ordergegevens en de 9 kloktijden (25 -> 0)."""
+    if f"{prefix}_id" not in st.session_state:
+        _sync_order_state(prefix, base_order)
+
     c1, c2, c3, c4 = st.columns(4)
-    order_id = c1.text_input("Ordernummer", value=base_order.order_id, key=f"{prefix}_id")
-    klant = c2.text_input("Klant", value=base_order.klant, key=f"{prefix}_klant")
+    order_id = c1.text_input("Ordernummer", key=f"{prefix}_id")
+    klant = c2.text_input("Klant", key=f"{prefix}_klant")
     artikel = c3.selectbox(
         "Artikel",
         ["Bijzettafel", "Statafel", "Salontafel", "Eettafel"],
-        index=["Bijzettafel", "Statafel", "Salontafel", "Eettafel"].index(base_order.artikel)
-        if base_order.artikel in ["Bijzettafel", "Statafel", "Salontafel", "Eettafel"]
-        else 3,
         key=f"{prefix}_art",
     )
     kleur = c4.selectbox(
         "Kleur",
         ["wit", "blauw", "groen"],
-        index=["wit", "blauw", "groen"].index(base_order.kleur) if base_order.kleur in ["wit", "blauw", "groen"] else 1,
         key=f"{prefix}_kleur",
     )
 
     m1, m2, m3, m4, m5 = st.columns(5)
-    aantal = int(m1.number_input("Aantal stuks", min_value=1, max_value=10, value=base_order.aantal, key=f"{prefix}_aant"))
-    beloofd = int(m2.number_input("Beloofd (klok)", min_value=0, max_value=25, value=base_order.beloofd, key=f"{prefix}_bel"))
-    afgekeurd = int(m3.number_input("Afgekeurd", min_value=0, max_value=10, value=base_order.afgekeurd, key=f"{prefix}_afk"))
-    spoed = m4.checkbox("Spoedorder", value=base_order.spoed, key=f"{prefix}_spoed")
-    uit_voorraad = m5.checkbox("Uit voorraad (V)", value=base_order.uit_voorraad, key=f"{prefix}_voorr")
+    aantal = int(m1.number_input("Aantal stuks", min_value=1, max_value=10, key=f"{prefix}_aant"))
+    beloofd = int(m2.number_input("Beloofd (klok)", min_value=0, max_value=25, key=f"{prefix}_bel"))
+    afgekeurd = int(m3.number_input("Afgekeurd", min_value=0, max_value=10, key=f"{prefix}_afk"))
+    spoed = m4.checkbox("Spoedorder", key=f"{prefix}_spoed")
+    uit_voorraad = m5.checkbox("Uit voorraad (V)", key=f"{prefix}_voorr")
 
     st.caption("Kloktijden van het orderpapiertje (klok telt af van 25 naar 0):")
     t_cols = st.columns(9)
-    vrijgave = int(t_cols[0].number_input("Vrijgave", 0, 25, base_order.vrijgave, key=f"{prefix}_t0"))
-    bij_ob = int(t_cols[1].number_input("Orderbur.", 0, 25, base_order.bij_orderbureau, key=f"{prefix}_t1"))
-    naar_pl = int(t_cols[2].number_input("Planning", 0, 25, base_order.naar_planning, key=f"{prefix}_t2"))
-    bij_zaag = int(t_cols[3].number_input("Bij zagerij", 0, 25, base_order.bij_zagerij, key=f"{prefix}_t3"))
-    zaag_kl = int(t_cols[4].number_input("Zaag klaar", 0, 25, base_order.zagerij_klaar, key=f"{prefix}_t4"))
-    ketel_in = int(t_cols[5].number_input("Ketel in", 0, 25, base_order.ketel_in, key=f"{prefix}_t5"))
-    ketel_uit = int(t_cols[6].number_input("Ketel uit", 0, 25, base_order.ketel_uit, key=f"{prefix}_t6"))
-    meet_kl = int(t_cols[7].number_input("Meetb. klaar", 0, 25, base_order.meetbank_klaar, key=f"{prefix}_t7"))
-    geleverd = int(t_cols[8].number_input("Geleverd", 0, 25, base_order.geleverd, key=f"{prefix}_t8"))
+    vrijgave = int(t_cols[0].number_input("Vrijgave", 0, 25, key=f"{prefix}_t0"))
+    bij_ob = int(t_cols[1].number_input("Orderbur.", 0, 25, key=f"{prefix}_t1"))
+    naar_pl = int(t_cols[2].number_input("Planning", 0, 25, key=f"{prefix}_t2"))
+    bij_zaag = int(t_cols[3].number_input("Bij zagerij", 0, 25, key=f"{prefix}_t3"))
+    zaag_kl = int(t_cols[4].number_input("Zaag klaar", 0, 25, key=f"{prefix}_t4"))
+    ketel_in = int(t_cols[5].number_input("Ketel in", 0, 25, key=f"{prefix}_t5"))
+    ketel_uit = int(t_cols[6].number_input("Ketel uit", 0, 25, key=f"{prefix}_t6"))
+    meet_kl = int(t_cols[7].number_input("Meetb. klaar", 0, 25, key=f"{prefix}_t7"))
+    geleverd = int(t_cols[8].number_input("Geleverd", 0, 25, key=f"{prefix}_t8"))
 
-    opm = st.text_input("Toelichting / bijzonderheid", value=base_order.herstel_opmerking, key=f"{prefix}_opm")
+    opm = st.text_input("Toelichting / bijzonderheid", key=f"{prefix}_opm")
 
     return d2.OrderRecord(
         order_id=order_id,
@@ -219,35 +241,7 @@ with st.sidebar:
         )
 
         st.divider()
-        st.subheader("Export voor Brightspace")
-        # Gebruik de huidige keuzes uit session_state voor de PDF (of defaults)
-        o1_export = st.session_state.get("op2_o1", list(d2.ORDER_PRESETS.values())[0])
-        o2_export = st.session_state.get("op2_o2", list(d2.ORDER_PRESETS.values())[2])
-        sc_export = st.session_state.get("op2_scenario", "H3_direct")
-        ceo_export = st.session_state.get("op2_ceo_zin")
-        voorsp_export = st.session_state.get("op2_voorspelling")
-
-        pdf2_bytes = build_opdracht2_pdf_bytes(
-            order1=o1_export,
-            order2=o2_export,
-            scenario_id=sc_export,
-            ceo_zin=ceo_export,
-            voorspelling_tekst=voorsp_export,
-        )
-        st.download_button(
-            label="📄 Download Opdracht 2 PDF (4 pag. A3)",
-            data=pdf2_bytes,
-            file_name="opdracht2_swimlane_en_route.pdf",
-            mime="application/pdf",
-            width="stretch",
-        )
-        st.download_button(
-            label="🖼️ Download Swimlane SVG",
-            data=swim_svg.encode("utf-8"),
-            file_name="opdracht2_swimlane_tafelfabriek.svg",
-            mime="image/svg+xml",
-            width="stretch",
-        )
+        op2_export_box = st.container()
 
 
 # ======================================================================
@@ -462,10 +456,13 @@ elif page == "Opdracht 2 · Swimlane & Route":
                     herstel_opmerking="Vul hier de echte klokstanden van jullie orderpapiertje in.",
                 )
 
+        o1_sig = (o1_preset_name, fab_sel, base_o1.order_id)
+        if st.session_state.get("op2_o1_sig") != o1_sig:
+            _sync_order_state("o1", base_o1)
+            st.session_state["op2_o1_sig"] = o1_sig
+
         with st.expander("Bewerk tijden en eigenschappen van Order 1", expanded=False):
             o1 = _order_input_editor("o1", base_o1)
-        if "o1_id" not in st.session_state:
-            o1 = base_o1
         st.session_state["op2_o1"] = o1
 
         a1 = d2.analyze_order(o1)
@@ -481,9 +478,13 @@ elif page == "Opdracht 2 · Swimlane & Route":
         m3.metric("Deel wachten", f"{a1['wachten_min']} min", f"{a1['wachten_pct']}%")
         m4.metric("Grootste wachtplek", str(a1["grootste_wachtstap"]), f"{a1['grootste_wacht_min']} min")
 
+        ceo_sig = (o1.order_id, o1.vrijgave, o1.geleverd, o1.beloofd)
+        if st.session_state.get("op2_ceo_sig") != ceo_sig or "op2_ceo_zin" not in st.session_state:
+            st.session_state["op2_ceo_zin"] = str(a1["ceo_zin"])
+            st.session_state["op2_ceo_sig"] = ceo_sig
+
         ceo_zin = st.text_input(
             "Eén zin die je aan de CEO zou zeggen (wordt ook meegenomen in de Brightspace PDF):",
-            value=str(a1["ceo_zin"]),
             key="op2_ceo_zin",
         )
         st.success(f"**Aan de CEO:** {ceo_zin}")
@@ -516,10 +517,12 @@ elif page == "Opdracht 2 · Swimlane & Route":
             key="op2_o2_preset",
         )
         base_o2 = d2.ORDER_PRESETS[o2_preset_name]
+        if st.session_state.get("op2_o2_sig") != o2_preset_name:
+            _sync_order_state("o2", base_o2)
+            st.session_state["op2_o2_sig"] = o2_preset_name
+
         with st.expander("Bewerk tijden van Order 2", expanded=False):
             o2 = _order_input_editor("o2", base_o2)
-        if "o2_id" not in st.session_state:
-            o2 = base_o2
         st.session_state["op2_o2"] = o2
 
         a2 = d2.analyze_order(o2)
@@ -560,10 +563,12 @@ elif page == "Opdracht 2 · Swimlane & Route":
         )
 
         st.markdown("**Schrijf je voorspelling op voordat je verder rekent:**")
-        voorsp_default = sc.voorspelling_fn(o1)
+        voorsp_sig = (sc_id, o1.order_id, o1.geleverd)
+        if st.session_state.get("op2_voorsp_sig") != voorsp_sig or "op2_voorspelling" not in st.session_state:
+            st.session_state["op2_voorspelling"] = sc.voorspelling_fn(o1)
+            st.session_state["op2_voorsp_sig"] = voorsp_sig
         voorspelling = st.text_area(
             "Voorspelling voor het effect op Order 1 (wordt meegenomen op pagina 4 van de PDF):",
-            value=voorsp_default,
             height=90,
             key="op2_voorspelling",
         )
@@ -592,6 +597,30 @@ elif page == "Opdracht 2 · Swimlane & Route":
         ]
         for titel, status in checks2:
             st.success(f"✅ **{titel}** — {status}")
+
+    with op2_export_box:
+        st.subheader("Export voor Brightspace")
+        pdf2_bytes = build_opdracht2_pdf_bytes(
+            order1=o1,
+            order2=o2,
+            scenario_id=sc_id,
+            ceo_zin=ceo_zin,
+            voorspelling_tekst=voorspelling,
+        )
+        st.download_button(
+            label="📄 Download Opdracht 2 PDF (4 pag. A3)",
+            data=pdf2_bytes,
+            file_name="opdracht2_swimlane_en_route.pdf",
+            mime="application/pdf",
+            width="stretch",
+        )
+        st.download_button(
+            label="🖼️ Download Swimlane SVG",
+            data=swim_svg.encode("utf-8"),
+            file_name="opdracht2_swimlane_tafelfabriek.svg",
+            mime="image/svg+xml",
+            width="stretch",
+        )
 
 
 # ======================================================================
