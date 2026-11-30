@@ -13,6 +13,70 @@ def _esc(text: str) -> str:
     return html.escape(text, quote=True)
 
 
+MAIN_ROUTE_NODES: Set[str] = {
+    "start_klant",
+    "doc_klantorder",
+    "act_verkoop",
+    "dec_accepteert",
+    "q_vak_in",
+    "act_orderbureau",
+    "dec_spoed",
+    "q_vak_stapel",
+    "dec_drie_stapel",
+    "act_planning_sort",
+    "dec_witte_bt",
+    "q_zaagwachtrij",
+    "dec_genoeg_hout",
+    "dec_andere_kleur",
+    "act_zagerij",
+    "q_ketelwachtrij",
+    "dec_ketel_vol",
+    "act_ketel",
+    "act_afwerking",
+    "dec_afkeur",
+    "act_meetbank_goed",
+    "dec_voorraadkaart",
+    "q_verzendvak",
+    "dec_compleet",
+    "act_verzending_levert",
+    "dec_klopt_levering",
+    "act_klant_ontvangt",
+    "doc_getekend",
+    "end_facturatie",
+}
+
+MAIN_ROUTE_EDGES: Set[str] = {
+    "e_start_doc",
+    "e_doc_verkoop",
+    "e_verkoop_accept",
+    "e_accept_ja",
+    "e_vakin_orderbureau",
+    "e_orderbureau_spoed",
+    "e_spoed_nee",
+    "e_stapel_drie",
+    "e_drie_ja",
+    "e_planning_wittebt",
+    "e_wittebt_nee",
+    "e_zaagwacht_hout",
+    "e_hout_ja",
+    "e_kleur_nee",
+    "e_zagerij_ketelwacht",
+    "e_ketelwacht_vol",
+    "e_ketel_ja",
+    "e_ketel_afwerking",
+    "e_afwerking_meetbank",
+    "e_afkeur_nee",
+    "e_meetbank_voorraad",
+    "e_voorraad_nee",
+    "e_verzendvak_compleet",
+    "e_compleet_ja",
+    "e_lever_klopt",
+    "e_klopt_ja",
+    "e_klant_getekend",
+    "e_getekend_eind",
+}
+
+
 def compute_highlight_sets(
     highlight_wat_als: Optional[str] = None,
     highlight_terugweg: Optional[str] = None,
@@ -280,6 +344,8 @@ def build_svg(
     highlight_huisregel: Optional[str] = None,
     show_role_colors: bool = True,
     show_randvoorwaarden: bool = False,
+    focus_main_route: bool = False,
+    show_wat_als_box: bool = True,
 ) -> str:
     """Bouw de volledige SVG-string van de Tafelfabriek flowchart."""
     is_hl, hl_nodes, hl_edges = compute_highlight_sets(
@@ -287,6 +353,7 @@ def build_svg(
         highlight_terugweg=highlight_terugweg,
         highlight_huisregel=highlight_huisregel,
     )
+    calm_dim = (not is_hl) and focus_main_route
 
     svg_parts = [
         f'<svg id="tafelfabriek-svg" xmlns="http://www.w3.org/2000/svg" '
@@ -335,42 +402,50 @@ def build_svg(
         'font-size="10.5" font-weight="700" fill="#047857">VOORRAAD [G]</text>'
     )
 
-    # Leeswijzer rechtsonder naast Band 4
-    svg_parts.append(
-        '<rect x="1784" y="1492" width="680" height="220" rx="12" '
-        'fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>'
-        '<text x="1804" y="1520" font-family="sans-serif" font-size="13" font-weight="800" fill="#0F172A">'
-        'WAT-ALS UITZONDERINGEN (A t/m H) — SNELWIJZER VOOR LEGO-SIMULATIE</text>'
-    )
-    wat_als_items = [
-        ("A", "Klant accepteert levertijd niet -> 'W', kaart terug (H1, R9)"),
-        ("B", "1 van 3 tafels afgekeurd -> Afvalvak + Herstelbon Vak In + wacht in Verzendvak (H3, H7)"),
-        ("C", "Hout raakt op -> Zagerij wacht; Inkoop bestelt 20 bij <=4 en haalt bij klok-2 (H8, R6)"),
-        ("D", "Spoedorder -> klok-5, direct Planning, vooraan Zaagrij, ketel mag <3 (H1, H2, H4, H6)"),
-        ("E", "Maar 2 orders zelfde kleur -> probeer andere kleur of wacht 3 min in ketelrij (H6)"),
-        ("F", "Einde ronde, 2 orders op stapel -> blijven liggen bij klok 0 -> 25% boete (H2, R9)"),
-        ("G", "Witte bijzettafels uit voorraad -> 'V'+klok, sla fabriek over -> Verzendvak (H5)"),
-        ("H", "Klant vraagt status -> 1x via Verkoop naar Planning op de vloer (H9, R9)"),
-    ]
-    for idx, (code, desc) in enumerate(wat_als_items):
-        row_y = 1544 + idx * 20
-        is_sel = highlight_wat_als == code
-        bg = "#EA580C" if is_sel else "#1E293B"
-        txt_col = "#9A3412" if is_sel else "#334155"
-        fw = "800" if is_sel else "500"
+    # Leeswijzer rechtsonder naast Band 4 (verborgen in rustige Streamlit-modus om herhaling te voorkomen)
+    if show_wat_als_box:
         svg_parts.append(
-            f'<rect x="1804" y="{row_y - 12}" width="22" height="16" rx="4" fill="{bg}"/>'
-            f'<text x="1815" y="{row_y}" text-anchor="middle" font-family="sans-serif" '
-            f'font-size="10.5" font-weight="800" fill="#FFFFFF">{code}</text>'
-            f'<text x="1834" y="{row_y}" font-family="sans-serif" font-size="10.5" '
-            f'font-weight="{fw}" fill="{txt_col}">{_esc(desc)}</text>'
+            '<rect x="1784" y="1492" width="680" height="220" rx="12" '
+            'fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>'
+            '<text x="1804" y="1520" font-family="sans-serif" font-size="13" font-weight="800" fill="#0F172A">'
+            'WAT-ALS UITZONDERINGEN (A t/m H) — SNELWIJZER VOOR LEGO-SIMULATIE</text>'
         )
+        wat_als_items = [
+            ("A", "Klant accepteert levertijd niet -> 'W', kaart terug (H1, R9)"),
+            ("B", "1 van 3 tafels afgekeurd -> Afvalvak + Herstelbon Vak In + wacht in Verzendvak (H3, H7)"),
+            ("C", "Hout raakt op -> Zagerij wacht; Inkoop bestelt 20 bij <=4 en haalt bij klok-2 (H8, R6)"),
+            ("D", "Spoedorder -> klok-5, direct Planning, vooraan Zaagrij, ketel mag <3 (H1, H2, H4, H6)"),
+            ("E", "Maar 2 orders zelfde kleur -> probeer andere kleur of wacht 3 min in ketelrij (H6)"),
+            ("F", "Einde ronde, 2 orders op stapel -> blijven liggen bij klok 0 -> 25% boete (H2, R9)"),
+            ("G", "Witte bijzettafels uit voorraad -> 'V'+klok, sla fabriek over -> Verzendvak (H5)"),
+            ("H", "Klant vraagt status -> 1x via Verkoop naar Planning op de vloer (H9, R9)"),
+        ]
+        for idx, (code, desc) in enumerate(wat_als_items):
+            row_y = 1544 + idx * 20
+            is_sel = highlight_wat_als == code
+            bg = "#EA580C" if is_sel else "#1E293B"
+            txt_col = "#9A3412" if is_sel else "#334155"
+            fw = "800" if is_sel else "500"
+            svg_parts.append(
+                f'<rect x="1804" y="{row_y - 12}" width="22" height="16" rx="4" fill="{bg}"/>'
+                f'<text x="1815" y="{row_y}" text-anchor="middle" font-family="sans-serif" '
+                f'font-size="10.5" font-weight="800" fill="#FFFFFF">{code}</text>'
+                f'<text x="1834" y="{row_y}" font-family="sans-serif" font-size="10.5" '
+                f'font-weight="{fw}" fill="{txt_col}">{_esc(desc)}</text>'
+            )
 
-    # Edges eerst tekenen (onder nodes? Labels op edges erboven, of edges onder en edge-labels na nodes)
+    # Edges eerst tekenen
     edge_label_svgs = []
     for e in fd.EDGES:
-        active = (not is_hl) or (e.id in hl_edges)
-        opacity = "1.0" if active else "0.18"
+        if is_hl:
+            active = e.id in hl_edges
+            opacity = "1.0" if active else "0.18"
+        elif calm_dim:
+            active = e.id in MAIN_ROUTE_EDGES
+            opacity = "1.0" if active else "0.26"
+        else:
+            active = True
+            opacity = "1.0"
         if is_hl and active:
             color = "#D9480F"
             width = 3.8
@@ -411,8 +486,15 @@ def build_svg(
 
     # Nodes
     for n in fd.NODES:
-        active = (not is_hl) or (n.id in hl_nodes)
-        opacity = "1.0" if active else "0.22"
+        if is_hl:
+            active = n.id in hl_nodes
+            opacity = "1.0" if active else "0.22"
+        elif calm_dim:
+            active = n.id in MAIN_ROUTE_NODES
+            opacity = "1.0" if active else "0.30"
+        else:
+            active = True
+            opacity = "1.0"
         fill, stroke = _node_colors(n, show_role_colors=show_role_colors)
         sw = 3.2 if (is_hl and active) else 1.8
         if is_hl and active:

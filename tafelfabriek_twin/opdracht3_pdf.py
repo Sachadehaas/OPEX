@@ -526,7 +526,7 @@ def build_opdracht3_pdf_bytes(
     c.drawString(28, page_h - 36, f"Opdracht 3 · De Eventlog ({dataset_label} · {len(evs)} regels)")
     c.setFillColor(_hex("#475569"))
     c.setFont("Helvetica", 9.0)
-    c.drawString(28, page_h - 52, "Één regel per order per stap · Duur = Begin_klok - Eind_klok · Actief bij klokstand k als Begin_klok >= k > Eind_klok")
+    c.drawString(28, page_h - 52, "Één regel per actieve orderstap (0-min overgangen weggelaten) · Duur = Begin_klok - Eind_klok · Actief als Begin_klok >= k > Eind_klok")
 
     cols = [
         ("Order", 62),

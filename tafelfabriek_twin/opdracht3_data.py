@@ -190,11 +190,11 @@ def build_f1_ronde1_default_rows() -> List[RoundOrderRow]:
             naar_planning=16,
             bij_zagerij=15,
             zagerij_klaar=12,
-            ketel_in=11,
-            ketel_uit=10,
-            meetbank_klaar=9,
-            geleverd=8,
-            opmerking="Geschat (voorbeeldronde F1-R1)",
+            ketel_in=9,
+            ketel_uit=8,
+            meetbank_klaar=7,
+            geleverd=6,
+            opmerking="Geschat; te laat zonder afkeur (wachten op stapel + ketelwachtrij)",
         ),
         RoundOrderRow(
             order_id="F1-R1-05",
@@ -469,7 +469,7 @@ def build_rows_from_xlsx(factory: str, ronde: int) -> List[RoundOrderRow]:
     return rows
 
 
-def generate_eventlog(order_rows: List[RoundOrderRow]) -> List[EventLogRow]:
+def generate_eventlog(order_rows: List[RoundOrderRow], include_zero_duration: bool = False) -> List[EventLogRow]:
     """Zet de ordertijden om naar één eventlog-tabel volgens opdracht3_beschrijving.pdf."""
     events: List[EventLogRow] = []
     for row in order_rows:
@@ -493,6 +493,9 @@ def generate_eventlog(order_rows: List[RoundOrderRow]) -> List[EventLogRow]:
             e_int = int(e_val)
             if b_int < e_int:
                 continue
+            duur = b_int - e_int
+            if not include_zero_duration and duur == 0:
+                continue
             events.append(
                 EventLogRow(
                     Order=row.order_id,
@@ -501,12 +504,50 @@ def generate_eventlog(order_rows: List[RoundOrderRow]) -> List[EventLogRow]:
                     Rol=rol,
                     Begin_klok=b_int,
                     Eind_klok=e_int,
-                    Duur=b_int - e_int,
+                    Duur=duur,
                     Soort=soort,
                     Opmerking=row.opmerking,
                 )
             )
     return events
+
+
+def round_row_to_order_record(row: RoundOrderRow):
+    """Zet een centrale RoundOrderRow om naar een OrderRecord voor Opdracht 2B/2C."""
+    import opdracht2_data as d2
+
+    v = row.vrijgave if row.vrijgave is not None else 20
+    ob = row.bij_orderbureau if row.bij_orderbureau is not None else v
+    pl = row.naar_planning if row.naar_planning is not None else ob
+    bz = row.bij_zagerij if row.bij_zagerij is not None else pl
+    zk = row.zagerij_klaar if row.zagerij_klaar is not None else bz
+    ki = row.ketel_in if row.ketel_in is not None else zk
+    ku = row.ketel_uit if row.ketel_uit is not None else ki
+    mk = row.meetbank_klaar if row.meetbank_klaar is not None else ku
+    gel = row.geleverd if row.geleverd is not None else 0
+    bel = row.beloofd if row.beloofd is not None else max(0, v - (5 if row.spoed else 10))
+    return d2.OrderRecord(
+        order_id=row.order_id,
+        klant=row.klant,
+        artikel=row.artikel,
+        kleur=row.kleur,
+        aantal=row.aantal,
+        spoed=row.spoed,
+        afgekeurd=row.afgekeurd,
+        uit_voorraad=row.uit_voorraad,
+        waarde=row.waarde,
+        beloofd=bel,
+        vrijgave=v,
+        bij_orderbureau=ob,
+        naar_planning=pl,
+        bij_zagerij=bz,
+        zagerij_klaar=zk,
+        ketel_in=ki,
+        ketel_uit=ku,
+        meetbank_klaar=mk,
+        geleverd=gel,
+        herstel_opmerking=row.opmerking,
+    )
 
 
 def validate_eventlog(order_rows: List[RoundOrderRow], eventlog: List[EventLogRow]) -> None:
@@ -720,7 +761,7 @@ def station_utilization(eventlog: List[EventLogRow]) -> List[Dict[str, object]]:
 
 
 def generate_conclusion_title(order_rows: List[RoundOrderRow], eventlog: List[EventLogRow]) -> str:
-    """Genereer een conclusie-titel (niet het onderwerp), zoals vereist in opdracht 3."""
+    """Genereer een korte, krachtige conclusietitel (niet het onderwerp), zoals vereist in opdracht 3."""
     total_bezig = sum(ev.Duur for ev in eventlog if ev.Soort == "bezig")
     total_wacht = sum(ev.Duur for ev in eventlog if ev.Soort == "wachten")
     denom = max(1, total_bezig + total_wacht)
@@ -728,15 +769,7 @@ def generate_conclusion_title(order_rows: List[RoundOrderRow], eventlog: List[Ev
 
     ranked = wait_time_by_step(eventlog)
     top_wait = ranked[0] if ranked else {"Stap": "onbekend", "Wachttijd_min": 0}
-    perf = delivery_performance(order_rows)
-    counts = perf["counts"]
-    te_laat_of_niet = counts["Te laat"] + counts["Niet geleverd (boete 25%)"]
-    totaal_klant = sum(counts.values())
-
-    return (
-        f"{wacht_pct}% van alle ordertijd was wachten: grootste wachtplek is '{top_wait['Stap']}' "
-        f"({top_wait['Wachttijd_min']} min), waardoor {te_laat_of_niet} van de {totaal_klant} klantorders te laat of niet geleverd werd"
-    )
+    return f"{wacht_pct}% van alle tijd was wachten — vooral '{top_wait['Stap']}' ({top_wait['Wachttijd_min']} min)"
 
 
 def eventlog_to_csv_bytes(eventlog: List[EventLogRow]) -> bytes:

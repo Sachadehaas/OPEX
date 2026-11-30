@@ -70,13 +70,31 @@ def _render_swim_header() -> str:
     return "\n".join(parts)
 
 
+_CALM_DIM_EDGES = {
+    "se_klant_klopt_nee",
+    "se_klant_retour",
+    "se_klant_vraag_verkoop",
+    "se_verkoop_vraag_plan",
+    "se_plan_antw_verkoop",
+    "se_verkoop_antw_klant",
+}
+
+_CALM_DIM_NODES = {
+    "s_klant_vraag",
+    "s_verkoop_status",
+    "s_plan_zoek",
+}
+
+
 def build_swimlane_svg(
     highlight_handoffs_only: bool = False,
     filter_handoff_type: Optional[str] = None,
     highlight_rule: Optional[str] = None,
+    calm_mode: bool = False,
 ) -> str:
     """Genereer de volledige A3 Swimlane SVG voor Opdracht 2A."""
     is_filter = highlight_handoffs_only or bool(filter_handoff_type) or bool(highlight_rule)
+    use_calm = (not is_filter) and calm_mode
 
     svg_parts = [
         f'<svg id="swimlane-svg" xmlns="http://www.w3.org/2000/svg" '
@@ -143,8 +161,15 @@ def build_swimlane_svg(
 
     edge_labels_svg: List[str] = []
     for e in d2.SWIM_EDGES:
-        active = (not is_filter) or (e.id in active_edge_ids)
-        opacity = "1.0" if active else "0.16"
+        if is_filter:
+            active = e.id in active_edge_ids
+            opacity = "1.0" if active else "0.16"
+        elif use_calm and e.id in _CALM_DIM_EDGES:
+            active = False
+            opacity = "0.14"
+        else:
+            active = True
+            opacity = "1.0"
         is_handoff = bool(e.handoff_id)
 
         if is_handoff and e.handoff_type:
@@ -187,8 +212,15 @@ def build_swimlane_svg(
 
     # Nodes (hergebruik shape renderer van flowchart_svg via adapter-object)
     for n in d2.SWIM_NODES:
-        active = (not is_filter) or (n.id in active_node_ids)
-        opacity = "1.0" if active else "0.22"
+        if is_filter:
+            active = n.id in active_node_ids
+            opacity = "1.0" if active else "0.22"
+        elif use_calm and n.id in _CALM_DIM_NODES:
+            active = False
+            opacity = "0.25"
+        else:
+            active = True
+            opacity = "1.0"
         rc = fd.ROLE_COLORS.get(n.role, fd.ROLE_COLORS["Systeem"])
         fill = rc["fill"]
         stroke = rc["stroke"]

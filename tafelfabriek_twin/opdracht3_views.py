@@ -110,7 +110,7 @@ def build_gantt_all_orders_plotly(
                     ),
                 )
             )
-        if not evs:
+        if not r.heeft_papiertje:
             # Order zonder papiertje toch in de Gantt tonen (op klok Afgeven)
             marker_x = r.vrijgave if r.vrijgave is not None else 10
             fig.add_trace(
@@ -123,6 +123,20 @@ def build_gantt_all_orders_plotly(
                     marker=dict(symbol="x", size=9, color="#DC2626"),
                     showlegend=False,
                     hovertemplate=f"<b>{r.order_id}</b> ({r.klant})<br>Geen orderpapiertje gekregen<extra></extra>",
+                )
+            )
+        elif not evs:
+            marker_x = r.vrijgave if r.vrijgave is not None else 10
+            fig.add_trace(
+                go.Scatter(
+                    x=[marker_x],
+                    y=[r.order_id],
+                    mode="markers+text",
+                    text=["0 min"],
+                    textposition="middle right",
+                    marker=dict(symbol="circle", size=7, color="#64748B"),
+                    showlegend=False,
+                    hovertemplate=f"<b>{r.order_id}</b> ({r.klant})<br>Alle stappen duur 0 min<extra></extra>",
                 )
             )
 

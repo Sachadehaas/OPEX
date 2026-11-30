@@ -1,17 +1,12 @@
 # De Tafelfabriek (F1–F8) · Digital Twin (Streamlit)
 
-Interactieve Streamlit-applicatie voor **Operational Excellence · Week 3**, gebaseerd op `brightspace_tafelfabriek_naslag.pdf`, `opdracht1_beschrijving.pdf`, `opdracht2_beschrijving.pdf`, `opdracht3_beschrijving.pdf`, `a3_werkbladen_week2.pdf` en `orderlijsten_per_fabriek.xlsx`.
+Rustige, overzichtelijke Streamlit-applicatie voor **Operational Excellence · Week 3**, met één centrale data-invoer (`0 · Onze Ronde`) die zowel Opdracht 2 als Opdracht 3 voedt.
 
-## Inhoud van deze map
-- `app.py` — Streamlit-app met **Opdracht 1** (Flowchart + A3 PDF), **Opdracht 2** (Swimlane, Rollentabel, Orderroute 2B & Scenario's 2C + 4-pagina A3 PDF) en **Opdracht 3** (Interactieve Replay / Digitale Schaduw, Eventlog, Gantt 2D, Extra analyses + CSV & 3-pagina A3 PDF).
-- `flowchart_data.py`, `flowchart_svg.py`, `flowchart_pdf.py` — Opdracht 1 procesmodel, interactieve SVG en A3 PDF.
-- `opdracht2_data.py`, `opdracht2_views.py`, `opdracht2_pdf.py` — Opdracht 2 swimlane-model, tijdlijnen en A3 PDF.
-- `opdracht3_data.py`, `opdracht3_views.py`, `opdracht3_pdf.py` — Opdracht 3 eventlog-engine, replay-grafieken en A3 PDF/CSV.
-- `orderlijst_loader.py` — Pure-Python xlsx-lader voor `orderlijsten_per_fabriek.xlsx` (`F1` t/m `F8`).
-- `exports/opdracht1_flowchart_tafelfabriek.pdf` — A3 PDF voor Opdracht 1.
-- `exports/opdracht2_swimlane_en_route.pdf` — 4-pagina A3 PDF voor Opdracht 2.
-- `exports/opdracht3_replay_en_eventlog.pdf` — 3-pagina A3 PDF voor Opdracht 3.
-- `exports/opdracht3_eventlog_F1_R1.csv` — Eventlog CSV (klaar voor Excel / Power BI in week 5).
+## Pagina's in de app
+- **0 · Onze Ronde (Data)** — Kies jullie fabriek & ronde uit `orderlijsten_per_fabriek.xlsx` (of gebruik de complete F1-R1 voorbeeldronde) en vul één keer de 9 kloktijden van jullie orderpapiertjes in.
+- **1 · Opdracht 1: Flowchart** — Rustige hoofdroute-weergave met één focus-kiezer voor Wat-als `A–H`, Terugwegen `T1–T4` en Huisregels `H1–H9` + A3 PDF-export.
+- **2 · Opdracht 2: Swimlane & Route** — 10-banen Swimlane (met rustige hoofdroute-schakelaar), Rollentabel, Orderroute 2B (`F1-R1-04`), Tweede order & Huisregel-scenario 2C + 4-pagina A3 PDF-export.
+- **3 · Opdracht 3: Replay** — Korte conclusietitel, klokstand-schuifbalk (`25 → 0`), Bord, Gantt (2D), Order-route, Wachttijd per stap (2D), Extra inzichten, schone Eventlog (zonder 0-min ruis) + 3-pagina A3 PDF en CSV-export.
 
 ## Starten van de Streamlit-app
 ```bash
