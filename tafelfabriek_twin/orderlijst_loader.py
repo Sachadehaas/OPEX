@@ -7,10 +7,23 @@ import xml.etree.ElementTree as ET
 import zipfile
 from typing import Dict, List
 
-DEFAULT_XLSX_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "orderlijsten_per_fabriek.xlsx",
-)
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_PARENT_DIR = os.path.dirname(_BASE_DIR)
+
+CANDIDATE_XLSX_PATHS = [
+    os.path.join(_PARENT_DIR, "Opdracht", "orderlijsten_per_fabriek.xlsx"),
+    os.path.join(_PARENT_DIR, "orderlijsten_per_fabriek.xlsx"),
+    os.path.join(_BASE_DIR, "orderlijsten_per_fabriek.xlsx"),
+]
+
+
+def resolve_xlsx_path(xlsx_path: str | None = None) -> str:
+    if xlsx_path and os.path.exists(xlsx_path):
+        return xlsx_path
+    for candidate in CANDIDATE_XLSX_PATHS:
+        if os.path.exists(candidate):
+            return candidate
+    return CANDIDATE_XLSX_PATHS[0]
 
 _NS = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
@@ -66,10 +79,11 @@ def _to_int(val: str, default: int = 0) -> int:
         return default
 
 
-def load_all_orders(xlsx_path: str = DEFAULT_XLSX_PATH) -> Dict[str, List[Dict[str, object]]]:
+def load_all_orders(xlsx_path: str | None = None) -> Dict[str, List[Dict[str, object]]]:
     """Laad alle orders per fabriek (F1 t/m F8) uit orderlijsten_per_fabriek.xlsx."""
+    resolved = resolve_xlsx_path(xlsx_path)
     factories: Dict[str, List[Dict[str, object]]] = {}
-    with zipfile.ZipFile(xlsx_path) as z:
+    with zipfile.ZipFile(resolved) as z:
         shared = _read_shared_strings(z)
         wb = ET.fromstring(z.read("xl/workbook.xml"))
         rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
