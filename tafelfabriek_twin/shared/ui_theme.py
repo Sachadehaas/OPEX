@@ -22,6 +22,19 @@ VIOLET = "#6D28D9"
 BLUEPRINT = "#1E3A5F"
 CRIMSON = "#B91C1C"
 
+# PAAC (Presenting as a Consultant) rustig grijs + pastel-accentpalet (0% groen, 0% oranje)
+GREY_LIGHT = "#E2E8F0"
+GREY_MID = "#CBD5E1"
+GREY_DARK = "#94A3B8"
+GREY_INK = "#64748B"
+PASTEL_BLUE = "#5B7FA6"
+PASTEL_BLUE_DARK = "#3B5B82"
+PASTEL_BLUE_SOFT = "#DCE7F3"
+PASTEL_ROSE = "#B56576"
+PASTEL_ROSE_DARK = "#8E4152"
+PASTEL_ROSE_SOFT = "#F3DDE2"
+PASTEL_LAVENDER = "#8B7AA8"
+
 
 def _esc(text: str) -> str:
     return html.escape(str(text), quote=True)
@@ -34,7 +47,7 @@ def inject_studio_css() -> None:
 <style>
   @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-  html, body, [class*="css"] {{
+  html, body, [class*="css"], p, li, label, h1, h2, h3, h4, summary {{
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     color: {INK};
   }}
@@ -206,18 +219,304 @@ def inject_studio_css() -> None:
     line-height: 1.1;
   }}
 
-  /* Rustige kaartstijl voor Streamlit-elementen */
+  /* Rustige kaartstijl voor Streamlit-elementen + vaste Volledig-scherm balk boven elke Plotly-grafiek */
   [data-testid="stPlotlyChart"] {{
+    background: #FFFFFF;
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 2.15rem 0.65rem 0.3rem 0.65rem !important;
+    overflow: visible !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot,
+  [data-testid="stPlotlyChart"] .plot-container.plotly {{
+    overflow: visible !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar-container {{
+    top: -30px !important;
+    right: 2px !important;
+    height: 28px !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar {{
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar-group {{
+    background: transparent !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    padding: 0 !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn {{
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 3px 5px !important;
+    border-radius: 5px;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn svg path {{
+    fill: {GREY_INK} !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn:hover svg path {{
+    fill: {INK} !important;
+  }}
+  /* Duidelijke 'Volledig scherm' knop op elke grafiek */
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn[data-title="Fullscreen"] {{
+    gap: 5px;
+    background: #F8F7F4 !important;
+    border: 1px solid {BORDER} !important;
+    padding: 3px 9px !important;
+    margin-right: 4px;
+    text-decoration: none !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn[data-title="Fullscreen"]:hover {{
+    border-color: {PASTEL_BLUE} !important;
+    background: {PASTEL_BLUE_SOFT} !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn[data-title="Fullscreen"] svg path {{
+    fill: {INK} !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn[data-title="Fullscreen"]::after {{
+    content: "Volledig scherm";
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.71rem;
+    font-weight: 700;
+    color: {INK};
+    line-height: 1;
+  }}
+  /* Sluit-knop in volledig-scherm modus */
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn[data-title="Close fullscreen"] {{
+    gap: 6px;
+    background: {PASTEL_BLUE} !important;
+    border: 1px solid {PASTEL_BLUE_DARK} !important;
+    padding: 4px 11px !important;
+    margin-right: 4px;
+    text-decoration: none !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn[data-title="Close fullscreen"] svg path {{
+    fill: #FFFFFF !important;
+  }}
+  [data-testid="stPlotlyChart"] .js-plotly-plot .plotly a.modebar-btn[data-title="Close fullscreen"]::after {{
+    content: "Sluit volledig scherm (Esc)";
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    line-height: 1;
+  }}
+
+  /* PAAC Directie-slide kop & besluitkaart */
+  .tf-paac-head {{
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.45rem 0 0.85rem 0;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid {BORDER};
+  }}
+  .tf-paac-title {{
+    font-size: 1.32rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: {INK};
+    margin: 0.1rem 0 0 0;
+    line-height: 1.25;
+  }}
+  .tf-paac-sub {{
+    font-size: 0.87rem;
+    color: {MUTED};
+    margin-top: 0.24rem;
+    line-height: 1.4;
+  }}
+  .tf-paac-pill {{
+    flex-shrink: 0;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.71rem;
+    font-weight: 600;
+    color: {GREY_INK};
     background: {SURFACE};
     border: 1px solid {BORDER};
-    border-radius: 6px;
-    padding: 0.35rem 0.45rem 0.15rem 0.45rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }}
+  .tf-paac-action {{
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 1.25rem;
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-left: 4px solid {PASTEL_BLUE};
+    border-radius: 0 8px 8px 0;
+    padding: 0.9rem 1.15rem;
+    margin: 0.55rem 0 0.75rem 0;
+  }}
+  .tf-paac-action-main {{
+    flex: 1;
+  }}
+  .tf-paac-action-title {{
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: {INK};
+    line-height: 1.4;
+  }}
+  .tf-paac-action-sub {{
+    font-size: 0.84rem;
+    color: {MUTED};
+    margin-top: 0.22rem;
+    line-height: 1.42;
+  }}
+  .tf-paac-owner {{
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-left: 1px solid {BORDER};
+    padding-left: 1.1rem;
+    min-width: 195px;
+  }}
+  .tf-paac-owner-lbl {{
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: {GREY_INK};
+  }}
+  .tf-paac-owner-val {{
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: {INK};
+    margin-top: 0.15rem;
   }}
 
   div[data-testid="stExpander"] {{
     background: {SURFACE};
     border: 1px solid {BORDER};
     border-radius: 6px;
+    color: {INK};
+  }}
+  div[data-testid="stExpander"] summary,
+  div[data-testid="stExpander"] summary p {{
+    color: {INK} !important;
+    font-weight: 600;
+  }}
+
+  /* Leesbare KPI-Definitiekaarten & Opschoonlog-tabel (volledige tekstterugloop) */
+  .tf-def-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin: 0.5rem 0 1.2rem 0;
+  }}
+  @media (max-width: 900px) {{
+    .tf-def-grid {{
+      grid-template-columns: 1fr;
+    }}
+  }}
+  .tf-def-card {{
+    background: #FFFFFF;
+    border: 1px solid {BORDER};
+    border-top: 3px solid {PASTEL_BLUE};
+    border-radius: 8px;
+    padding: 1rem 1.15rem;
+    color: {INK};
+  }}
+  .tf-def-top {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.55rem;
+  }}
+  .tf-def-kpi {{
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: {INK};
+    margin: 0;
+  }}
+  .tf-def-goal {{
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.73rem;
+    font-weight: 700;
+    color: {PASTEL_BLUE_DARK};
+    background: {PASTEL_BLUE_SOFT};
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }}
+  .tf-def-formula {{
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.79rem;
+    line-height: 1.45;
+    color: {INK};
+    background: #F8F7F4;
+    border: 1px solid #E5E0D8;
+    border-radius: 6px;
+    padding: 0.52rem 0.7rem;
+    margin-bottom: 0.65rem;
+    word-break: break-word;
+  }}
+  .tf-def-meta {{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem 0.9rem;
+    font-size: 0.82rem;
+    line-height: 1.38;
+    color: {INK};
+  }}
+  .tf-def-meta-lbl {{
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: {GREY_INK};
+    display: block;
+    margin-bottom: 0.08rem;
+  }}
+  .tf-clean-table-wrap {{
+    background: #FFFFFF;
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 0.45rem 0 1.25rem 0;
+  }}
+  .tf-clean-table {{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: {INK};
+  }}
+  .tf-clean-table th {{
+    background: #F1EFEA;
+    color: {INK};
+    font-weight: 700;
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid {BORDER};
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }}
+  .tf-clean-table td {{
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid #EFECE6;
+    vertical-align: top;
+    color: {INK};
+    white-space: normal;
+  }}
+  .tf-clean-table tr:nth-child(even) td {{
+    background: #FAF9F6;
+  }}
+  .tf-clean-table tr:last-child td {{
+    border-bottom: none;
   }}
 
   .stButton > button {{
@@ -280,3 +579,131 @@ def render_section_head(eyebrow: str, title: str, subtitle: str = "") -> None:
         f"</div>",
         unsafe_allow_html=True,
     )
+
+
+def render_paac_header(eyebrow: str, action_title: str, subtitle: str = "", pill: str = "") -> None:
+    """Render een PAAC (Presenting as a Consultant) conclusie-kop met optionele scope-badge."""
+    sub_html = f'<div class="tf-paac-sub">{_esc(subtitle)}</div>' if subtitle else ""
+    pill_html = f'<div class="tf-paac-pill">{_esc(pill)}</div>' if pill else ""
+    st.markdown(
+        f'<div class="tf-paac-head">'
+        f'<div>'
+        f'<div class="tf-eyebrow" style="color:{PASTEL_BLUE_DARK};">{_esc(eyebrow)}</div>'
+        f'<h2 class="tf-paac-title">{_esc(action_title)}</h2>'
+        f"{sub_html}"
+        f"</div>"
+        f"{pill_html}"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_paac_action(
+    wat_nu: str,
+    waarom_sub: str,
+    eigenaar: str,
+    ritme: str = "Maandelijks",
+    accent_color: str = PASTEL_BLUE,
+) -> None:
+    """Render een rustige directie-besluitkaart: Wat nu + Waarom links, Eigenaar & Ritme rechts."""
+    st.markdown(
+        f'<div class="tf-paac-action" style="border-left-color:{accent_color};">'
+        f'<div class="tf-paac-action-main">'
+        f'<div class="tf-eyebrow" style="color:{accent_color};">WAT NU · DIRECTIEBESLUIT</div>'
+        f'<div class="tf-paac-action-title">{_esc(wat_nu)}</div>'
+        f'<div class="tf-paac-action-sub">{_esc(waarom_sub)}</div>'
+        f"</div>"
+        f'<div class="tf-paac-owner">'
+        f'<div class="tf-paac-owner-lbl">Eigenaar</div>'
+        f'<div class="tf-paac-owner-val">{_esc(eigenaar)}</div>'
+        f'<div class="tf-paac-owner-lbl" style="margin-top:0.38rem;">Opvolging</div>'
+        f'<div class="tf-paac-sub" style="margin-top:0.08rem;">{_esc(ritme)}</div>'
+        f"</div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_definition_cards(cards: Iterable[dict]) -> None:
+    """Render de KPI-definitiekaarten als een scherp leesbaar 2-koloms kaartenraster."""
+    items_html = []
+    for d in cards:
+        items_html.append(
+            f'<div class="tf-def-card">'
+            f'<div class="tf-def-top">'
+            f'<div class="tf-def-kpi">{_esc(d.get("KPI", ""))}</div>'
+            f'<span class="tf-def-goal">Doel: {_esc(d.get("Doel", ""))}</span>'
+            f"</div>"
+            f'<div class="tf-def-formula">{_esc(d.get("Formule", ""))}</div>'
+            f'<div class="tf-def-meta">'
+            f'<div><span class="tf-def-meta-lbl">Bronnen</span>{_esc(d.get("Bronnen", ""))}</div>'
+            f'<div><span class="tf-def-meta-lbl">Detailniveau</span>{_esc(d.get("Detailniveau", ""))}</div>'
+            f'<div><span class="tf-def-meta-lbl">Eigenaar</span>{_esc(d.get("Eigenaar", ""))}</div>'
+            f'<div><span class="tf-def-meta-lbl">Verversing</span>{_esc(d.get("Verversing", ""))}</div>'
+            f"</div>"
+            f"</div>"
+        )
+    st.markdown(f'<div class="tf-def-grid">{"".join(items_html)}</div>', unsafe_allow_html=True)
+
+
+def render_clean_table(rows: Iterable[dict], columns: list[tuple[str, str]]) -> None:
+    """Render een scherp leesbare HTML-tabel met automatische tekstterugloop."""
+    ths = "".join(f"<th>{_esc(lbl)}</th>" for _, lbl in columns)
+    trs = []
+    for r in rows:
+        tds = []
+        for c_i, (k, _) in enumerate(columns):
+            val = _esc(r.get(k, ""))
+            style = ' style="font-weight:700;white-space:nowrap;"' if c_i == 0 else ""
+            tds.append(f"<td{style}>{val}</td>")
+        trs.append(f"<tr>{''.join(tds)}</tr>")
+    st.markdown(
+        f'<div class="tf-clean-table-wrap"><table class="tf-clean-table">'
+        f"<thead><tr>{ths}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_clean_df(df) -> None:
+    """Render een pandas DataFrame als een rustige, hoog-contrasterende HTML-tabel."""
+    cols = [(str(c), str(c).replace("_", " ")) for c in df.columns]
+    recs = []
+    for _, row in df.iterrows():
+        d = {}
+        for c in df.columns:
+            v = row[c]
+            if isinstance(v, float):
+                if "EUR" in str(c) or c in ("Omzet",):
+                    d[str(c)] = f"€ {v:,.0f}" if abs(v) >= 100 else f"€ {v:,.2f}"
+                elif "pct" in str(c).lower():
+                    d[str(c)] = f"{v:.1f}%"
+                else:
+                    d[str(c)] = f"{v:,.2f}" if (v % 1 != 0) else f"{int(v):,}"
+            else:
+                d[str(c)] = str(v)
+        recs.append(d)
+    render_clean_table(recs, cols)
+
+
+PLOTLY_CONFIG = {
+    "displayModeBar": True,
+    "displaylogo": False,
+    "modeBarButtonsToRemove": [
+        "lasso2d",
+        "select2d",
+        "pan2d",
+        "autoScale2d",
+        "hoverClosestCartesian",
+        "hoverCompareCartesian",
+        "toggleSpikelines",
+    ],
+    "toImageButtonOptions": {
+        "format": "png",
+        "scale": 2,
+    },
+}
+
+
+def render_plotly(fig, key: str | None = None) -> None:
+    """Render een Plotly-grafiek met altijd zichtbare 'Volledig scherm'-knop, zoom/reset en PNG-export."""
+    st.plotly_chart(fig, width="stretch", config=PLOTLY_CONFIG, key=key)

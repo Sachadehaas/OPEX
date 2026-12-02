@@ -21,6 +21,7 @@ from opdracht2.pdf import build_opdracht2_pdf_bytes
 from opdracht3 import data as d3, views as v3
 from opdracht3.pdf import build_opdracht3_pdf_bytes
 from shared import orderlijst_loader as ol, ui_theme as ui
+from week4 import analytics as w4a, loader as w4l, pdf as w4p, views as w4v
 
 st.set_page_config(
     page_title="De Tafelfabriek · Tekentafel",
@@ -84,6 +85,21 @@ def _cached_pdf_op3(
         selected_order_id=selected_order_id,
         dataset_label=dataset_label,
         conclusie_titel=conclusie_titel,
+    )
+
+
+@st.cache_data
+def _cached_w4_dataset() -> w4l.CleanDataset:
+    return w4l.load_and_clean_dataset()
+
+
+@st.cache_data
+def _cached_w4_pdf(periodes_key: tuple[str, ...], prod_key: tuple[str, ...], n_kal: int) -> bytes:
+    ds = _cached_w4_dataset()
+    return w4p.build_week4_pdf_bytes(
+        ds,
+        periodes=list(periodes_key) if periodes_key else None,
+        productgroepen=list(prod_key) if prod_key else None,
     )
 
 
@@ -265,12 +281,14 @@ def _sync_seg(widget_key: str, last_key: str) -> None:
 # ======================================================================
 # TOP MASTHEAD & HORIZONTALE NAVIGATIE
 # ======================================================================
-m_left, m_mid = st.columns([3.5, 6.5], vertical_alignment="center")
+m_left, m_mid = st.columns([2.9, 7.1], vertical_alignment="center")
 with m_left:
+    eyebrow_txt = "Operational Excellence · Week 4" if st.session_state["nav_last"] == "04 Directiedashboard (W4)" else "Operational Excellence · Week 3"
+    pill_txt = "Groep 19 · Dataset" if st.session_state["nav_last"] == "04 Directiedashboard (W4)" else dataset_label
     st.markdown(
-        f'<div class="tf-eyebrow">Operational Excellence · Week 3</div>'
+        f'<div class="tf-eyebrow">{eyebrow_txt}</div>'
         f'<div class="tf-title">De Tafelfabriek '
-        f'<span class="tf-round-pill">{dataset_label}</span></div>',
+        f'<span class="tf-round-pill">{pill_txt}</span></div>',
         unsafe_allow_html=True,
     )
 with m_mid:
@@ -278,7 +296,7 @@ with m_mid:
         st.session_state["top_nav"] = st.session_state["nav_last"]
     st.segmented_control(
         "Navigatie",
-        options=["01 Flowchart", "02 Swimlane & Route", "03 Replay", "Ronde-data"],
+        options=["01 Flowchart", "02 Swimlane & Route", "03 Replay", "04 Directiedashboard (W4)", "Ronde-data"],
         label_visibility="collapsed",
         key="top_nav",
         on_change=_sync_seg,
@@ -470,7 +488,7 @@ def _frag_op2_2c_part1(
         )
         o2_row = next(r for r in valid_rows if r.order_id == o2_id)
         o2 = d3.round_row_to_order_record(o2_row)
-        st.plotly_chart(v2.build_timeline_plotly(o2, height=340), width="stretch")
+        ui.render_plotly(v2.build_timeline_plotly(o2, height=340))
     with c2_right:
         a2 = d2.analyze_order(o2)
         cmp = d2.compare_orders_lanes(o1, o2)
@@ -511,7 +529,7 @@ def _frag_op2_2c_part2(o1: d2.OrderRecord) -> None:
         st.text_area("Bewerk voorspelling:", height=95, key="op2_voorspelling")
     with p_right:
         pred_o1 = sc.predict_order_fn(o1)
-        st.plotly_chart(v2.build_prediction_comparison_plotly(o1, pred_o1, sc.huisregel), width="stretch")
+        ui.render_plotly(v2.build_prediction_comparison_plotly(o1, pred_o1, sc.huisregel))
 
 
 @st.fragment
@@ -588,7 +606,7 @@ def _view_opdracht2(round_rows: list[d3.RoundOrderRow], dataset_label: str) -> N
                 options=valid_ids,
                 key="op2_o1_choice",
             )
-            st.plotly_chart(v2.build_timeline_plotly(o1, height=380), width="stretch")
+            ui.render_plotly(v2.build_timeline_plotly(o1, height=380))
 
         with c_side:
             ui.render_stat_strip(
@@ -690,23 +708,23 @@ def _frag_op3_verdieping(
         r_left, r_right = st.columns(2, gap="medium")
         with r_left:
             sel_evs = [ev for ev in eventlog if ev.Order == sel_row.order_id]
-            st.plotly_chart(v3.build_single_order_route_plotly(sel_row, sel_evs, k), width="stretch")
+            ui.render_plotly(v3.build_single_order_route_plotly(sel_row, sel_evs, k))
         with r_right:
-            st.plotly_chart(v3.build_wait_ranking_plotly(wait_rows), width="stretch")
+            ui.render_plotly(v3.build_wait_ranking_plotly(wait_rows))
 
     elif active_sub3 == "Extra inzichten":
         ex1, ex2 = st.columns(2, gap="medium")
         with ex1:
-            st.plotly_chart(v3.build_cfd_plotly(cfd_rows, k), width="stretch")
+            ui.render_plotly(v3.build_cfd_plotly(cfd_rows, k))
         with ex2:
-            st.plotly_chart(v3.build_delivery_outcome_plotly(perf), width="stretch")
+            ui.render_plotly(v3.build_delivery_outcome_plotly(perf))
 
         with st.expander("Verdieping: Spoed vs. Gewoon, Bezetting & Order-resultaat (€)"):
             m1, m2 = st.columns(2, gap="medium")
             with m1:
-                st.plotly_chart(v3.build_rush_vs_normal_plotly(breakdown), width="stretch")
+                ui.render_plotly(v3.build_rush_vs_normal_plotly(breakdown))
             with m2:
-                st.plotly_chart(v3.build_utilization_plotly(util_rows), width="stretch")
+                ui.render_plotly(v3.build_utilization_plotly(util_rows))
             st.dataframe(perf["items"], width="stretch", hide_index=True)
 
     else:
@@ -811,9 +829,9 @@ def _view_opdracht3(round_rows: list[d3.RoundOrderRow], dataset_label: str) -> N
         gantt_selected = None if gantt_choice == "Alle orders" else gantt_choice
         detail_order_id = default_order_id if gantt_selected is None else gantt_selected
         st.session_state["op3_sel_order"] = detail_order_id
-        st.plotly_chart(v3.build_gantt_all_orders_plotly(round_rows, eventlog, k, selected_order=gantt_selected), width="stretch")
+        ui.render_plotly(v3.build_gantt_all_orders_plotly(round_rows, eventlog, k, selected_order=gantt_selected))
     with col_board:
-        st.plotly_chart(v3.build_board_plotly(board_rows, k), width="stretch")
+        ui.render_plotly(v3.build_board_plotly(board_rows, k))
 
     with h3_exp:
         with st.popover("Exporteren", width="stretch"):
@@ -936,6 +954,306 @@ def _view_ronde_data(dataset_label: str) -> None:
 
 
 # ======================================================================
+# VIEW 5 · WEEK 4: DIRECTIEDASHBOARD (OPDRACHT 4 · GROEP 19)
+# ======================================================================
+@st.fragment
+def _view_week4() -> None:
+    if "sub_w4_last" not in st.session_state:
+        st.session_state["sub_w4_last"] = "1 · Overzicht"
+
+    ds = _cached_w4_dataset()
+    all_periodes = ds.kalender["Periode"].tolist()
+    all_pgs = sorted(ds.artikelen["Productgroep"].unique().tolist())
+
+    f1, f2, f3, f4 = st.columns([3.2, 3.6, 1.6, 1.6], vertical_alignment="bottom")
+    with f1:
+        per_mode = st.selectbox(
+            "Kalender (alle pagina's)",
+            options=["Alle maanden", "2026 t/m nu", "2025", "Laatste 3 maanden", "Specifieke maanden"],
+            key="w4_per_mode",
+        )
+    if per_mode == "2026 t/m nu":
+        sel_periodes = [p for p in all_periodes if p.startswith("2026-")]
+    elif per_mode == "2025":
+        sel_periodes = [p for p in all_periodes if p.startswith("2025-")]
+    elif per_mode == "Laatste 3 maanden":
+        sel_periodes = all_periodes[-3:]
+    elif per_mode == "Specifieke maanden":
+        sel_periodes = st.multiselect("Kies maanden", options=all_periodes, default=all_periodes[-6:], key="w4_per_multi")
+        if not sel_periodes:
+            sel_periodes = all_periodes
+    else:
+        sel_periodes = all_periodes
+
+    with f2:
+        sel_pgs = st.multiselect(
+            "Productgroep (alle pagina's)",
+            options=all_pgs,
+            default=all_pgs,
+            key="w4_pg_multi",
+        )
+        if not sel_pgs:
+            sel_pgs = all_pgs
+
+    with f3:
+        if st.button("Vernieuw data", key="w4_refresh", width="stretch", help="Laad CSV-bestanden opnieuw (live oktober-test)"):
+            st.cache_data.clear()
+            st.rerun(scope="fragment")
+
+    with f4:
+        with st.popover("Exporteren", width="stretch"):
+            pdf4_bytes = _cached_w4_pdf(tuple(sel_periodes), tuple(sel_pgs), len(all_periodes))
+            st.download_button(
+                "Opdracht 4 PDF (A3 · p.1–4 + log)",
+                data=pdf4_bytes,
+                file_name="opdracht4_dashboard_groep19.pdf",
+                mime="application/pdf",
+                on_click="ignore",
+                width="stretch",
+            )
+            log_csv = pd.DataFrame(ds.opschoonlog).to_csv(index=False).encode("utf-8")
+            st.download_button(
+                "Opschoonlog CSV",
+                data=log_csv,
+                file_name="opdracht4_opschoonlog_groep19.csv",
+                mime="text/csv",
+                on_click="ignore",
+                width="stretch",
+            )
+
+    if st.session_state.get("w4_sub_nav") is None:
+        st.session_state["w4_sub_nav"] = st.session_state["sub_w4_last"]
+    st.segmented_control(
+        "Pagina Opdracht 4",
+        options=["1 · Overzicht", "2 · Inkoop", "3 · Voorraad", "4 · Capaciteit", "Opschoonlog & Definitiekaarten"],
+        label_visibility="collapsed",
+        key="w4_sub_nav",
+        on_change=_sync_seg,
+        args=("w4_sub_nav", "sub_w4_last"),
+    )
+    active_w4 = st.session_state["sub_w4_last"]
+    scope_pill = f"{sel_periodes[0]} t/m {sel_periodes[-1]} · {len(sel_periodes)} mnd"
+
+    ov = w4a.compute_overview_and_margin(ds, sel_periodes, sel_pgs)
+
+    if active_w4 == "1 · Overzicht":
+        omz_delta = ((ov["omzet_cur"] - ov["omzet_vj"]) / ov["omzet_vj"] * 100.0) if ov["omzet_vj"] > 0 else 0.0
+        marge_delta = ov["marge_cur_pct"] - ov["marge_vj_pct"]
+        ui.render_paac_header(
+            "Pagina 1 · Directie-overzicht",
+            f"Omzet blijft op peil, maar werkelijke brutomarge daalt naar {ov['marge_cur_pct']:.1f}% (doel 31,0%)",
+            "Finance stuurt op een vlakke standaardmarge (~30%), waardoor stijgende houtprijzen onzichtbaar de winst uithollen.",
+            pill=scope_pill,
+        )
+        ui.render_stat_strip(
+            [
+                ("Omzet (2026 / selectie)", f"€ {ov['omzet_cur']:,.0f}", f"{'+' if omz_delta >= 0 else ''}{omz_delta:.1f}% vs VJ (€ {ov['omzet_vj']:,.0f})"),
+                ("Werkelijke Brutomarge", f"{ov['marge_cur_pct']:.1f}%", f"{'+' if marge_delta >= 0 else ''}{marge_delta:.1f} pp vs VJ ({ov['marge_vj_pct']:.1f}%) · Doel 31%"),
+                ("Station-bezetting", f"{ov['gem_bezetting']:.1f}%", f"Knelpunt: {ov['knelpunt']} ({ov['knelpunt_pct']:.1f}%)"),
+                ("Keten-afkeur (t.o.v. L4)", f"{ov['afkeur_pct']:.1f}%", "Doel: <= 3,0%"),
+                ("Voorraadwaarde", f"€ {ov['voorraadwaarde']:,.0f}", f"Peildatum {ov['last_voorraad_periode']}"),
+            ]
+        )
+        ui.render_plotly(w4v.build_overview_trend_plotly(ov["monthly"]))
+        ui.render_paac_action(
+            "Stuur maandelijks op werkelijke EUR-plankprijzen en heronderhandel direct het Teak-contract (zie 2 · Inkoop).",
+            f"Waarom: de omzet blijft op peil (keten-afkeur {ov['afkeur_pct']:.1f}% t.o.v. eindstation L4); het grote rendementsverlies komt uit stijgende Teak-inkoopkosten en capaciteitskrapte op L3.",
+            eigenaar="Directie & Inkoop",
+            ritme="Maandelijks in MT",
+            accent_color=ui.PASTEL_ROSE,
+        )
+
+    elif active_w4 == "2 · Inkoop":
+        ink = w4a.compute_inkoop_analysis(ds, sel_periodes, sel_pgs)
+        tco_df = ink["tco_df"]
+        besparing_k = ink["totale_besparing_eur"] / 1000.0
+        teak_win = tco_df[(tco_df["Houtsoort"] == "Teak") & (tco_df["Aanbevolen"])]
+        teak_save = abs(float(teak_win["Verschil_vs_huidig_EUR"].iloc[0])) if len(teak_win) else 0.0
+
+        ui.render_paac_header(
+            "Pagina 2 · Inkoop & Offertes (Supply Chain)",
+            f"Eén Teak-leverancier (+42%) veroorzaakt het margelek; nieuw inkooppakket bespaart € {besparing_k:.0f}k per jaar",
+            "Overige 6 leveranciers blijven stabiel. Verleng Eiken/Noten scherp en ga Teak zelf zagen (OF-2611-29) om de marge te herstellen.",
+            pill=scope_pill,
+        )
+        ui.render_stat_strip(
+            [
+                ("Prijsschok Teak (De Waal)", "+42,2%", "Van € 57,43 naar € 81,66 per plank"),
+                ("Teak Brutomarge (2026)", "12,6%", "Gezakt vanaf 23,4% (Eiken & Noten >30%)"),
+                ("Besparing Teak zelf zagen", f"€ {teak_save:,.0f} / jr", "OF-2611-29 (3.200/5.000 cap., incl. vaste last)"),
+                ("Totale TCO-besparing", f"€ {ink['totale_besparing_eur']:,.0f} / jr", "Excl. € 26.000 reeds betaalde sunk cost"),
+            ]
+        )
+        c1, c2 = st.columns(2, gap="medium")
+        with c1:
+            ui.render_plotly(w4v.build_inkoop_price_plotly(ink["price_by_sup_month"]))
+        with c2:
+            ui.render_plotly(w4v.build_margin_by_wood_plotly(ink["marge_hout_maand"]))
+
+        ui.render_plotly(w4v.build_offerte_tco_plotly(tco_df))
+        ui.render_paac_action(
+            "Start eigen zagerij (OF-2611-29) voor 100% van Teak (3.200 planken; overbrug 4 mnd opstart extern) en verleng Eiken (Westerwald OF-2611-92) en Noten (Legnami OF-2611-27).",
+            "Waarom: eigen cap. (max. 5.000/jr) rendeert maximaal op duur Teak (zelfs bij 5% zaagafkeur nog >€ 40k goedkoper dan extern); € 26k voorstudie is sunk cost.",
+            eigenaar="Inkoopmanager & CFO",
+            ritme="Contractbesluit Q4",
+            accent_color=ui.PASTEL_BLUE,
+        )
+        with st.expander("Onderbouwing & volledige offerte-TCO tabel bekijken"):
+            show_cols = [
+                "Houtsoort",
+                "Behoefte_planken",
+                "OfferteID",
+                "Aanbieder",
+                "Staffelprijs_EUR",
+                "Plankkosten_EUR",
+                "Vaste_en_afschrijving_EUR",
+                "Jaarkosten_TCO_EUR",
+                "Verschil_vs_huidig_EUR",
+                "Levertijd_dagen",
+                "Capaciteit_opmerking",
+            ]
+            ui.render_clean_df(tco_df[show_cols])
+
+    elif active_w4 == "3 · Voorraad":
+        vr = w4a.compute_voorraad_analysis(ds, sel_periodes, sel_pgs)
+        ui.render_paac_header(
+            f"Pagina 3 · Voorraad & ABC-focus (peildatum {vr['last_periode']})",
+            "5 A-artikelen dragen ~80% van de omzet, maar A-topper BT-TE viel 3× stil en Noten-houtbuffer is te krap",
+            "Werkkapitaal zit vast in trage C-voorraad (ST-TE: 3,6 mnd), terwijl snellopers en Amerikaanse Noten-planken risico lopen.",
+            pill=scope_pill,
+        )
+        cs = vr["class_summary"]
+        strip_items = [
+            (
+                f"Klasse {r['ABC_klasse']} ({int(r['Artikelen'])} SKU's)",
+                f"{r['Omloopsnelheid']:.1f}× / jr",
+                f"Omzet € {r['Omzet']:,.0f} · {int(r['Maanden_nul'])}× stockout",
+            )
+            for _, r in cs.iterrows()
+        ]
+        if strip_items:
+            ui.render_stat_strip(strip_items)
+
+        c1, c2 = st.columns(2, gap="medium")
+        with c1:
+            ui.render_plotly(w4v.build_abc_pareto_plotly(vr["abc"]))
+        with c2:
+            ui.render_plotly(w4v.build_coverage_plotly(vr["abc"]))
+
+        ui.render_plotly(w4v.build_planken_weeks_plotly(vr["planken_df"]))
+        ui.render_paac_action(
+            "Verhoog veiligheidsvoorraad op A-artikel BT-TE naar minimaal 1,0 maand, bouw C-artikel ST-TE (3,6 mnd) af en verleng tijdig EU-leverancier Legnami (OF-2611-27, 18 dgn levertijd).",
+            "Waarom: Noten heeft nu 3,7 weken voorraad tegenover 5,7 weken levertijd bij VS-leverancier L06; vastleggen van Legnami voorkomt dat Noten door de ondergrens zakt.",
+            eigenaar="Supply Chain & Planning",
+            ritme="Maandelijkse S&OP",
+            accent_color=ui.PASTEL_BLUE,
+        )
+        with st.expander("Onderbouwing & detailtabellen (ABC per SKU en plankenvoorraad)"):
+            st.markdown("**Gereed product — ABC & dekking per StockCode**")
+            ui.render_clean_df(
+                vr["abc"][
+                    [
+                        "StockCode",
+                        "Productgroep",
+                        "ABC_klasse",
+                        "Omzet",
+                        "Cum_omzet_pct",
+                        "Omloopsnelheid",
+                        "Laatste_voorraad",
+                        "Dekking_maanden",
+                        "Maanden_nul",
+                    ]
+                ]
+            )
+            st.markdown("**Grondstoffen — Planken in weken dekking**")
+            ui.render_clean_df(vr["planken_df"])
+
+    elif active_w4 == "4 · Capaciteit":
+        cap = w4a.compute_capaciteit_analysis(ds, sel_periodes, sel_pgs)
+        st_df = cap["stations"]
+        top_st = st_df.sort_values("Bezetting_pct", ascending=False).iloc[0]
+        tot_inv_kost = float(st_df["Invaller_kosten_EUR"].sum())
+
+        ui.render_paac_header(
+            "Pagina 4 · Capaciteit, Personeel & Meetvoorstel",
+            f"{top_st['ProductielijnID']} · {top_st['Productielijn']} ({top_st['Bezetting_pct']:.1f}% bezetting) is het enige knelpunt door verzuim zonder invallers",
+            "Op L1 en L2 worden ruim 2.100 invaller-uren ingehuurd bij lage bezetting (<45%), terwijl knelpunt L3 Afwerking 0 uur opvang heeft.",
+            pill=scope_pill,
+        )
+        ui.render_stat_strip(
+            [
+                ("Knelpuntstation", f"{top_st['ProductielijnID']} · {top_st['Productielijn']}", f"{top_st['Bezetting_pct']:.1f}% bezetting (overig 28–56%)"),
+                ("Verzuim op L3 Afwerking", f"{top_st['Afwezig_uren']:,.0f} uur", "0 uur invallers beschikbaar"),
+                ("Inhuurkosten invallers", f"€ {tot_inv_kost:,.0f}", "Voornamelijk op L1 Zagerij & L2 Ketel"),
+                ("Hoogste uitvalpost", "L2 · Ketel (3,3%)", "Scheurvorming & kleurverschil"),
+            ]
+        )
+        c1, c2 = st.columns(2, gap="medium")
+        with c1:
+            ui.render_plotly(w4v.build_station_capacity_plotly(st_df))
+        with c2:
+            ui.render_plotly(w4v.build_absence_vs_temps_plotly(st_df))
+
+        ui.render_paac_action(
+            f"Leid 2 medewerkers van L1/L2 cross-functioneel op voor {top_st['ProductielijnID']} {top_st['Productielijn']} en start een 2-weken tijdmeting op L3 (omsteltijd kleurwissels vs. spuittijd vs. wachttijd).",
+            "Waarom: cross-training bespaart direct externe inhuur (€ 28/u) op onderbezette lijnen én vangt de 1.468 verzuimuren op het echte knelpunt op.",
+            eigenaar="Operations Manager",
+            ritme="2-weken nulmeting",
+            accent_color=ui.PASTEL_ROSE,
+        )
+        with st.expander("Onderbouwing & detailtabellen (stationscapaciteit, loonkosten en afkeurredenen)"):
+            st.markdown("**Capaciteit & personeelskosten per productielijn**")
+            ui.render_clean_df(
+                st_df[
+                    [
+                        "ProductielijnID",
+                        "Productielijn",
+                        "Medewerkers",
+                        "Netto_beschikbare_uren",
+                        "Arbeidsuren",
+                        "Bezetting_pct",
+                        "Aantal_goed",
+                        "Max_output_tafels",
+                        "Afwezig_uren",
+                        "Invaller_uren",
+                        "Totale_loonkosten_EUR",
+                        "Afkeur_pct",
+                    ]
+                ]
+            )
+            st.markdown("**Afkeurredenen per station**")
+            ui.render_clean_df(cap["uitval_redenen"])
+
+    else:
+        ui.render_paac_header(
+            "Bijlage · Data-verantwoording & Governance",
+            "Reproduceerbare Python-opschoonpijplijn & KPI-definitiekaarten (Groep 19)",
+            "Alle opschoonregels draaien automatisch in week4/loader.py bij nieuwe of verwijderde maandbestanden.",
+            pill=scope_pill,
+        )
+        ui.render_section_head(
+            "1 · Data-opschoonlog",
+            "Geautomatiseerde opschoonstappen (Groep 19)",
+            "Elke geconstateerde fout uit de ruwe CSV-bronnen wordt bij inladen automatisch hersteld en vastgelegd.",
+        )
+        ui.render_clean_table(
+            ds.opschoonlog,
+            [
+                ("Tabel", "Tabel / Bron"),
+                ("Probleem", "Geconstateerd probleem"),
+                ("Keuze & actie", "Keuze & Python-actie"),
+                ("Waarom logisch", "Waarom bedrijfskundig logisch"),
+            ],
+        )
+        ui.render_section_head(
+            "2 · Governance & Sturing",
+            "Definitiekaarten per KPI",
+            "Eenduidige formules, brontabellen, streefwaarden en eigenaren voor alle zes stuur-KPI's.",
+        )
+        ui.render_definition_cards(w4a.DEFINITIEKAARTEN)
+
+
+# ======================================================================
 # PAGINA-DISPATCHER
 # ======================================================================
 if active_page == "01 Flowchart":
@@ -944,5 +1262,7 @@ elif active_page == "02 Swimlane & Route":
     _view_opdracht2(round_rows, dataset_label)
 elif active_page == "03 Replay":
     _view_opdracht3(round_rows, dataset_label)
+elif active_page == "04 Directiedashboard (W4)":
+    _view_week4()
 else:
     _view_ronde_data(dataset_label)
