@@ -10,8 +10,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A3, landscape
 from reportlab.pdfgen import canvas
 
-import opdracht3_data as d3
-from flowchart_pdf import _hex, _wrap_text
+from opdracht1.pdf import _hex, _wrap_text
+from opdracht3 import data as d3
 
 
 def _draw_board_vector(
@@ -612,7 +612,7 @@ def save_opdracht3_pdf(
 
 
 if __name__ == "__main__":
-    base = os.path.dirname(__file__)
+    base = os.path.dirname(os.path.dirname(__file__))
     pdf_out = os.path.join(base, "exports", "opdracht3_replay_en_eventlog.pdf")
     csv_out = os.path.join(base, "exports", "opdracht3_eventlog_F1_R1.csv")
     rows = d3.build_f1_ronde1_default_rows()

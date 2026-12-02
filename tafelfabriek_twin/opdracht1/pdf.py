@@ -11,8 +11,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A3, landscape
 from reportlab.pdfgen import canvas
 
-import flowchart_data as fd
-from flowchart_svg import SPOED_EDGES, compute_highlight_sets
+from opdracht1 import data as fd
+from opdracht1.svg import SPOED_EDGES, compute_highlight_sets
 
 
 def _hex(h: str) -> colors.Color:
@@ -682,7 +682,7 @@ def save_pdf(
 
 if __name__ == "__main__":
     default_out = os.path.join(
-        os.path.dirname(__file__),
+        os.path.dirname(os.path.dirname(__file__)),
         "exports",
         "opdracht1_flowchart_tafelfabriek.pdf",
     )

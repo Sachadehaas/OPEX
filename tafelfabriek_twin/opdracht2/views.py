@@ -9,9 +9,8 @@ from typing import Dict, List, Optional
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-import flowchart_data as fd
-import flowchart_svg as fs
-import opdracht2_data as d2
+from opdracht1 import data as fd, svg as fs
+from opdracht2 import data as d2
 
 
 def _esc(text: str) -> str:

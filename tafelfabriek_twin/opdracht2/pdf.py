@@ -10,10 +10,10 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A3, landscape
 from reportlab.pdfgen import canvas
 
-import flowchart_data as fd
-import opdracht2_data as d2
-from flowchart_pdf import _draw_arrowhead, _draw_pill_pdf, _draw_shape_pdf, _hex, _wrap_text
-from opdracht2_views import SWIM_SPOED_EDGES
+from opdracht1 import data as fd
+from opdracht1.pdf import _draw_arrowhead, _draw_pill_pdf, _draw_shape_pdf, _hex, _wrap_text
+from opdracht2 import data as d2
+from opdracht2.views import SWIM_SPOED_EDGES
 
 
 def _draw_timeline_vector(
@@ -660,7 +660,7 @@ def save_opdracht2_pdf(
 
 if __name__ == "__main__":
     default_out = os.path.join(
-        os.path.dirname(__file__),
+        os.path.dirname(os.path.dirname(__file__)),
         "exports",
         "opdracht2_swimlane_en_route.pdf",
     )

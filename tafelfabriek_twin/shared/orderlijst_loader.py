@@ -8,12 +8,13 @@ import zipfile
 from typing import Dict, List
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-_PARENT_DIR = os.path.dirname(_BASE_DIR)
+_PROJECT_DIR = os.path.dirname(_BASE_DIR)
+_WEEK_DIR = os.path.dirname(_PROJECT_DIR)
 
 CANDIDATE_XLSX_PATHS = [
-    os.path.join(_PARENT_DIR, "Opdracht", "orderlijsten_per_fabriek.xlsx"),
-    os.path.join(_PARENT_DIR, "orderlijsten_per_fabriek.xlsx"),
-    os.path.join(_BASE_DIR, "orderlijsten_per_fabriek.xlsx"),
+    os.path.join(_WEEK_DIR, "Opdracht", "orderlijsten_per_fabriek.xlsx"),
+    os.path.join(_WEEK_DIR, "orderlijsten_per_fabriek.xlsx"),
+    os.path.join(_PROJECT_DIR, "orderlijsten_per_fabriek.xlsx"),
 ]
 
 

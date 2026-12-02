@@ -6,7 +6,7 @@ import html
 import json
 from typing import Dict, Optional, Set, Tuple
 
-import flowchart_data as fd
+from opdracht1 import data as fd
 
 
 def _esc(text: str) -> str:

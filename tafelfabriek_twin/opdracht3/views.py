@@ -6,8 +6,8 @@ from typing import Dict, List, Optional
 
 import plotly.graph_objects as go
 
-import opdracht3_data as d3
-import ui_theme as ui
+from opdracht3 import data as d3
+from shared import ui_theme as ui
 
 _FONT = dict(family="Plus Jakarta Sans, Helvetica, Arial, sans-serif", color=ui.INK)
 
@@ -104,8 +104,8 @@ def build_gantt_all_orders_plotly(
                     showlegend=show_leg,
                     marker=dict(
                         color=col,
-                        opacity=1.0 if (selected_order is None or is_sel) else 0.72,
-                        line=dict(color=ui.INK if is_sel else ui.SURFACE, width=1.4 if is_sel else 0.5),
+                        opacity=1.0 if (selected_order is None or is_sel) else 0.42,
+                        line=dict(color=ui.INK if is_sel else ui.SURFACE, width=1.8 if is_sel else 0.5),
                     ),
                     hovertemplate=(
                         f"<b>{r.order_id}</b> ({r.klant})<br>"
@@ -152,8 +152,9 @@ def build_gantt_all_orders_plotly(
         annotation_font=dict(color=ui.BLUEPRINT, size=11),
     )
 
+    gantt_title = f"De Gantt (2D): uitgelicht {selected_order}" if selected_order else "De Gantt (2D): één rij per order"
     fig.update_layout(
-        title=dict(text="De Gantt (2D): één rij per order", font=dict(size=14, color=ui.INK)),
+        title=dict(text=gantt_title, font=dict(size=14, color=ui.INK)),
         font=_FONT,
         barmode="overlay",
         height=max(470, 30 * len(order_rows) + 95),

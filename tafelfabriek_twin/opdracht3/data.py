@@ -7,7 +7,7 @@ import io
 from dataclasses import dataclass
 from typing import Dict, List, Literal, Optional, Tuple
 
-import orderlijst_loader as ol
+from shared import orderlijst_loader as ol
 
 BOARD_STEPS: List[str] = [
     "Bij verkoop",
@@ -514,7 +514,7 @@ def generate_eventlog(order_rows: List[RoundOrderRow], include_zero_duration: bo
 
 def round_row_to_order_record(row: RoundOrderRow):
     """Zet een centrale RoundOrderRow om naar een OrderRecord voor Opdracht 2B/2C."""
-    import opdracht2_data as d2
+    from opdracht2 import data as d2
 
     v = row.vrijgave if row.vrijgave is not None else 20
     ob = row.bij_orderbureau if row.bij_orderbureau is not None else v

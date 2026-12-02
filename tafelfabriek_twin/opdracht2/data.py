@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Literal, Optional, Tuple
 
-from flowchart_data import FlowType, ShapeType
+from opdracht1.data import FlowType, ShapeType
 
 SWIM_W = 2480
 SWIM_H = 1750
