@@ -1,0 +1,7 @@
+﻿Datum;StockCode;ProductielijnID;Aantal_afgekeurd;Afkeurreden;KostenplaatsCode
+2026-08-11;ST-NO;L1;1;Maatafwijking;KP-100
+2026-08-17;SA-EI;L2;1;Scheurvorming;KP-200
+2026-08-19;ST-TE;L3;1;Krasschade;KP-300
+2026-08-21;SA-EI;L2;1;Kleurverschil;KP-200
+2026-08-24;SA-EI;L3;1;Ongelijke laklaag;KP-300
+2026-08-31;BT-EI;L1;1;Maatafwijking;KP-100

@@ -1,0 +1,5 @@
+﻿Datum;StockCode;ProductielijnID;Aantal_afgekeurd;Afkeurreden;KostenplaatsCode
+2026-03-02;ET-EI;L2;1;Kleurverschil;KP-200
+2026-03-06;BT-TE;L1;1;Maatafwijking;KP-100
+2026-03-17;SA-EI;L1;1;Maatafwijking;KP-100
+2026-03-27;BT-TE;L1;1;Maatafwijking;KP-100

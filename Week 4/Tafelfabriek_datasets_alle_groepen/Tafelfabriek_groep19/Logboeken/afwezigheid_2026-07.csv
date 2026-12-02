@@ -1,0 +1,118 @@
+﻿Datum;MedewerkerID;Soort;Uren
+2026-07-06; MW03;Vakantie;1 dag
+2026-07-06;MW05;Vakantie;8 uur
+2026-07-06;MW09;Vakantie;8
+2026-07-06; MW15;Vakantie;8
+2026-07-06; MW17;Vakantie;8 uur
+2026-07-07;mw03;Vakantie;08:00
+2026-07-07;MW05;Vakantie;8 uur
+2026-07-07;MW-09;vakantie;8 uur
+2026-07-07;MW13;Vakantie;8 uur
+2026-07-07;MW15;Vakantie;8
+2026-07-07;MW-17;Vakantie;8 uur
+2026-07-08; MW03;Vakantie;8
+2026-07-08;MW-05;Vakantie;8 uur
+2026-07-08;MW09;Vakantie;8
+2026-07-08;MW13;Vakantie;1 dag
+2026-07-08;MW15 ;Vakantie;08:00
+2026-07-08; MW17;Vakantie;8
+2026-07-08;mw19;Ziek;8
+2026-07-09;MW03;Vakantie;8 uur
+2026-07-09;MW-05;Vakantie;1 dag
+2026-07-09;MW09;Vakantie;8 uur
+2026-07-09;MW-13;Vakantie;8 uur
+2026-07-09;MW15;Vakantie;8
+2026-07-09;MW17;Vakantie;1 dag
+2026-07-10;MW03;Vakantie;4
+2026-07-10;MW05;Vakantie;8 uur
+2026-07-10; MW09;Vakantie;8
+2026-07-10;MW13;Vakantie;8 uur
+2026-07-10;MW17;Vakantie;8
+2026-07-13;MW03;Vakantie;8 uur
+2026-07-13;MW05;Vakantie;8
+2026-07-13; MW09;Vakantie;1 dag
+2026-07-13;MW15;Vakantie;1 dag
+2026-07-13;mw17;Vakantie;1 dag
+2026-07-13;mw19;Vakantie;8 uur
+2026-07-14;mw03;Vakantie;1 dag
+2026-07-14; MW05;Vakantie;8
+2026-07-14;MW09;Vakantie;8
+2026-07-14; MW13;Vakantie;8
+2026-07-14;MW15;vakantie;8 uur
+2026-07-14;MW-17;Vakantie;08:00
+2026-07-14;MW19;Vakantie;1 dag
+2026-07-14;MW21;Ziek;8
+2026-07-15;mw03;Vakantie;1 dag
+2026-07-15; MW05;Vakantie;8 uur
+2026-07-15;MW-09;Vakantie;8
+2026-07-15;MW13;Vakantie;8 uur
+2026-07-15;MW15;Vakantie;8
+2026-07-15;MW17;Vakantie;8
+2026-07-15;MW19;vakantie;8
+2026-07-15;MW21;Ziek;8
+2026-07-16;mw03;Vakantie;8
+2026-07-16;MW05;Vakantie;8
+2026-07-16;mw09;Vakantie;8 uur
+2026-07-16; MW13;Vakantie;8 uur
+2026-07-16;mw15;Vakantie;8 uur
+2026-07-16;MW17 ;Vakantie;8
+2026-07-16;MW19;Vakantie;8
+2026-07-16;MW21;Ziek;08:00
+2026-07-17; MW03;Vakantie;4
+2026-07-17;MW05;Vakantie;8 uur
+2026-07-17;MW09;Vakantie;8 uur
+2026-07-17; MW13;Vakantie;8
+2026-07-17;MW-17;Vakantie;8 uur
+2026-07-20;MW01;Vakantie;8
+2026-07-20;MW-10;Vakantie;8 uur
+2026-07-20;MW19;Vakantie;8 uur
+2026-07-20;mw20;Vakantie;08:00
+2026-07-21; MW01;Vakantie;8 uur
+2026-07-21;mw10;Vakantie;8
+2026-07-21;MW-19;Vakantie;8
+2026-07-21;MW20;Vakantie;8 uur
+2026-07-22;MW01;Vakantie;08:00
+2026-07-22;mw10;Vakantie;8
+2026-07-22;MW19 ;Vakantie;8
+2026-07-22;MW20 ;Vakantie;8
+2026-07-23;mw01;Vakantie;8
+2026-07-23; MW04;ziek;8
+2026-07-23;MW10;Vakantie;1 dag
+2026-07-23;MW-19;Vakantie;1 dag
+2026-07-23;MW20;Vakantie;8 uur
+2026-07-24;MW01 ;Vakantie;8
+2026-07-24;MW04;Ziek;08:00
+2026-07-24;MW10;Vakantie;0,5 dag
+2026-07-24;MW20;Vakantie;8
+2026-07-27;MW01;Vakantie;8 uur
+2026-07-27;MW-06;Vakantie;8 uur
+2026-07-27; MW10;Vakantie;8 uur
+2026-07-27;MW14;Vakantie;8 uur
+2026-07-27;MW-20;Vakantie;8 uur
+2026-07-27;mw23;Vakantie;8 uur
+2026-07-28;mw01;Vakantie;8 uur
+2026-07-28;MW06;Vakantie;8
+2026-07-28; MW10;vakantie;1 dag
+2026-07-28;mw19;Ziek;8 uur
+2026-07-28;MW20 ;Vakantie;8
+2026-07-28; MW23;Vakantie;8 uur
+2026-07-29;MW01 ;Vakantie;08:00
+2026-07-29; MW06;Vakantie;8 uur
+2026-07-29;MW10;Vakantie;8
+2026-07-29;MW-14;Vakantie;08:00
+2026-07-29; MW19;Ziek;8
+2026-07-29;MW20 ;vakantie;8
+2026-07-29;mw23;Vakantie;8
+2026-07-30;MW-01;Vakantie;08:00
+2026-07-30;MW04 ;Ziek;04:00
+2026-07-30;MW-06;Vakantie;08:00
+2026-07-30;MW10;Vakantie;8
+2026-07-30;MW19 ;Ziek;8
+2026-07-30;MW20 ;vakantie;8 uur
+2026-07-30;MW23;vakantie;1 dag
+2026-07-31; MW01;vakantie;8 uur
+2026-07-31;MW06;Vakantie;8
+2026-07-31;MW10;Vakantie;4
+2026-07-31;MW-14;Vakantie;8 uur
+2026-07-31;MW20;Vakantie;8 uur
+2026-07-31; MW23;Vakantie;8 uur

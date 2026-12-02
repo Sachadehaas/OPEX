@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html lang="nl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 4: een dashboard van de Tafelfabriek</title>
+<style>
+  /* HvA-huisstijl, zoals de andere Brightspace-pagina's: wit, zwart, HvA-paars #25167A. */
+  :root { --paars: #25167A; --paars-zacht: #EEEDF6; --tekst: #000; --stil: #565A5C; --lijn: #D9D9D9; --grijs: #F2F2F2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--tekst); font-family: "Open Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+         font-size: 17px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+  main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 16px 3rem; }
+  .streep { height: 10px; width: 272px; max-width: 60%; background: var(--paars); margin-bottom: 1.4rem; }
+  .eyebrow { color: var(--stil); font-weight: 700; letter-spacing: .06em; font-size: 13px; margin: 0; text-transform: uppercase; }
+  h1 { color: #000; font-size: 30px; line-height: 1.2; margin: 6px 0 4px; }
+  h2 { color: var(--paars); font-size: 23px; line-height: 1.3; margin: 2rem 0 .5rem; }
+  .sub { color: var(--stil); margin: 0 0 20px; }
+  .band { background: var(--paars-zacht); border-left: 4px solid var(--paars); padding: 12px 16px; }
+  .band.grijs { background: var(--grijs); border-left-color: var(--stil); }
+  .knoppen { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 6px; }
+  .knop { display: inline-flex; flex-direction: column; gap: 2px; text-decoration: none; background: var(--paars);
+          color: #fff; font-weight: 700; padding: 14px 18px; min-width: 260px; flex: 1; }
+  .knop span { font-size: 14px; font-weight: 400; color: #DCD8F0; }
+  .knop.licht { background: #fff; color: var(--paars); border: 2px solid var(--paars); }
+  .knop.licht span { color: var(--stil); }
+  .knop:hover { text-decoration: underline; }
+  .knop:focus-visible, a:focus-visible { outline: 3px solid var(--paars); outline-offset: 2px; }
+  a { color: var(--paars); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--lijn); }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--lijn); }
+  th { color: var(--paars); font-weight: 700; }
+  td:first-child { white-space: nowrap; font-weight: 700; width: 28%; }
+  ol { padding-left: 22px; } li { margin-bottom: 6px; }
+  .groepen { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
+  .groep { background: var(--grijs); padding: 8px 10px; font-size: 15px; }
+  .groep b { color: var(--paars); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; background: var(--grijs);
+         padding: .08em .32em; border-radius: 3px; overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    td:first-child { white-space: normal; width: 34%; }
+    .knop { min-width: 0; }
+  }
+  @media (min-width: 768px) { body { font-size: 18px; } h1 { font-size: 38px; } h2 { font-size: 26px; } }
+  @media print { .streep, .knop { background: #000; } h2, th, a { color: #000; } }
+</style>
+</head><body><main>
+<div class="streep"></div>
+<p class="eyebrow">OPERATIONAL EXCELLENCE · WEEK 4</p>
+<h1>Week 4: een dashboard van de Tafelfabriek</h1>
+<p class="sub">Hetzelfde bedrijf als in het spel, maar op ware grootte: anderhalf jaar data, vier stations en het personeel.</p>
+<p class="band">Deze week bouwt elke groep een dashboard voor de directie. Vrijdag laten jullie zien wat jullie gedaan hebben en krijgen jullie feedback. <b>Er hangt nog geen cijfer aan.</b></p>
+<div class="knoppen"><a class="knop" href="Week4_opdracht4_dashboard_Tafelfabriek.pdf">De opdracht (pdf)<span>weekoverzicht en opdracht 4, 2 pagina's</span></a> <a class="knop licht" href="Tafelfabriek_datasets_alle_groepen.zip">De datasets (zip)<span>alle groepen, pak de map van jullie groep</span></a></div>
+<h2>Welke dataset is van jullie?</h2>
+<p>In de zip staat een map per groep. Gebruik de map met <b>jullie groepsnummer uit Brightspace</b>: Group 7 is <code>Tafelfabriek_groep07</code>. Elke groep heeft een eigen dataset met een eigen verhaal.</p>
+<div class="groepen">
+<div class="groep"><b>Group 1</b> → groep01</div>
+<div class="groep"><b>Group 2</b> → groep02</div>
+<div class="groep"><b>Group 3</b> → groep03<b></b></div>
+</div>
+<h2><span style="font-size: 14px;">enzovoort</span></h2>
+<h2>De week</h2>
+<table>
+<tbody>
+<tr>
+<th>Wanneer</th>
+<th>Wat</th>
+</tr>
+<tr>
+<td>Maandag 30 november</td>
+<td>Opdracht 4 en de datasets staan hier. Lees de opdracht, pak jullie map uit de zip en verdeel het werk.</td>
+</tr>
+<tr>
+<td>Vóór woensdag</td>
+<td>Elk duo heeft zijn <b>DataCamp-case af</b> (supply chain of voorraad): pagina 2 en 3 sluiten daar direct op aan.</td>
+</tr>
+<tr>
+<td>Woensdag 2 december</td>
+<td><b>Online college</b>: wat een goed dashboard doet (beslissing, KPI's, lezer en ritme, hiërarchie, wat-waarom-wat nu) en hoe je van ruwe data naar een model komt.</td>
+</tr>
+<tr>
+<td>Tot vrijdag</td>
+<td>Dashboard bouwen in Power BI of Python, met jullie eigen dataset.</td>
+</tr>
+<tr>
+<td>Vrijdag 4 december, 12:00</td>
+<td>Op Brightspace: een pdf van pagina 1 tot en met 3, de opschoonlog en de definitiekaarten.</td>
+</tr>
+<tr>
+<td>Vrijdag, in de les</td>
+<td><b>Tussenpresentatie</b> in twee groepen: groep 1–9 van 12:00 tot 13:30, de rest van 13:30 tot 15:00. Per groep ± 15 minuten met een docent.</td>
+</tr>
+</tbody>
+</table>
+<h2>Wat je vrijdag laat zien</h2>
+<ol>
+<li><b>Pagina 1.</b> Wat ziet de docent in de eerste vijf seconden? Is dat wat jullie wilden laten zien? En wat moet de directeur doen?</li>
+<li><b>Pagina 2 en 3.</b> Jullie conclusies over inkoop en voorraad, en waar de belangrijkste getallen vandaan komen.</li>
+<li><b>Live: nieuwe data.</b> Haal oktober uit de map, vernieuw, zet hem terug. Loopt alles mee?</li>
+<li><b>Feedback van de docent.</b> Na de presentaties verbeteren jullie je versie en leveren jullie die in op Brightspace.</li>
+</ol>
+<h2>En daarna</h2>
+<p>In week 5 bouwen jullie de twin met de data uit jullie eigen spelrondes; bewaar daarvoor de eventlog van opdracht 3. In week 6, vóór de kerstvakantie, maken jullie met de data uit jullie twin een dashboard en geven jullie daarmee advies aan de CEO (versie 1, 30% van het cijfer).</p>
+<p class="band grijs"><b>AI mag</b>, bijvoorbeeld voor een formule, een opschoonstap of een foutmelding. Maar AI kent jullie dataset niet. Elk belangrijk getal moeten jullie kunnen toelichten: waar het vandaan komt, en waarom het interessant is.</p>
+</main></body></html>

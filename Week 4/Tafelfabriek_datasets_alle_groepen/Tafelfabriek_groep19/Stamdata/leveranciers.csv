@@ -1,0 +1,8 @@
+﻿SupplierID;Leverancier;Land;Valuta;GrondstofID;Betaaltermijn;Gem_levertijd_dagen;Risicoscore;Contract_tot
+L01;Westerwald Holzhandel GmbH;Duitsland;EUR;PL-EI;30;13;7;2028-09-01
+L02;Houthandel Van den Berg B.V.;Nederland;EUR;PL-EI;30;8;6;2027-03-01
+L03;Nordic Hardwood AB;Zweden;EUR;PL-EI;45;23;5;2028-01-01
+L04;British Hardwoods Ltd. (gerecycled teak);Verenigd Koninkrijk;GBP;PL-TE;30;18;9;2026-10-01
+L05;De Waal Houtimport;Nederland;EUR;PL-TE;21;14;2;2026-04-01
+L06;Appalachian Walnut Exports Inc.;Verenigde Staten;USD;PL-NO;45;40;5;2027-06-01
+L07;Legnami del Friuli S.r.l.;Italië;EUR;PL-NO;30;18;4;2026-07-01

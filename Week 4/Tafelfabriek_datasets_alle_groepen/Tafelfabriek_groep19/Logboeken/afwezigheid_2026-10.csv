@@ -1,0 +1,35 @@
+﻿Datum;MedewerkerID;Soort;Uren
+2026-10-01; MW09;Ziek;8
+2026-10-02;MW05;Vakantie;8
+2026-10-02; MW09;Ziek;8 uur
+2026-10-05;MW09;Ziek;08:00
+2026-10-05;MW-22;Vakantie;8 uur
+2026-10-06;MW20;ziek;1 dag
+2026-10-07;MW20 ;ziek;8 uur
+2026-10-08;MW08;Vakantie;8
+2026-10-08;MW20;Ziek;8 uur
+2026-10-08;MW21;vakantie;8
+2026-10-09;mw07;Ziek;8
+2026-10-12;MW03;Vakantie;8
+2026-10-12;MW07;Vakantie;8
+2026-10-12;MW20;Vakantie;8
+2026-10-13;MW15;Ziek;8 uur
+2026-10-14;MW15;ziek;8 uur
+2026-10-15;MW04;Vakantie;8
+2026-10-15;mw15;Ziek;1 dag
+2026-10-16;MW12;Vakantie;08:00
+2026-10-16;MW17;Vakantie;8
+2026-10-19;MW-15;Ziek;8
+2026-10-19;MW19;Vakantie;8
+2026-10-20;MW-15;Ziek;08:00
+2026-10-20;MW-21;Vakantie;8 uur
+2026-10-21; MW15;Ziek;8
+2026-10-23;MW17;Ziek;8
+2026-10-26;MW17;Ziek;1 dag
+2026-10-26;MW23;Ziek;8
+2026-10-27;MW16 ;Vakantie;08:00
+2026-10-27;MW23;Ziek;08:00
+2026-10-28;MW23;ziek;1 dag
+2026-10-29;mw07;Ziek;8 uur
+2026-10-29;MW23 ;Ziek;8
+2026-10-30;mw23;Ziek;8

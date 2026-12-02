@@ -1,0 +1,22 @@
+﻿Datum;MedewerkerID;Soort;Uren
+2026-06-01;MW-05;Ziek;1 dag
+2026-06-01; MW16;Ziek;8
+2026-06-02;MW-11;Ziek;08:00
+2026-06-02;MW-16;ziek;8
+2026-06-03;mw11;Ziek;8
+2026-06-05;mw12;Ziek;8
+2026-06-08; MW12;Ziek;1 dag
+2026-06-09;MW12;Ziek;08:00
+2026-06-11;mw09;ziek;8 uur
+2026-06-12;MW01;ziek;8 uur
+2026-06-12;MW09;Ziek;1 dag
+2026-06-12;MW21;Vakantie;04:00
+2026-06-15;MW15;Vakantie;8 uur
+2026-06-16;MW10;Vakantie;8
+2026-06-16;MW-17;Vakantie;1 dag
+2026-06-19;MW18;Vakantie;08:00
+2026-06-22;MW-14;vakantie;8
+2026-06-22;MW-21;vakantie;8
+2026-06-23;MW15;Vakantie;8 uur
+2026-06-23; MW17;Ziek;08:00
+2026-06-26;MW11 ;Vakantie;8 uur

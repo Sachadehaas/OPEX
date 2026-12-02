@@ -1,0 +1,13 @@
+﻿StockCode;Artikelnaam;Productgroep;Materiaal;GrondstofID;Verkoopprijs;Standaard_materiaalkost;Bewerkingskost
+BT-EI;Bijzettafel eiken;Bijzettafels;Eiken;PL-EI;260.00;57.90;120.00
+BT-NO;Bijzettafel noten;Bijzettafels;Noten;PL-NO;340.00;94.47;120.00
+BT-TE;Bijzettafel teak;Bijzettafels;Teak;PL-TE;400.00;173.04;120.00
+ST-EI;Statafel eiken;Statafels;Eiken;PL-EI;380.00;96.50;160.00
+ST-NO;Statafel noten;Statafels;Noten;PL-NO;480.00;157.45;160.00
+ST-TE;Statafel teak;Statafels;Teak;PL-TE;560.00;288.40;160.00
+SA-EI;Salontafel eiken;Salontafels;Eiken;PL-EI;470.00;115.80;200.00
+SA-NO;Salontafel noten;Salontafels;Noten;PL-NO;590.00;188.94;200.00
+SA-TE;Salontafel teak;Salontafels;Teak;PL-TE;690.00;346.08;200.00
+ET-EI;Eettafel eiken;Eettafels;Eiken;PL-EI;750.00;173.70;320.00
+ET-NO;Eettafel noten;Eettafels;Noten;PL-NO;950.00;283.41;320.00
+ET-TE;Eettafel teak;Eettafels;Teak;PL-TE;1100.00;519.12;320.00

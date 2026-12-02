@@ -1,0 +1,9 @@
+﻿Datum;StockCode;ProductielijnID;Aantal_afgekeurd;Afkeurreden;KostenplaatsCode
+2025-11-04;SA-NO;L1;1;Maatafwijking;KP-100
+2025-11-05;BT-NO;L3;1;Ongelijke laklaag;KP-300
+2025-11-17;BT-EI;L3;1;Ongelijke laklaag;KP-300
+2025-11-19;BT-TE;L2;1;Scheurvorming;KP-200
+2025-11-21;ET-NO;L3;1;Ongelijke laklaag;KP-300
+2025-11-21;ET-EI;L2;1;Kleurverschil;KP-200
+2025-11-28;SA-EI;L3;1;Ongelijke laklaag;KP-300
+2025-11-28;ST-NO;L2;1;Kleurverschil;KP-200

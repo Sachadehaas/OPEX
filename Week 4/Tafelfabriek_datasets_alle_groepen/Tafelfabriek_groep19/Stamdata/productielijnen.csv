@@ -1,0 +1,5 @@
+﻿ProductielijnID;Productielijn;KostenplaatsCode;Capaciteit_per_uur
+L1;Zagerij;KP-100;5.0
+L2;Ketel;KP-200;7.2
+L3;Afwerking;KP-300;3.3
+L4;Meetbank;KP-350;11.5

@@ -1,0 +1,6 @@
+﻿Datum;StockCode;ProductielijnID;Aantal_afgekeurd;Afkeurreden;KostenplaatsCode
+2025-12-01;BT-TE;L1;1;Maatafwijking;KP-100
+2025-12-04;BT-EI;L3;1;Krasschade;KP-300
+2025-12-11;ET-EI;L2;1;Kleurverschil;KP-200
+2025-12-17;BT-EI;L3;1;Ongelijke laklaag;KP-300
+2025-12-24;SA-EI;L1;1;Maatafwijking;KP-100

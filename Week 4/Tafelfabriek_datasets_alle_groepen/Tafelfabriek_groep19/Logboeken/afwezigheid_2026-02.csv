@@ -1,0 +1,47 @@
+﻿Datum;MedewerkerID;Soort;Uren
+2026-02-02; MW08;Vakantie;8
+2026-02-02;MW10;Vakantie;8
+2026-02-03;MW11;Vakantie;8
+2026-02-03;MW-23;Ziek;1 dag
+2026-02-04;MW04;Ziek;8
+2026-02-04;MW23;Ziek;8
+2026-02-05;MW04;Vakantie;8
+2026-02-06;MW04;Ziek;08:00
+2026-02-06;MW-13;Ziek;8
+2026-02-06;MW20 ;Vakantie;8 uur
+2026-02-06;MW23;Vakantie;8
+2026-02-09;MW06;Vakantie;1 dag
+2026-02-09;MW09;Vakantie;8
+2026-02-10;MW04;ziek;8
+2026-02-10;MW05 ;Vakantie;08:00
+2026-02-10;mw13;Ziek;8 uur
+2026-02-10;MW15 ;Ziek;8 uur
+2026-02-11;MW-04;Ziek;08:00
+2026-02-11;MW15;Ziek;8 uur
+2026-02-12;MW04;Ziek;8 uur
+2026-02-13;MW04;Ziek;08:00
+2026-02-16;MW09;Vakantie;8 uur
+2026-02-17;MW-06;Ziek;8
+2026-02-17; MW09;Ziek;1 dag
+2026-02-18;mw09;ziek;8 uur
+2026-02-18; MW21;Ziek;8 uur
+2026-02-19;MW09;Ziek;1 dag
+2026-02-19;MW21 ;Ziek;8 uur
+2026-02-20; MW06;ziek;1 dag
+2026-02-20;MW21;Ziek;4
+2026-02-23; MW06;Ziek;8
+2026-02-23;mw09;Ziek;8
+2026-02-23; MW20;vakantie;8
+2026-02-24;MW09 ;Ziek;1 dag
+2026-02-24;MW12 ;Ziek;8
+2026-02-24; MW15;Vakantie;1 dag
+2026-02-25;MW12 ;ziek;8 uur
+2026-02-25;MW21;Ziek;08:00
+2026-02-26; MW01;Ziek;8
+2026-02-26;mw12;Ziek;8
+2026-02-26;MW-20;ziek;1 dag
+2026-02-26;MW21;Ziek;8 uur
+2026-02-27;MW01 ;ziek;8
+2026-02-27;MW12;Ziek;1 dag
+2026-02-27; MW20;Ziek;8 uur
+2026-02-27;MW21;Ziek;4

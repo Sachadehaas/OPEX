@@ -1,0 +1,24 @@
+﻿MedewerkerID;ProductielijnID;Functie;KostenplaatsCode;Contracturen_per_week;Vaste_vrije_dagen;Inzetbaar_op;Bruto_maandsalaris_eur;In_dienst_sinds
+MW01;L1;Allround zager (voorman);KP-100;40;;;3485;2009-07-01
+MW02;L1;CNC-operator;KP-100;40;;;2810;2024-10-01
+MW03;L1;Machinaal houtbewerker;KP-100;36;vr-middag;;2435;2023-12-01
+MW04;L1;Machinaal houtbewerker;KP-100;32;ma;;2170;2024-06-01
+MW05;L2;Allround operator ketel (voorman);KP-200;40;;;3130;2019-06-01
+MW06;L2;Operator ketel en droogkamer;KP-200;40;;;2840;2020-04-01
+MW07;L2;Operator ketel en droogkamer;KP-200;32;wo;;2395;2008-08-01
+MW08;L3;Allround afwerker (voorman);KP-300;40;;;3210;2016-07-01
+MW09;L3;Afwerker / lakspuiter;KP-300;40;;;2460;2025-12-01
+MW10;L3;Afwerker / lakspuiter;KP-300;36;vr-middag;;2370;2024-06-01
+MW11;L3;Schuurder;KP-300;32;ma;;1905;2025-05-01
+MW12;L4;Eerste kwaliteitscontroleur (voorman);KP-350;40;;;3205;2010-08-01
+MW13;L4;Kwaliteitscontroleur;KP-350;32;ma;;2280;2023-11-01
+MW14;L4;Kwaliteitscontroleur;KP-350;24;di, do;;1860;2018-04-01
+MW15;INVAL;Allround productiemedewerker (invaller);KP-600;32;vr;"L2;L4";2310;2017-06-01
+MW16;INVAL;Allround productiemedewerker (invaller);KP-600;24;wo, vr;"L1;L2";1765;2011-01-01
+MW17;KANTOOR;Directeur;KP-600;40;;;7425;2016-11-01
+MW18;KANTOOR;Verkoop en orderbureau;KP-500;40;;;3490;2009-08-01
+MW19;KANTOOR;Verkoop en orderbureau;KP-500;32;vr;;2875;2012-08-01
+MW20;KANTOOR;Planner;KP-600;40;;;3415;2022-09-01
+MW21;KANTOOR;Inkoper;KP-400;36;vr-middag;;3475;2020-02-01
+MW22;KANTOOR;Financieel-administratief medewerker;KP-600;32;wo;;3100;2012-05-01
+MW23;KANTOOR;Magazijn en verzending;KP-700;40;;;2805;2015-01-01
