@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import glob
 import os
 import re
 from dataclasses import dataclass
@@ -19,7 +20,16 @@ CANDIDATE_DATASET_DIRS = [
     os.path.join(_WEEK3_DIR, "Week 4", "Tafelfabriek_datasets_alle_groepen", "Tafelfabriek_groep19"),
     os.path.join(_WEEK3_DIR, "Tafelfabriek_datasets_alle_groepen", "Tafelfabriek_groep19"),
     os.path.join(_PROJECT_DIR, "Tafelfabriek_groep19"),
-]
+] + sorted(
+    glob.glob(
+        os.path.join(
+            _WEEK3_DIR,
+            "Week 4",
+            "Tafelfabriek_datasets_alle_groepen*",
+            "Tafelfabriek_groep19",
+        )
+    )
+)
 
 
 def resolve_dataset_dir(custom_dir: Optional[str] = None) -> str:

@@ -1,3 +1,8 @@
+#cd "C:\Users\jimre\OneDrive\Documenten\GitHub\OPEX\tafelfabriek_twin"                                                                 
+#>> python -m streamlit run app.py
+
+
+
 """Streamlit Tekentafel & Digital Twin — De Tafelfabriek (Fabriek F1–F8).
 
 Werkplaats- & tekentafel-opmaak zonder zijbalk, zonder emoji-ruis en met
