@@ -1122,8 +1122,8 @@ def _view_week4() -> None:
         vr = w4a.compute_voorraad_analysis(ds, sel_periodes, sel_pgs)
         ui.render_paac_header(
             f"Pagina 3 · Voorraad & ABC-focus (peildatum {vr['last_periode']})",
-            "5 A-artikelen dragen ~80% van de omzet, maar A-topper BT-TE viel 3× stil en Noten-houtbuffer is te krap",
-            "Werkkapitaal zit vast in trage C-voorraad (ST-TE: 3,6 mnd), terwijl snellopers en Amerikaanse Noten-planken risico lopen.",
+            "5 A-artikelen dragen ~80% van de omzet",
+            "Werkkapitaal zit vast in trage C-voorraad (ST-TE: 3,6 mnd), terwijl snellopers en Amerikaanse Noten-houtbuffer voorraad is te krap.",
             pill=scope_pill,
         )
         cs = vr["class_summary"]
