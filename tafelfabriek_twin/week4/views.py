@@ -109,11 +109,13 @@ def _apply_paac_chrome(
     legend_cfg = dict(
         orientation="h",
         yanchor="top",
-        y=-0.18,
+        y=-0.20,
         xanchor="left",
         x=0.0,
         font=dict(size=11.5, color=ui.INK),
         bgcolor="rgba(0,0,0,0)",
+        itemclick="toggle",
+        itemdoubleclick="toggleothers",
     )
     fig.update_layout(
         title=_paac_title(title, subtitle),
@@ -147,11 +149,83 @@ def _apply_paac_chrome(
 # ======================================================================
 # PAGINA 1 · OVERZICHT
 # ======================================================================
-def build_overview_trend_plotly(monthly: pd.DataFrame) -> go.Figure:
-    """Pagina 1: Omzet en standaardmarge in rustig grijs; alleen werkelijke brutomarge in pastel-roos."""
+def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False) -> go.Figure:
+    """Pagina 1: Omzet en standaardmarge in rustig grijs; alleen werkelijke brutomarge in pastel-roos.
+    Bij compare_yoy=True: maand-op-maand vergelijking tussen 2025 en 2026.
+    """
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     if monthly.empty:
         return _apply_paac_chrome(fig, "Geen maanddata in huidige selectie")
+
+    if compare_yoy:
+        m25 = monthly[monthly["Jaar"] == 2025].set_index("Maand")
+        m26 = monthly[monthly["Jaar"] == 2026].set_index("Maand")
+        months = sorted(set(m25.index.tolist()) | set(m26.index.tolist()))
+        x_lbls = [_NL_MONTHS.get(f"{int(m):02d}", str(m)) for m in months]
+
+        omz_25 = [float(m25.loc[m, "Omzet"]) if m in m25.index else None for m in months]
+        omz_26 = [float(m26.loc[m, "Omzet"]) if m in m26.index else None for m in months]
+        mrg_25 = [float(m25.loc[m, "Werk_marge_pct"]) if m in m25.index else None for m in months]
+        mrg_26 = [float(m26.loc[m, "Werk_marge_pct"]) if m in m26.index else None for m in months]
+
+        fig.add_trace(
+            go.Bar(
+                x=x_lbls,
+                y=omz_25,
+                name="Omzet 2025 (€)",
+                marker_color=ui.GREY_LIGHT,
+                hovertemplate="<b>%{x} 2025</b><br>Omzet: € %{y:,.0f}<extra></extra>",
+            ),
+            secondary_y=False,
+        )
+        fig.add_trace(
+            go.Bar(
+                x=x_lbls,
+                y=omz_26,
+                name="Omzet 2026 (€)",
+                marker_color=ui.PASTEL_BLUE_SOFT,
+                hovertemplate="<b>%{x} 2026</b><br>Omzet: € %{y:,.0f}<extra></extra>",
+            ),
+            secondary_y=False,
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=x_lbls,
+                y=mrg_25,
+                mode="lines+markers",
+                name="Werkelijke marge 2025 (%)",
+                line=dict(color=ui.GREY_DARK, width=2.2, dash="dash"),
+                marker=dict(size=5.5, color=ui.GREY_DARK),
+                hovertemplate="<b>%{x} 2025</b><br>Werkelijke marge: %{y:.1f}%<extra></extra>",
+            ),
+            secondary_y=True,
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=x_lbls,
+                y=mrg_26,
+                mode="lines+markers",
+                name="Werkelijke marge 2026 (%)",
+                line=dict(color=ui.PASTEL_ROSE, width=3.4),
+                marker=dict(size=6.5, color=ui.PASTEL_ROSE),
+                hovertemplate="<b>%{x} 2026</b><br>Werkelijke marge: %{y:.1f}%<extra></extra>",
+            ),
+            secondary_y=True,
+        )
+        _apply_paac_chrome(
+            fig,
+            "Vergelijking 2026 vs 2025 per maand: omzet blijft gelijk, marge daalt",
+            "Klik op een item in de legenda om lijnen of staven aan/uit te zetten",
+            height=425,
+            margin_l=64,
+            margin_r=64,
+            margin_t=84,
+            margin_b=92,
+        )
+        fig.update_layout(barmode="group")
+        fig.update_yaxes(title_text="Omzet (€)", gridcolor="#ECE9E2", secondary_y=False)
+        fig.update_yaxes(title_text="Brutomarge (%)", range=[14, 41], ticksuffix="%", showgrid=False, secondary_y=True)
+        return fig
 
     periodes = monthly["Periode"].tolist()
     fig.add_trace(
@@ -217,12 +291,12 @@ def build_overview_trend_plotly(monthly: pd.DataFrame) -> go.Figure:
     _apply_paac_chrome(
         fig,
         "Werkelijke brutomarge zakt weg onder de vlakke standaardmarge",
-        "Omzet in lichtgrijs (linker-as) · Werkelijke en standaard brutomarge % op rechter-as",
-        height=405,
+        "Omzet in lichtgrijs (linker-as) · Werkelijke en standaard brutomarge % op rechter-as (klik in legenda om aan/uit te zetten)",
+        height=420,
         margin_l=64,
         margin_r=64,
         margin_t=84,
-        margin_b=76,
+        margin_b=92,
     )
     _apply_periode_ticks(fig, periodes)
     fig.update_yaxes(title_text="Omzet (€)", gridcolor="#ECE9E2", secondary_y=False)

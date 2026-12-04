@@ -1058,7 +1058,8 @@ def _view_week4() -> None:
                 ("Voorraadwaarde", f"€ {w4a.fmt_nl(ov['voorraadwaarde'])}", f"Peildatum {ov['last_voorraad_periode']}"),
             ]
         )
-        ui.render_plotly(w4v.build_overview_trend_plotly(ov["monthly"]))
+        vergelijk_yoy = st.toggle("Vergelijk 2026 met 2025 per maand", value=False, key="w4_yoy_toggle")
+        ui.render_plotly(w4v.build_overview_trend_plotly(ov["monthly"], compare_yoy=vergelijk_yoy))
         ui.render_paac_action(
             "Stuur maandelijks op werkelijke EUR-plankprijzen en heronderhandel direct het Teak-contract (zie 2 · Inkoop).",
             f"Waarom: de omzet blijft op peil (keten-afkeur {ov['afkeur_pct']:.1f}% t.o.v. eindstation L4); het grote rendementsverlies komt uit stijgende Teak-inkoopkosten en capaciteitskrapte op L3.",
