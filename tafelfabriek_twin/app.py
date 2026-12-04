@@ -1046,8 +1046,8 @@ def _view_week4() -> None:
         marge_delta = ov["marge_cur_pct"] - ov["marge_vj_pct"]
         ui.render_paac_header(
             "Pagina 1 · Directie-overzicht",
-            f"Omzet stagnatie, maar werkelijke brutomarge daalt naar {ov['marge_cur_pct']:.1f}% (gemiddelde Nederlandse omzet groei voor industrie bedrijven 5,3% (Bron: google AI)",
-            "Marges dalen waardoor de winst ook daalt.",
+            f"Omzet stagnatie en daling brutomarge",
+            "brutomarge daalt naar {ov['marge_cur_pct']:.1f}% (gemiddelde Nederlandse omzet groei voor industrie bedrijven 5,3% (Bron: google AI)",
             pill=scope_pill,
         )
         ui.render_stat_strip(
