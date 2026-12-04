@@ -221,13 +221,10 @@ def inject_studio_css() -> None:
 
   /* Rustige kaartstijl voor Streamlit-elementen + vaste Volledig-scherm balk boven elke Plotly-grafiek */
   [data-testid="stPlotlyChart"] {{
-    background: #FFFFFF;
-    border: 1px solid {BORDER};
-    border-radius: 8px;
-    padding: 2.35rem 0.95rem 0.95rem 0.95rem !important;
-    box-sizing: border-box;
-    width: 100%;
-    height: auto !important;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 2.15rem 0 0 0 !important;
     overflow: visible !important;
   }}
   [data-testid="stPlotlyChart"] > div,
