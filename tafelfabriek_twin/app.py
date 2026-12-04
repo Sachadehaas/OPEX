@@ -1046,7 +1046,7 @@ def _view_week4() -> None:
         marge_delta = ov["marge_cur_pct"] - ov["marge_vj_pct"]
         ui.render_paac_header(
             "Pagina 1 · Directie-overzicht",
-            f"Omzet blijft op peil, maar werkelijke brutomarge daalt naar {ov['marge_cur_pct']:.1f}% (doel 31,0%)",
+            f"Omzet stagnatie, maar werkelijke brutomarge daalt naar {ov['marge_cur_pct']:.1f}% (doel 31,0%)",
             "Finance stuurt op een vlakke standaardmarge (~30%), waardoor stijgende houtprijzen onzichtbaar de winst uithollen.",
             pill=scope_pill,
         )
