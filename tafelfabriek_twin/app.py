@@ -1047,7 +1047,6 @@ def _view_week4() -> None:
         ui.render_paac_header(
             "Pagina 1 · Directie-overzicht",
             f"Omzet stagnatie en daling brutomarge",
-            "brutomarge daalt naar {ov['marge_cur_pct']:.1f}% (gemiddelde Nederlandse omzet groei voor industrie bedrijven 5,3% (Bron: google AI)",
             pill=scope_pill,
         )
         ui.render_stat_strip(
