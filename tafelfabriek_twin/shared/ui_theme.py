@@ -224,13 +224,16 @@ def inject_studio_css() -> None:
     background: #FFFFFF;
     border: 1px solid {BORDER};
     border-radius: 8px;
-    padding: 2.35rem 1.05rem 1.05rem 1.05rem !important;
+    padding: 2.35rem 0.95rem 0.95rem 0.95rem !important;
     box-sizing: border-box;
     width: 100%;
+    height: auto !important;
     overflow: visible !important;
   }}
+  [data-testid="stPlotlyChart"] > div,
   [data-testid="stPlotlyChart"] .js-plotly-plot,
   [data-testid="stPlotlyChart"] .plot-container.plotly {{
+    max-width: 100% !important;
     overflow: visible !important;
   }}
   [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar-container {{
