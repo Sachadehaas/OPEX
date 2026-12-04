@@ -1108,7 +1108,7 @@ def _view_week4() -> None:
                 "Behoefte_planken",
                 "OfferteID",
                 "Aanbieder",
-                "Staffelprijs_EUR",
+                "Stapelprijs_EUR",
                 "Plankkosten_EUR",
                 "Vaste_en_afschrijving_EUR",
                 "Jaarkosten_TCO_EUR",
