@@ -8,6 +8,18 @@ import pandas as pd
 
 from week4.loader import CleanDataset
 
+
+def fmt_nl(val: float, decimals: int = 0) -> str:
+    """Formatteer getal volgens Nederlandse notatie (punt voor duizendtallen, komma voor decimalen)."""
+    s = f"{float(val):,.{decimals}f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def fmt_nl_signed(val: float, decimals: int = 0) -> str:
+    """Formatteer getal met expliciet +/- teken volgens Nederlandse notatie."""
+    s = f"{float(val):+,.{decimals}f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
 DEFINITIEKAARTEN: List[Dict[str, str]] = [
     {
         "KPI": "Omzet (€)",
@@ -297,9 +309,9 @@ def compute_inkoop_analysis(
             if cap_total > 0:
                 eff_vol = min(vol, int(cap_total))
                 if vol <= cap_total:
-                    cap_note = f"Past in eigen cap. ({vol:,}/{int(cap_total):,} planken/jr)"
+                    cap_note = f"Past in eigen cap. ({fmt_nl(vol)}/{fmt_nl(cap_total)} planken/jr)"
                 else:
-                    cap_note = f"Max {int(cap_total):,}/jr zelf; rest extern"
+                    cap_note = f"Max {fmt_nl(cap_total)}/jr zelf; rest extern"
 
             # Zoek passende staffel
             matched = None

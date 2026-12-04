@@ -1051,11 +1051,11 @@ def _view_week4() -> None:
         )
         ui.render_stat_strip(
             [
-                ("Omzet (2026 / selectie)", f"€ {ov['omzet_cur']:,.0f}", f"{'+' if omz_delta >= 0 else ''}{omz_delta:.1f}% vs VJ (€ {ov['omzet_vj']:,.0f})"),
-                ("Werkelijke Brutomarge", f"{ov['marge_cur_pct']:.1f}%", f"{'+' if marge_delta >= 0 else ''}{marge_delta:.1f} pp vs VJ ({ov['marge_vj_pct']:.1f}%)"),
-                ("Station-bezetting", f"{ov['gem_bezetting']:.1f}%", f"Knelpunt: {ov['knelpunt']} ({ov['knelpunt_pct']:.1f}%)"),
-                ("Keten-afkeur (t.o.v. L4)", f"{ov['afkeur_pct']:.1f}%", "Uitval t.o.v. eindstation L4"),
-                ("Voorraadwaarde", f"€ {ov['voorraadwaarde']:,.0f}", f"Peildatum {ov['last_voorraad_periode']}"),
+                ("Omzet (2026 / selectie)", f"€ {w4a.fmt_nl(ov['omzet_cur'])}", f"{w4a.fmt_nl_signed(omz_delta, 1)}% vs VJ (€ {w4a.fmt_nl(ov['omzet_vj'])})"),
+                ("Werkelijke Brutomarge", f"{w4a.fmt_nl(ov['marge_cur_pct'], 1)}%", f"VJ: {w4a.fmt_nl(ov['marge_vj_pct'], 1)}%"),
+                ("Station-bezetting", f"{w4a.fmt_nl(ov['gem_bezetting'], 1)}%", f"Knelpunt: {ov['knelpunt']} ({w4a.fmt_nl(ov['knelpunt_pct'], 1)}%)"),
+                ("Keten-afkeur (t.o.v. L4)", f"{w4a.fmt_nl(ov['afkeur_pct'], 1)}%", "Uitval t.o.v. eindstation L4"),
+                ("Voorraadwaarde", f"€ {w4a.fmt_nl(ov['voorraadwaarde'])}", f"Peildatum {ov['last_voorraad_periode']}"),
             ]
         )
         ui.render_plotly(w4v.build_overview_trend_plotly(ov["monthly"]))
@@ -1084,8 +1084,7 @@ def _view_week4() -> None:
             [
                 ("Prijsschok Teak (De Waal)", "+42,2%", "Van € 57,43 naar € 81,66 per plank"),
                 ("Teak Brutomarge (2026)", "12,6%", "Gezakt vanaf 23,4% (Eiken & Noten >30%)"),
-                ("Besparing Teak zelf zagen", f"€ {teak_save:,.0f} / jr", "OF-2611-29 (3.200/5.000 cap., incl. vaste last)"),
-                ("Totale TCO-besparing", f"€ {ink['totale_besparing_eur']:,.0f} / jr", "Excl. € 26.000 reeds betaalde sunk cost"),
+                ("Totale TCO-besparing", f"€ {w4a.fmt_nl(ink['totale_besparing_eur'])} / jr", "Teak zelf zagen (OF-2611-29, excl. € 26.000 sunk cost)"),
             ]
         )
         c1, c2 = st.columns(2, gap="medium")
@@ -1108,7 +1107,7 @@ def _view_week4() -> None:
                 "Behoefte_planken",
                 "OfferteID",
                 "Aanbieder",
-                "Stapelprijs_EUR",
+                "Staffelprijs_EUR",
                 "Plankkosten_EUR",
                 "Vaste_en_afschrijving_EUR",
                 "Jaarkosten_TCO_EUR",
@@ -1131,7 +1130,7 @@ def _view_week4() -> None:
             (
                 f"Klasse {r['ABC_klasse']} ({int(r['Artikelen'])} SKU's)",
                 f"{r['Omloopsnelheid']:.1f}× / jr",
-                f"Omzet € {r['Omzet']:,.0f} · {int(r['Maanden_nul'])}× stockout",
+                f"Omzet € {w4a.fmt_nl(r['Omzet'])} · {int(r['Maanden_nul'])}× stockout",
             )
             for _, r in cs.iterrows()
         ]
@@ -1187,8 +1186,8 @@ def _view_week4() -> None:
         ui.render_stat_strip(
             [
                 ("Knelpuntstation", f"{top_st['ProductielijnID']} · {top_st['Productielijn']}", f"{top_st['Bezetting_pct']:.1f}% bezetting (overig 28–56%)"),
-                ("Verzuim op L3 Afwerking", f"{top_st['Afwezig_uren']:,.0f} uur", "0 uur invallers beschikbaar"),
-                ("Inhuurkosten invallers", f"€ {tot_inv_kost:,.0f}", "Voornamelijk op L1 Zagerij & L2 Ketel"),
+                ("Verzuim op L3 Afwerking", f"{w4a.fmt_nl(top_st['Afwezig_uren'])} uur", "0 uur invallers beschikbaar"),
+                ("Inhuurkosten invallers", f"€ {w4a.fmt_nl(tot_inv_kost)}", "Voornamelijk op L1 Zagerij & L2 Ketel"),
                 ("Hoogste uitvalpost", "L2 · Ketel (3,3%)", "Scheurvorming & kleurverschil"),
             ]
         )

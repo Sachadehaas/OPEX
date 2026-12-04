@@ -17,6 +17,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from shared import ui_theme as ui
+from week4.analytics import fmt_nl
 
 _FONT = dict(family="Plus Jakarta Sans, Helvetica, Arial, sans-serif", color=ui.INK, size=12)
 _AXIS_INK = "#334155"
@@ -125,6 +126,7 @@ def _apply_paac_chrome(
         legend=legend_cfg,
         uniformtext=dict(minsize=10, mode="show"),
         hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=ui.BORDER, font=dict(size=12, color=ui.INK)),
+        separators=",.",
     )
     fig.update_xaxes(
         showgrid=False,
@@ -583,7 +585,7 @@ def build_abc_pareto_plotly(abc_df: pd.DataFrame) -> go.Figure:
 
 
 def build_coverage_plotly(abc_df: pd.DataFrame) -> go.Figure:
-    """Pagina 3 rechts: Voorraaddekking met volledig vrijstaande, leesbare Doelzone (0,8–1,5 mnd)."""
+    """Pagina 3 rechts: Voorraaddekking gereed product."""
     if abc_df.empty:
         return _apply_paac_chrome(go.Figure(), "Voorraaddekking gereed product")
 
@@ -594,28 +596,18 @@ def build_coverage_plotly(abc_df: pd.DataFrame) -> go.Figure:
     for _, r in df.iterrows():
         m_nul = int(r["Maanden_nul"])
         dek = float(r["Dekking_maanden"])
+        dek_s = fmt_nl(dek, 2)
         if m_nul > 0:
             cols.append(ui.PASTEL_ROSE)
-            bar_texts.append(f"<b>{dek:.2f} mnd  ({m_nul}× voorraad 0!)</b>")
+            bar_texts.append(f"<b>{dek_s} mnd  ({m_nul}× niet op voorraad)</b>")
         elif dek > 2.2:
             cols.append(ui.GREY_DARK)
-            bar_texts.append(f"{dek:.2f} mnd  (te hoog)")
+            bar_texts.append(f"{dek_s} mnd  (te hoog)")
         else:
             cols.append(ui.GREY_MID)
-            bar_texts.append(f"{dek:.2f} mnd")
+            bar_texts.append(f"{dek_s} mnd")
 
     fig = go.Figure()
-    # Zachte doelzone ACHER de staven (zonder ingeklemde tekst in de smalle band!)
-    fig.add_vrect(
-        x0=0.8,
-        x1=1.5,
-        fillcolor=ui.PASTEL_BLUE_SOFT,
-        opacity=0.55,
-        layer="below",
-        line_width=1,
-        line_dash="dot",
-        line_color=ui.PASTEL_BLUE,
-    )
     fig.add_trace(
         go.Bar(
             y=y_labels,
@@ -630,10 +622,9 @@ def build_coverage_plotly(abc_df: pd.DataFrame) -> go.Figure:
             showlegend=False,
         )
     )
-    # Duidelijke legenda onderaan inclusief de Doelzone!
+    # Duidelijke legenda onderaan
     for leg_lbl, leg_col, leg_border in [
         ("Stockout geweest (voorraad = 0)", ui.PASTEL_ROSE, ui.PASTEL_ROSE),
-        ("Doelzone (0,8 – 1,5 mnd)", ui.PASTEL_BLUE_SOFT, ui.PASTEL_BLUE),
         ("Geen stockout (overig)", ui.GREY_MID, ui.GREY_MID),
     ]:
         fig.add_trace(
@@ -645,18 +636,6 @@ def build_coverage_plotly(abc_df: pd.DataFrame) -> go.Figure:
                 name=leg_lbl,
             )
         )
-
-    # Vrijstaand label BOVEN het plotvlak precies boven x=1,15 (raakt nooit een staaf!)
-    fig.add_annotation(
-        x=1.15,
-        y=1.05,
-        xref="x",
-        yref="paper",
-        text="<b>Doelzone: 0,8–1,5 mnd</b>",
-        showarrow=False,
-        xanchor="center",
-        font=dict(size=11, color=ui.PASTEL_BLUE_DARK),
-    )
 
     max_x = max(float(df["Dekking_maanden"].max()), 1.8)
     _apply_paac_chrome(
@@ -822,7 +801,7 @@ def build_absence_vs_temps_plotly(st_df: pd.DataFrame) -> go.Figure:
             x=lbls,
             y=df["Afwezig_uren"],
             marker_color=ui.GREY_MID,
-            text=[f"{v:,.0f}u" for v in df["Afwezig_uren"]],
+            text=[f"{fmt_nl(v)}u" for v in df["Afwezig_uren"]],
             textfont=dict(size=11.5, color=ui.INK),
             textposition="outside",
             cliponaxis=False,
@@ -835,7 +814,7 @@ def build_absence_vs_temps_plotly(st_df: pd.DataFrame) -> go.Figure:
             x=lbls,
             y=df["Invaller_uren"],
             marker_color=ui.PASTEL_BLUE,
-            text=[f"<b>0u!</b>" if v == 0 else f"{v:,.0f}u" for v in df["Invaller_uren"]],
+            text=[f"{fmt_nl(v)}u" for v in df["Invaller_uren"]],
             textfont=dict(size=11.5, color=ui.INK),
             textposition="outside",
             cliponaxis=False,

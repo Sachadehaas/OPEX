@@ -106,11 +106,11 @@ def build_week4_pdf_bytes(
         "Inkoopcontracten herzien (Pagina 2) en voorraad/knelpunt bijsturen (Operations & Inkoop).",
     )
     kpis = [
-        ("Omzet (2026 / selectie)", f"€ {ov['omzet_cur']:,.0f}", f"VJ zelfde mnd: € {ov['omzet_vj']:,.0f}"),
-        ("Werkelijke Brutomarge", f"{ov['marge_cur_pct']:.1f}%", f"VJ: {ov['marge_vj_pct']:.1f}%"),
-        ("Gem. Station-bezetting", f"{ov['gem_bezetting']:.1f}%", f"Knelpunt: {ov['knelpunt']} ({ov['knelpunt_pct']:.1f}%)"),
-        ("Afkeurpercentage", f"{ov['afkeur_pct']:.2f}%", "Uitval t.o.v. L4"),
-        ("Voorraadwaarde", f"€ {ov['voorraadwaarde']:,.0f}", f"Peil: {ov['last_voorraad_periode']}"),
+        ("Omzet (2026 / selectie)", f"€ {an.fmt_nl(ov['omzet_cur'])}", f"VJ zelfde mnd: € {an.fmt_nl(ov['omzet_vj'])}"),
+        ("Werkelijke Brutomarge", f"{an.fmt_nl(ov['marge_cur_pct'], 1)}%", f"VJ: {an.fmt_nl(ov['marge_vj_pct'], 1)}%"),
+        ("Gem. Station-bezetting", f"{an.fmt_nl(ov['gem_bezetting'], 1)}%", f"Knelpunt: {ov['knelpunt']} ({an.fmt_nl(ov['knelpunt_pct'], 1)}%)"),
+        ("Afkeurpercentage", f"{an.fmt_nl(ov['afkeur_pct'], 2)}%", "Uitval t.o.v. L4"),
+        ("Voorraadwaarde", f"€ {an.fmt_nl(ov['voorraadwaarde'])}", f"Peil: {ov['last_voorraad_periode']}"),
     ]
     kx = 24
     kw = (pw - 48 - 4 * 12) / 5.0
@@ -134,10 +134,10 @@ def build_week4_pdf_bytes(
         [
             str(r["Periode"]),
             f"{int(r['Aantal'])}",
-            f"€ {r['Omzet']:,.0f}",
-            f"€ {r['Werk_marge']:,.0f}",
-            f"{r['Werk_marge_pct']:.1f}%",
-            f"{r['Std_marge_pct']:.1f}%",
+            f"€ {an.fmt_nl(r['Omzet'])}",
+            f"€ {an.fmt_nl(r['Werk_marge'])}",
+            f"{an.fmt_nl(r['Werk_marge_pct'], 1)}%",
+            f"{an.fmt_nl(r['Std_marge_pct'], 1)}%",
         ]
         for _, r in monthly.iterrows()
     ]
@@ -170,10 +170,10 @@ def build_week4_pdf_bytes(
             str(r["Houtsoort"]),
             str(r["OfferteID"]),
             str(r["Aanbieder"]),
-            f"€ {r['Staffelprijs_EUR']:.2f}",
-            f"€ {r['Vaste_en_afschrijving_EUR']:,.0f}",
-            f"€ {r['Jaarkosten_TCO_EUR']:,.0f}",
-            f"€ {r['Verschil_vs_huidig_EUR']:+,.0f}",
+            f"€ {an.fmt_nl(r['Staffelprijs_EUR'], 2)}",
+            f"€ {an.fmt_nl(r['Vaste_en_afschrijving_EUR'])}",
+            f"€ {an.fmt_nl(r['Jaarkosten_TCO_EUR'])}",
+            f"€ {an.fmt_nl_signed(r['Verschil_vs_huidig_EUR'])}",
             str(r["Capaciteit_opmerking"]),
         ]
         for _, r in ink["tco_df"].iterrows()
@@ -206,7 +206,7 @@ def build_week4_pdf_bytes(
             str(r["StockCode"]),
             str(r["Productgroep"]),
             str(r["ABC_klasse"]),
-            f"€ {r['Omzet']:,.0f}",
+            f"€ {an.fmt_nl(r['Omzet'])}",
             f"{r['Cum_omzet_pct']:.1f}%",
             f"{r['Omloopsnelheid']:.1f}x",
             f"{r['Laatste_voorraad']:.0f}",
@@ -263,12 +263,12 @@ def build_week4_pdf_bytes(
             str(r["ProductielijnID"]),
             str(r["Productielijn"]),
             f"{int(r['Medewerkers'])} FTE",
-            f"{r['Netto_beschikbare_uren']:,.0f} u",
-            f"{r['Arbeidsuren']:,.0f} u",
-            f"{r['Bezetting_pct']:.1f}%",
-            f"{int(r['Aantal_goed']):,} / {int(r['Max_output_tafels']):,}",
-            f"{r['Afwezig_uren']:.0f}u / {r['Invaller_uren']:.0f}u",
-            f"€ {r['Totale_loonkosten_EUR']:,.0f}",
+            f"{an.fmt_nl(r['Netto_beschikbare_uren'])} u",
+            f"{an.fmt_nl(r['Arbeidsuren'])} u",
+            f"{an.fmt_nl(r['Bezetting_pct'], 1)}%",
+            f"{an.fmt_nl(r['Aantal_goed'])} / {an.fmt_nl(r['Max_output_tafels'])}",
+            f"{an.fmt_nl(r['Afwezig_uren'])}u / {an.fmt_nl(r['Invaller_uren'])}u",
+            f"€ {an.fmt_nl(r['Totale_loonkosten_EUR'])}",
             f"{r['Afkeur_pct']:.2f}%",
         ]
         for _, r in cap["stations"].iterrows()
