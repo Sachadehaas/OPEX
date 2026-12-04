@@ -102,14 +102,14 @@ def build_week4_pdf_bytes(
         pw,
         ph,
         "Week 4 · Pagina 1 · Directie-overzicht (Groep 19)",
-        f"Werkelijke brutomarge daalt naar {ov['marge_cur_pct']:.1f}% (doel 31,0%) door duurdere inkoop",
+        f"Werkelijke brutomarge daalt naar {ov['marge_cur_pct']:.1f}% door duurdere inkoop",
         "Inkoopcontracten herzien (Pagina 2) en voorraad/knelpunt bijsturen (Operations & Inkoop).",
     )
     kpis = [
         ("Omzet (2026 / selectie)", f"€ {ov['omzet_cur']:,.0f}", f"VJ zelfde mnd: € {ov['omzet_vj']:,.0f}"),
-        ("Werkelijke Brutomarge", f"{ov['marge_cur_pct']:.1f}%", f"VJ: {ov['marge_vj_pct']:.1f}% | Doel: 31,0%"),
+        ("Werkelijke Brutomarge", f"{ov['marge_cur_pct']:.1f}%", f"VJ: {ov['marge_vj_pct']:.1f}%"),
         ("Gem. Station-bezetting", f"{ov['gem_bezetting']:.1f}%", f"Knelpunt: {ov['knelpunt']} ({ov['knelpunt_pct']:.1f}%)"),
-        ("Afkeurpercentage", f"{ov['afkeur_pct']:.2f}%", "Doel: <= 3,0%"),
+        ("Afkeurpercentage", f"{ov['afkeur_pct']:.2f}%", "Uitval t.o.v. L4"),
         ("Voorraadwaarde", f"€ {ov['voorraadwaarde']:,.0f}", f"Peil: {ov['last_voorraad_periode']}"),
     ]
     kx = 24

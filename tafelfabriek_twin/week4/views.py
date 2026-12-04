@@ -166,17 +166,6 @@ def build_overview_trend_plotly(monthly: pd.DataFrame) -> go.Figure:
     fig.add_trace(
         go.Scatter(
             x=periodes,
-            y=[31.0] * len(periodes),
-            mode="lines",
-            name="Doelstelling (31,0%)",
-            line=dict(color="#64748B", width=1.6, dash="dot"),
-            hoverinfo="skip",
-        ),
-        secondary_y=True,
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=periodes,
             y=monthly["Std_marge_pct"],
             mode="lines",
             name="Standaardmarge Finance (%)",
@@ -226,7 +215,7 @@ def build_overview_trend_plotly(monthly: pd.DataFrame) -> go.Figure:
     _apply_paac_chrome(
         fig,
         "Werkelijke brutomarge zakt weg onder de vlakke standaardmarge",
-        "Omzet in lichtgrijs (linker-as) · Brutomarge % t.o.v. 31%-doel op rechter-as",
+        "Omzet in lichtgrijs (linker-as) · Werkelijke en standaard brutomarge % op rechter-as",
         height=405,
         margin_l=64,
         margin_r=64,
@@ -331,7 +320,7 @@ def build_inkoop_price_plotly(price_df: pd.DataFrame) -> go.Figure:
 
 
 def build_margin_by_wood_plotly(marge_df: pd.DataFrame) -> go.Figure:
-    """Pagina 2 rechtsboven: Eiken & Noten in grijs rond 31%-doel; alleen Teak in pastel-roos."""
+    """Pagina 2 rechtsboven: Eiken & Noten in grijs; alleen Teak in pastel-roos."""
     fig = go.Figure()
     if marge_df.empty:
         return _apply_paac_chrome(fig, "Brutomarge per houtsoort (%)")
@@ -346,17 +335,6 @@ def build_margin_by_wood_plotly(marge_df: pd.DataFrame) -> go.Figure:
     g_idx = 0
     right_labels: List[Tuple[str, float, str, bool]] = []
 
-    fig.add_trace(
-        go.Scatter(
-            x=periodes,
-            y=[31.0] * len(periodes),
-            mode="lines",
-            name="Doel (31%)",
-            line=dict(color="#64748B", width=1.6, dash="dot"),
-            hoverinfo="skip",
-        )
-    )
-
     for mat, grp in marge_df.groupby("Materiaal"):
         mat_s = str(mat)
         g = grp.sort_values("Periode")
@@ -370,7 +348,7 @@ def build_margin_by_wood_plotly(marge_df: pd.DataFrame) -> go.Figure:
                 x=g["Periode"],
                 y=g["Marge_pct"],
                 mode="lines",
-                name=f"{mat_s} (op doel)",
+                name=f"{mat_s}",
                 line=dict(color=col, width=2.1),
                 hovertemplate=f"<b>{mat_s}</b><br>%{{x}}: %{{y:.1f}}% marge<extra></extra>",
             )
