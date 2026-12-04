@@ -224,7 +224,9 @@ def inject_studio_css() -> None:
     background: #FFFFFF;
     border: 1px solid {BORDER};
     border-radius: 8px;
-    padding: 2.15rem 0.65rem 0.3rem 0.65rem !important;
+    padding: 2.35rem 1.05rem 1.05rem 1.05rem !important;
+    box-sizing: border-box;
+    width: 100%;
     overflow: visible !important;
   }}
   [data-testid="stPlotlyChart"] .js-plotly-plot,
