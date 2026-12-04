@@ -1052,6 +1052,7 @@ def _view_week4() -> None:
         ui.render_stat_strip(
             [
                 ("Omzet (2026 / selectie)", f"€ {ov['omzet_cur']:,.0f}", f"{'+' if omz_delta >= 0 else ''}{omz_delta:.1f}% vs VJ (€ {ov['omzet_vj']:,.0f})"),
+                ("Werkelijke Brutomarge", f"{ov['marge_cur_pct']:.1f}%", f"{'+' if marge_delta >= 0 else ''}{marge_delta:.1f} pp vs VJ ({ov['marge_vj_pct']:.1f}%)"),
                 ("Station-bezetting", f"{ov['gem_bezetting']:.1f}%", f"Knelpunt: {ov['knelpunt']} ({ov['knelpunt_pct']:.1f}%)"),
                 ("Keten-afkeur (t.o.v. L4)", f"{ov['afkeur_pct']:.1f}%", "Uitval t.o.v. eindstation L4"),
                 ("Voorraadwaarde", f"€ {ov['voorraadwaarde']:,.0f}", f"Peildatum {ov['last_voorraad_periode']}"),
