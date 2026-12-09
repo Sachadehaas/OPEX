@@ -1,0 +1,178 @@
+[
+  {
+    "id": "houtopslag",
+    "naam": "Houtopslag",
+    "kind": "vak",
+    "x": 3.0,
+    "y": 23.0,
+    "w": 8.0,
+    "h": 6.0,
+    "orient": "LR",
+    "mes_vak_key": "Houtopslag"
+  },
+  {
+    "id": "rij_zagerij",
+    "naam": "Rij zagerij",
+    "kind": "vak",
+    "x": 14.0,
+    "y": 25.0,
+    "w": 4.0,
+    "h": 3.0,
+    "orient": "LR",
+    "mes_vak_key": "Rij zagerij"
+  },
+  {
+    "id": "lijm_vak",
+    "naam": "Lijm uitharden (24/7)",
+    "kind": "vak",
+    "x": 22.0,
+    "y": 15.0,
+    "w": 5.0,
+    "h": 4.0,
+    "orient": "LR",
+    "mes_vak_key": "Lijm uitharden"
+  },
+  {
+    "id": "rij_ketel",
+    "naam": "Rij ketel",
+    "kind": "vak",
+    "x": 62.0,
+    "y": 25.0,
+    "w": 4.0,
+    "h": 3.0,
+    "orient": "LR",
+    "mes_vak_key": "Rij ketel"
+  },
+  {
+    "id": "rij_afwerking",
+    "naam": "Rij afwerking",
+    "kind": "vak",
+    "x": 53.0,
+    "y": 13.0,
+    "w": 6.0,
+    "h": 4.0,
+    "orient": "RL",
+    "mes_vak_key": "Rij afwerking"
+  },
+  {
+    "id": "droogvak_lak",
+    "naam": "Droogvak lak (24/7)",
+    "kind": "vak",
+    "x": 18.0,
+    "y": 3.0,
+    "w": 5.0,
+    "h": 5.0,
+    "orient": "RL",
+    "mes_vak_key": "Droogvak lak"
+  },
+  {
+    "id": "rij_meetbank",
+    "naam": "Rij meetbank",
+    "kind": "vak",
+    "x": 55.0,
+    "y": 3.0,
+    "w": 4.0,
+    "h": 3.0,
+    "orient": "LR",
+    "mes_vak_key": "Rij meetbank"
+  },
+  {
+    "id": "verzendzone",
+    "naam": "Verzendzone",
+    "kind": "vak",
+    "x": 3.0,
+    "y": 5.0,
+    "w": 7.0,
+    "h": 5.0,
+    "orient": "RL",
+    "mes_vak_key": "Verzendzone"
+  },
+  {
+    "id": "afkortzaag",
+    "naam": "Afkortzaag",
+    "kind": "machine",
+    "x": 20.0,
+    "y": 28.0,
+    "w": 12.0,
+    "h": 2.0,
+    "orient": "LR",
+    "mes_vak_key": ""
+  },
+  {
+    "id": "formaatzaag",
+    "naam": "Formaatzaag",
+    "kind": "machine",
+    "x": 31.0,
+    "y": 16.0,
+    "w": 6.0,
+    "h": 4.0,
+    "orient": "RL",
+    "mes_vak_key": ""
+  },
+  {
+    "id": "cnc_frees",
+    "naam": "CNC-frees",
+    "kind": "machine",
+    "x": 42.0,
+    "y": 15.0,
+    "w": 8.0,
+    "h": 4.0,
+    "orient": "LR",
+    "mes_vak_key": ""
+  },
+  {
+    "id": "ketel",
+    "naam": "Impregneerketel",
+    "kind": "machine",
+    "x": 77.0,
+    "y": 24.0,
+    "w": 8.0,
+    "h": 6.0,
+    "orient": "LR",
+    "mes_vak_key": ""
+  },
+  {
+    "id": "droogkamer",
+    "naam": "Droogkamer",
+    "kind": "machine",
+    "x": 74.0,
+    "y": 10.0,
+    "w": 10.0,
+    "h": 8.0,
+    "orient": "BT",
+    "mes_vak_key": ""
+  },
+  {
+    "id": "schuurstraat",
+    "naam": "Schuurstraat",
+    "kind": "machine",
+    "x": 37.0,
+    "y": 8.0,
+    "w": 12.0,
+    "h": 4.0,
+    "orient": "RL",
+    "mes_vak_key": ""
+  },
+  {
+    "id": "lakstraat",
+    "naam": "Lakstraat",
+    "kind": "machine",
+    "x": 20.0,
+    "y": 9.0,
+    "w": 12.0,
+    "h": 4.0,
+    "orient": "RL",
+    "mes_vak_key": ""
+  },
+  {
+    "id": "meetbank",
+    "naam": "Meetbank",
+    "kind": "machine",
+    "x": 63.0,
+    "y": 3.0,
+    "w": 4.0,
+    "h": 2.0,
+    "orient": "RL",
+    "mes_vak_key": ""
+  }
+]

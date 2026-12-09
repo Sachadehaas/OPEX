@@ -1,11 +1,11 @@
-"""PAAC (Presenting as a Consultant) Plotly-visualisaties voor Week 4.
+"""PAAC (Presenting as a Consultant) Plotly-visualisaties voor Week 4 (verwerkt met docentfeedback).
 
-Ontwerpprincipes:
-- Hoog contrast op tekst & assen (#1C242B / #334155) zodat elk getal en label moeiteloos leesbaar is.
-- Rustig grijs (#E2E8F0 / #CBD5E1 / #94A3B8) voor contextreeksen, met 1 zachte pastel-accentkleur
-  (#B56576 pastel-roos voor knelpunt/afwijking of #5B7FA6 pastel-leiblauw voor aanbevolen keuze).
-- Nul tekstbotsingen: geen zwevende hline/vrect-tekst midden door staven of lijnen, horizontale
-  kwartaallabels op tijdsassen, en ruime marges tussen titel, grafiek en onder-legenda.
+Verwerkte feedbackpunten:
+- One-screen lay-out (compacte hoogtes ~310-320 px zodat Pagina 1 t/m 4 zonder scrollen op één scherm passen).
+- Pagina 1: Duidelijk kleurcontrast 2026 vs. 2025, '2025' i.p.v. 'VJ', brutomarge-as eerlijk op 0–40% en 0 decimalen.
+- Pagina 2: Offerte-TCO staafdiagram met scherpe schaalverdeling en focus op Teak (gestapeld: plankkost + vast/afschrijving).
+- Pagina 3: Vertrekpunt vanuit het doel van voorraad (streefband 1,0–1,5 mnd dekking, stockouts vs. vast kapitaal) en focus op Teak.
+- Pagina 4: Causale keten OVER DE TIJD op knelpunt L3 (Afwezigheid -> Bezetting >100% -> Voorraad zakt weg met stockouts).
 """
 
 from __future__ import annotations
@@ -19,8 +19,11 @@ from plotly.subplots import make_subplots
 from shared import ui_theme as ui
 from week4.analytics import fmt_nl
 
-_FONT = dict(family="Plus Jakarta Sans, Helvetica, Arial, sans-serif", color=ui.INK, size=12)
+_FONT = dict(family="Plus Jakarta Sans, Helvetica, Arial, sans-serif", color=ui.INK, size=11.5)
 _AXIS_INK = "#334155"
+_ROSE_STRONG = "#9E3B52"
+_BLUE_STRONG = "#4A6FA5"
+
 _NL_MONTHS = {
     "01": "jan",
     "02": "feb",
@@ -46,7 +49,7 @@ def _fmt_periode_nl(p: str) -> str:
 
 
 def _apply_periode_ticks(fig: go.Figure, periodes: Sequence[str]) -> None:
-    """Plaats horizontale, niet-overlappende Nederlandse maandlabels (elke ~3 maanden + eindpunt)."""
+    """Plaats horizontale, niet-overlappende Nederlandse maandlabels."""
     uniq = sorted(dict.fromkeys(str(p) for p in periodes))
     if not uniq:
         return
@@ -64,12 +67,12 @@ def _apply_periode_ticks(fig: go.Figure, periodes: Sequence[str]) -> None:
         tickvals=vals,
         ticktext=texts,
         tickangle=0,
-        tickfont=dict(size=11.5, color=_AXIS_INK),
+        tickfont=dict(size=11, color=_AXIS_INK),
     )
 
 
 def _deoverlap_y(items: List[Tuple[str, float, str, bool]], min_gap: float) -> List[Tuple[str, float, str, bool]]:
-    """Zorg dat rechterlijnlabels elkaar verticaal nooit raken: [(tekst, y_pos, kleur, bold), ...]."""
+    """Zorg dat rechterlijnlabels elkaar verticaal nooit raken."""
     if len(items) <= 1:
         return items
     ordered = sorted(items, key=lambda x: x[1])
@@ -83,14 +86,14 @@ def _deoverlap_y(items: List[Tuple[str, float, str, bool]], min_gap: float) -> L
 def _paac_title(main: str, sub: str = "") -> dict:
     txt = f"<b>{main}</b>"
     if sub:
-        txt += f"<br><span style='font-size:12px;color:#475569;font-weight:400'>{sub}</span>"
+        txt += f"<br><span style='font-size:11.5px;color:#475569;font-weight:400'>{sub}</span>"
     return dict(
         text=txt,
         x=0.0,
         xanchor="left",
         y=0.95,
         yanchor="top",
-        font=dict(size=14.5, color=ui.INK),
+        font=dict(size=13.5, color=ui.INK),
     )
 
 
@@ -98,21 +101,21 @@ def _apply_paac_chrome(
     fig: go.Figure,
     title: str,
     subtitle: str = "",
-    height: int = 395,
+    height: int = 315,
     show_legend: bool = True,
-    margin_l: int = 60,
-    margin_r: int = 48,
-    margin_t: int = 84,
-    margin_b: int = 74,
+    margin_l: int = 56,
+    margin_r: int = 46,
+    margin_t: int = 68,
+    margin_b: int = 64,
 ) -> go.Figure:
-    """Pas heldere consultant-opmaak toe met scherp leesbare assen en vrije witruimte."""
+    """Pas compacte, scherp leesbare consultant-opmaak toe voor one-screen gebruik."""
     legend_cfg = dict(
         orientation="h",
         yanchor="top",
         y=-0.20,
         xanchor="left",
         x=0.0,
-        font=dict(size=11.5, color=ui.INK),
+        font=dict(size=11, color=ui.INK),
         bgcolor="rgba(0,0,0,0)",
         itemclick="toggle",
         itemdoubleclick="toggleothers",
@@ -121,43 +124,42 @@ def _apply_paac_chrome(
         title=_paac_title(title, subtitle),
         font=_FONT,
         height=height,
-        margin=dict(l=margin_l, r=margin_r, t=margin_t, b=margin_b if show_legend else 48),
+        margin=dict(l=margin_l, r=margin_r, t=margin_t, b=margin_b if show_legend else 42),
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
         showlegend=show_legend,
         legend=legend_cfg,
-        uniformtext=dict(minsize=10, mode="show"),
-        hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=ui.BORDER, font=dict(size=12, color=ui.INK)),
+        uniformtext=dict(minsize=9.5, mode="show"),
+        hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=ui.BORDER, font=dict(size=11.5, color=ui.INK)),
         separators=",.",
     )
     fig.update_xaxes(
         showgrid=False,
         zeroline=False,
         linecolor="#CBD5E1",
-        tickfont=dict(size=11.5, color=_AXIS_INK),
-        title_font=dict(size=12, color=_AXIS_INK),
+        tickfont=dict(size=11, color=_AXIS_INK),
+        title_font=dict(size=11.5, color=_AXIS_INK),
     )
     fig.update_yaxes(
         gridcolor="#ECE9E2",
         zeroline=False,
-        tickfont=dict(size=11.5, color=_AXIS_INK),
-        title_font=dict(size=12, color=_AXIS_INK),
+        tickfont=dict(size=11, color=_AXIS_INK),
+        title_font=dict(size=11.5, color=_AXIS_INK),
     )
     return fig
 
 
 # ======================================================================
-# PAGINA 1 · OVERZICHT
+# PAGINA 1 · OVERZICHT (0-40% as, 0 decimalen, helder kleurcontrast 2026 vs 2025)
 # ======================================================================
-def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False) -> go.Figure:
-    """Pagina 1: Omzet en standaardmarge in rustig grijs; alleen werkelijke brutomarge in pastel-roos.
-    Bij compare_yoy=True: maand-op-maand vergelijking tussen 2025 en 2026.
-    """
+def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = True) -> go.Figure:
+    """Pagina 1: Duidelijk contrast tussen 2025 (neutraal grijs) en 2026 (leiblauw + dieproze), y-as 0–40% zonder decimalen."""
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     if monthly.empty:
         return _apply_paac_chrome(fig, "Geen maanddata in huidige selectie")
 
-    if compare_yoy:
+    has_both_years = {2025, 2026}.issubset(set(monthly["Jaar"].unique().tolist()))
+    if compare_yoy and has_both_years:
         m25 = monthly[monthly["Jaar"] == 2025].set_index("Maand")
         m26 = monthly[monthly["Jaar"] == 2026].set_index("Maand")
         months = sorted(set(m25.index.tolist()) | set(m26.index.tolist()))
@@ -173,7 +175,8 @@ def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False
                 x=x_lbls,
                 y=omz_25,
                 name="Omzet 2025 (€)",
-                marker_color=ui.GREY_LIGHT,
+                marker_color="#CBD5E1",
+                marker_line=dict(color="#94A3B8", width=0.8),
                 hovertemplate="<b>%{x} 2025</b><br>Omzet: € %{y:,.0f}<extra></extra>",
             ),
             secondary_y=False,
@@ -183,7 +186,7 @@ def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False
                 x=x_lbls,
                 y=omz_26,
                 name="Omzet 2026 (€)",
-                marker_color=ui.PASTEL_BLUE_SOFT,
+                marker_color=_BLUE_STRONG,
                 hovertemplate="<b>%{x} 2026</b><br>Omzet: € %{y:,.0f}<extra></extra>",
             ),
             secondary_y=False,
@@ -194,9 +197,9 @@ def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False
                 y=mrg_25,
                 mode="lines+markers",
                 name="Werkelijke marge 2025 (%)",
-                line=dict(color=ui.GREY_DARK, width=2.2, dash="dash"),
-                marker=dict(size=5.5, color=ui.GREY_DARK),
-                hovertemplate="<b>%{x} 2025</b><br>Werkelijke marge: %{y:.1f}%<extra></extra>",
+                line=dict(color="#475569", width=2.4, dash="dash"),
+                marker=dict(size=5.5, color="#475569"),
+                hovertemplate="<b>%{x} 2025</b><br>Werkelijke marge: %{y:.0f}%<extra></extra>",
             ),
             secondary_y=True,
         )
@@ -206,35 +209,43 @@ def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False
                 y=mrg_26,
                 mode="lines+markers",
                 name="Werkelijke marge 2026 (%)",
-                line=dict(color=ui.PASTEL_ROSE, width=3.4),
-                marker=dict(size=6.5, color=ui.PASTEL_ROSE),
-                hovertemplate="<b>%{x} 2026</b><br>Werkelijke marge: %{y:.1f}%<extra></extra>",
+                line=dict(color=_ROSE_STRONG, width=3.4),
+                marker=dict(size=6.8, color=_ROSE_STRONG),
+                hovertemplate="<b>%{x} 2026</b><br>Werkelijke marge: %{y:.0f}%<extra></extra>",
             ),
             secondary_y=True,
         )
         _apply_paac_chrome(
             fig,
-            "Vergelijking 2026 vs 2025 per maand: omzet blijft gelijk, marge daalt",
-            "Klik op een item in de legenda om lijnen of staven aan/uit te zetten",
-            height=425,
-            margin_l=64,
-            margin_r=64,
-            margin_t=84,
-            margin_b=92,
+            "2026 tegenover 2025: maandomzet blijft op peil, maar werkelijke brutomarge zakt weg",
+            "Grijs = 2025 · Leiblauw & dieproze = 2026 · Marge-as eerlijk op 0–40% in gehele procenten",
+            height=318,
+            margin_l=62,
+            margin_r=56,
+            margin_t=68,
+            margin_b=66,
         )
-        fig.update_layout(barmode="group")
+        fig.update_layout(barmode="group", bargap=0.22)
         fig.update_yaxes(title_text="Omzet (€)", gridcolor="#ECE9E2", secondary_y=False)
-        fig.update_yaxes(title_text="Brutomarge (%)", range=[14, 41], ticksuffix="%", showgrid=False, secondary_y=True)
+        fig.update_yaxes(
+            title_text="Brutomarge (%)",
+            range=[0, 40],
+            dtick=10,
+            tickformat=".0f",
+            ticksuffix="%",
+            showgrid=False,
+            secondary_y=True,
+        )
         return fig
 
     periodes = monthly["Periode"].tolist()
+    bar_cols = [_BLUE_STRONG if str(p).startswith("2026") else "#CBD5E1" for p in periodes]
     fig.add_trace(
         go.Bar(
             x=periodes,
             y=monthly["Omzet"],
-            name="Maandomzet (€)",
-            marker_color=ui.GREY_LIGHT,
-            marker_line_width=0,
+            name="Maandomzet (grijs = 2025, blauw = 2026)",
+            marker_color=bar_cols,
             hovertemplate="<b>%{x}</b><br>Omzet: € %{y:,.0f}<extra></extra>",
         ),
         secondary_y=False,
@@ -245,8 +256,8 @@ def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False
             y=monthly["Std_marge_pct"],
             mode="lines",
             name="Standaardmarge Finance (%)",
-            line=dict(color=ui.GREY_DARK, width=2.1, dash="dash"),
-            hovertemplate="<b>%{x}</b><br>Standaardmarge: %{y:.1f}%<extra></extra>",
+            line=dict(color="#64748B", width=2.1, dash="dash"),
+            hovertemplate="<b>%{x}</b><br>Standaardmarge: %{y:.0f}%<extra></extra>",
         ),
         secondary_y=True,
     )
@@ -255,10 +266,10 @@ def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False
             x=periodes,
             y=monthly["Werk_marge_pct"],
             mode="lines+markers",
-            name="Werkelijke brutomarge (%) — focus",
-            line=dict(color=ui.PASTEL_ROSE, width=3.4),
-            marker=dict(size=6.5, color=ui.PASTEL_ROSE),
-            hovertemplate="<b>%{x}</b><br>Werkelijke marge: %{y:.1f}%<extra></extra>",
+            name="Werkelijke brutomarge (%)",
+            line=dict(color=_ROSE_STRONG, width=3.4),
+            marker=dict(size=6, color=_ROSE_STRONG),
+            hovertemplate="<b>%{x}</b><br>Werkelijke marge: %{y:.0f}%<extra></extra>",
         ),
         secondary_y=True,
     )
@@ -269,46 +280,54 @@ def build_overview_trend_plotly(monthly: pd.DataFrame, compare_yoy: bool = False
         x=first_r["Periode"],
         y=float(first_r["Werk_marge_pct"]),
         yref="y2",
-        text=f"<b>Start: {first_r['Werk_marge_pct']:.1f}%</b>",
+        text=f"<b>Start: {first_r['Werk_marge_pct']:.0f}%</b>",
         showarrow=False,
-        yshift=-20,
+        yshift=14,
         xanchor="left",
-        bgcolor="rgba(255,255,255,0.88)",
-        font=dict(size=11.5, color=ui.PASTEL_ROSE_DARK),
+        bgcolor="rgba(255,255,255,0.90)",
+        font=dict(size=11, color=_ROSE_STRONG),
     )
     fig.add_annotation(
         x=last_r["Periode"],
         y=float(last_r["Werk_marge_pct"]),
         yref="y2",
-        text=f"<b>Nu: {last_r['Werk_marge_pct']:.1f}%</b>",
+        text=f"<b>Nu: {last_r['Werk_marge_pct']:.0f}%</b>",
         showarrow=False,
-        yshift=-20,
+        yshift=-18,
         xanchor="right",
-        bgcolor="rgba(255,255,255,0.88)",
-        font=dict(size=11.5, color=ui.PASTEL_ROSE_DARK),
+        bgcolor="rgba(255,255,255,0.90)",
+        font=dict(size=11, color=_ROSE_STRONG),
     )
 
     _apply_paac_chrome(
         fig,
-        "Werkelijke brutomarge zakt weg onder de vlakke standaardmarge",
-        "Omzet in lichtgrijs (linker-as) · Werkelijke en standaard brutomarge % op rechter-as (klik in legenda om aan/uit te zetten)",
-        height=420,
-        margin_l=64,
-        margin_r=64,
-        margin_t=84,
-        margin_b=92,
+        "Doorlopende trend (2025 → 2026): werkelijke brutomarge daalt onder de standaardmarge",
+        "Grijs = omzet 2025 · Leiblauw = omzet 2026 · Rechter-as 0–40% zonder decimalen",
+        height=318,
+        margin_l=62,
+        margin_r=56,
+        margin_t=68,
+        margin_b=66,
     )
     _apply_periode_ticks(fig, periodes)
     fig.update_yaxes(title_text="Omzet (€)", gridcolor="#ECE9E2", secondary_y=False)
-    fig.update_yaxes(title_text="Brutomarge (%)", range=[14, 41], ticksuffix="%", showgrid=False, secondary_y=True)
+    fig.update_yaxes(
+        title_text="Brutomarge (%)",
+        range=[0, 40],
+        dtick=10,
+        tickformat=".0f",
+        ticksuffix="%",
+        showgrid=False,
+        secondary_y=True,
+    )
     return fig
 
 
 # ======================================================================
-# PAGINA 2 · INKOOP & OFFERTES
+# PAGINA 2 · INKOOP & OFFERTES (1 rij van 3 grafieken, focus op Teak & betere TCO-verdeling)
 # ======================================================================
 def build_inkoop_price_plotly(price_df: pd.DataFrame) -> go.Figure:
-    """Pagina 2 linksboven: 6 stabiele leveranciers in grijs, alleen de prijsschok in pastel-roos."""
+    """Pagina 2 links: 6 stabiele leveranciers in grijs, alleen Teak (De Waal +42%) in dieproze."""
     fig = go.Figure()
     if price_df.empty:
         return _apply_paac_chrome(fig, "Prijs per plank (EUR)")
@@ -336,12 +355,12 @@ def build_inkoop_price_plotly(price_df: pd.DataFrame) -> go.Figure:
                 x=g["Periode"],
                 y=g["Prijs_per_plank_EUR"],
                 mode="lines",
-                name="Overige 6 leveranciers (stabiel)",
+                name="Overige 6 leveranciers",
                 legendgroup="grey_suppliers",
                 showlegend=not grey_legend_added,
-                line=dict(color=ui.GREY_MID, width=1.8),
+                line=dict(color=ui.GREY_MID, width=1.7),
                 customdata=[[str(sup_lbl), mat]] * len(g),
-                hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>%{x}: € %{y:.2f} / plank<extra></extra>",
+                hovertemplate="<b>%{customdata[0]}</b> (%{customdata[1]})<br>%{x}: € %{y:.0f} / plank<extra></extra>",
             )
         )
         grey_legend_added = True
@@ -352,9 +371,9 @@ def build_inkoop_price_plotly(price_df: pd.DataFrame) -> go.Figure:
             x=g_cul["Periode"],
             y=g_cul["Prijs_per_plank_EUR"],
             mode="lines+markers",
-            name=f"{culprit_sup} ({culprit_mat}: +{culprit_pct:.0f}%)",
-            line=dict(color=ui.PASTEL_ROSE, width=3.3),
-            marker=dict(size=6, color=ui.PASTEL_ROSE),
+            name=f"De Waal ({culprit_mat} +{culprit_pct:.0f}%)",
+            line=dict(color=_ROSE_STRONG, width=3.2),
+            marker=dict(size=5.5, color=_ROSE_STRONG),
             hovertemplate=f"<b>{culprit_sup}</b> ({culprit_mat})<br>%{{x}}: € %{{y:.2f}} / plank<extra></extra>",
         )
     )
@@ -363,40 +382,29 @@ def build_inkoop_price_plotly(price_df: pd.DataFrame) -> go.Figure:
         y=culprit_end,
         text=f"<b>€ {culprit_end:.0f} (+{culprit_pct:.0f}%)</b>",
         showarrow=False,
-        xanchor="left",
-        xshift=8,
-        font=dict(size=11.5, color=ui.PASTEL_ROSE_DARK),
+        xanchor="right",
+        yshift=13,
+        font=dict(size=11, color=_ROSE_STRONG),
     )
-    if other_ends:
-        mid_other = (min(other_ends) + max(other_ends)) / 2.0
-        fig.add_annotation(
-            x=g_cul["Periode"].iloc[-1],
-            y=mid_other,
-            text=f"Overig: € {min(other_ends):.0f}–€ {max(other_ends):.0f}",
-            showarrow=False,
-            xanchor="left",
-            xshift=8,
-            font=dict(size=10.5, color=_AXIS_INK),
-        )
 
     max_y = float(price_df["Prijs_per_plank_EUR"].max())
     _apply_paac_chrome(
         fig,
-        "Prijs per plank: één leverancier schiet +42% omhoog",
-        f"{culprit_sup} ({culprit_mat}) drijft de inkoop op; overige 6 blijven vlak",
-        height=395,
-        margin_l=58,
-        margin_r=115,
-        margin_t=84,
-        margin_b=76,
+        "1 · Plankprijs: alleen Teak stijgt +42%",
+        "De Waal naar € 82/plank; overige 6 vlak",
+        height=310,
+        margin_l=52,
+        margin_r=22,
+        margin_t=66,
+        margin_b=64,
     )
     _apply_periode_ticks(fig, price_df["Periode"].tolist())
-    fig.update_yaxes(title_text="EUR per plank", tickprefix="€ ", range=[0, max_y * 1.18])
+    fig.update_yaxes(title_text="EUR / plank", tickprefix="€ ", range=[0, max_y * 1.22])
     return fig
 
 
 def build_margin_by_wood_plotly(marge_df: pd.DataFrame) -> go.Figure:
-    """Pagina 2 rechtsboven: Eiken & Noten in grijs; alleen Teak in pastel-roos."""
+    """Pagina 2 midden: Marge per houtsoort op 0–40% zonder decimalen, focus op Teak."""
     fig = go.Figure()
     if marge_df.empty:
         return _apply_paac_chrome(fig, "Brutomarge per houtsoort (%)")
@@ -407,7 +415,7 @@ def build_margin_by_wood_plotly(marge_df: pd.DataFrame) -> go.Figure:
         for mat, grp in marge_df.groupby("Materiaal")
     }
     focus_wood = min(end_margins.keys(), key=lambda k: end_margins[k])
-    grey_tones = [ui.GREY_DARK, ui.GREY_MID]
+    grey_tones = ["#64748B", "#CBD5E1"]
     g_idx = 0
     right_labels: List[Tuple[str, float, str, bool]] = []
 
@@ -424,9 +432,9 @@ def build_margin_by_wood_plotly(marge_df: pd.DataFrame) -> go.Figure:
                 x=g["Periode"],
                 y=g["Marge_pct"],
                 mode="lines",
-                name=f"{mat_s}",
-                line=dict(color=col, width=2.1),
-                hovertemplate=f"<b>{mat_s}</b><br>%{{x}}: %{{y:.1f}}% marge<extra></extra>",
+                name=f"{mat_s} (stabiel)",
+                line=dict(color=col, width=2.0),
+                hovertemplate=f"<b>{mat_s}</b><br>%{{x}}: %{{y:.0f}}% marge<extra></extra>",
             )
         )
         right_labels.append((f"{mat_s} {end_y:.0f}%", end_y, _AXIS_INK, False))
@@ -439,164 +447,148 @@ def build_margin_by_wood_plotly(marge_df: pd.DataFrame) -> go.Figure:
             y=g_foc["Marge_pct"],
             mode="lines+markers",
             name=f"{focus_wood} (margelek)",
-            line=dict(color=ui.PASTEL_ROSE, width=3.3),
-            marker=dict(size=6, color=ui.PASTEL_ROSE),
-            hovertemplate=f"<b>{focus_wood}</b><br>%{{x}}: %{{y:.1f}}% marge<extra></extra>",
+            line=dict(color=_ROSE_STRONG, width=3.2),
+            marker=dict(size=5.5, color=_ROSE_STRONG),
+            hovertemplate=f"<b>{focus_wood}</b><br>%{{x}}: %{{y:.0f}}% marge<extra></extra>",
         )
     )
-    right_labels.append((f"{focus_wood} {end_val:.1f}%", end_val, ui.PASTEL_ROSE_DARK, True))
+    right_labels.append((f"{focus_wood} {end_val:.0f}%", end_val, _ROSE_STRONG, True))
 
     last_x = periodes[-1]
-    for txt, adj_y, col, is_bold in _deoverlap_y(right_labels, min_gap=3.6):
+    for txt, adj_y, col, is_bold in _deoverlap_y(right_labels, min_gap=4.2):
         fig.add_annotation(
             x=last_x,
             y=adj_y,
             text=f"<b>{txt}</b>" if is_bold else txt,
             showarrow=False,
             xanchor="left",
-            xshift=8,
-            font=dict(size=11.5 if is_bold else 11, color=col),
+            xshift=6,
+            font=dict(size=10.5, color=col),
         )
 
     _apply_paac_chrome(
         fig,
-        f"Marge per houtsoort: alleen {focus_wood} zakt weg",
-        "Eiken en Noten blijven op 31–33%, terwijl Teak halveert naar ~13%",
-        height=395,
-        margin_l=56,
-        margin_r=102,
-        margin_t=84,
-        margin_b=76,
+        f"2 · Houtmarge: alleen {focus_wood} keldert",
+        "Teak zakt naar 13% (Eiken & Noten >31%)",
+        height=310,
+        margin_l=48,
+        margin_r=78,
+        margin_t=66,
+        margin_b=64,
     )
     _apply_periode_ticks(fig, periodes)
-    fig.update_yaxes(title_text="Brutomarge (%)", ticksuffix="%", range=[0, 42])
+    fig.update_yaxes(title_text="Marge (%)", range=[0, 40], dtick=10, tickformat=".0f", ticksuffix="%")
     return fig
 
 
-def build_offerte_tco_plotly(tco_df: pd.DataFrame) -> go.Figure:
-    """Pagina 2 onder: Duidelijke horizontale TCO-vergelijking met scheidingslijnen per houtsoort."""
+def build_offerte_tco_plotly(tco_df: pd.DataFrame, focus_teak: bool = True) -> go.Figure:
+    """Pagina 2 rechts: Strak verdeeld staafdiagram van Teak-offertes (3.200 planken/jr),
+    gestapeld in Variabele plankkost + Vast/afschrijving zodat de opbouw en besparing direct spreken.
+    """
     if tco_df.empty:
         return _apply_paac_chrome(go.Figure(), "Offertes op totale jaarkosten (TCO)")
 
-    wood_order = {"Teak": 0, "Noten": 1, "Eiken": 2}
-    df = tco_df.copy()
-    df["_w_ord"] = df["Houtsoort"].map(lambda x: wood_order.get(str(x), 9))
-    df = df.sort_values(["_w_ord", "Jaarkosten_TCO_EUR"], ascending=[False, False]).reset_index(drop=True)
+    df = tco_df[tco_df["Houtsoort"] == "Teak"].copy() if focus_teak else tco_df.copy()
+    df = df.sort_values("Jaarkosten_TCO_EUR", ascending=True).reset_index(drop=True)
 
     short_map = {
         "Westerwald Holzhandel GmbH": "Westerwald",
         "Houtgroothandel Lindeboom B.V.": "Lindeboom",
-        "Pacific Timber Trading Inc.": "Pacific Timber (VS)",
-        "De Tafelfabriek (zelf)": "Zelf zagen (eigen hal)",
+        "Pacific Timber Trading Inc.": "Pacific (VS)",
+        "De Tafelfabriek (zelf)": "Zelf zagen",
         "Legnami del Friuli S.r.l.": "Legnami (IT)",
         "De Waal Houtimport": "De Waal",
     }
 
-    labels = []
-    colors = []
-    texts = []
+    labels, plank_cols, fixed_cols, out_texts = [], [], [], []
     for _, r in df.iterrows():
         raw_sup = str(r["Aanbieder"]).replace("Huidig: ", "")
-        clean_sup = short_map.get(raw_sup, raw_sup[:22])
+        clean_sup = short_map.get(raw_sup, raw_sup[:16])
         is_cur = bool(r.get("Is_huidig", False))
         is_rec = bool(r.get("Aanbevolen", False))
-        oid_short = "Huidig" if is_cur else str(r["OfferteID"]).replace("OF-2611-", "OF-")
-        labels.append(f"<b>{r['Houtsoort']}</b> · {clean_sup} ({oid_short})")
+        oid_s = "Huidig" if is_cur else str(r["OfferteID"]).replace("OF-2611-", "OF-")
+        prefix = "" if focus_teak else f"{r['Houtsoort'][:2]} · "
+        labels.append(f"<b>{prefix}{clean_sup}</b> ({oid_s})" if is_rec else f"{prefix}{clean_sup} ({oid_s})")
 
-        diff = float(r["Verschil_vs_huidig_EUR"])
-        tco_k = float(r["Jaarkosten_TCO_EUR"]) / 1000.0
+        tco_k = round(float(r["Jaarkosten_TCO_EUR"]) / 1000.0)
+        diff_k = round(float(r["Verschil_vs_huidig_EUR"]) / 1000.0)
         if is_rec:
-            colors.append(ui.PASTEL_BLUE)
-            if diff < -500:
-                texts.append(f"<b>€ {tco_k:.1f}k  (bespaart € {abs(diff)/1000:.1f}k/jr)</b>")
-            else:
-                texts.append(f"<b>€ {tco_k:.1f}k  (aanbevolen · laagste TCO)</b>")
+            plank_cols.append(_BLUE_STRONG)
+            fixed_cols.append("#8FAADC")
+            out_texts.append(f"<b>€ {tco_k}k (−€ {abs(diff_k)}k)</b>")
         elif is_cur:
-            colors.append(ui.GREY_DARK)
-            texts.append(f"€ {tco_k:.1f}k  (huidig)")
+            plank_cols.append(_ROSE_STRONG)
+            fixed_cols.append("#D4A5B0")
+            out_texts.append(f"<b>€ {tco_k}k (nu)</b>")
         else:
-            colors.append(ui.GREY_LIGHT)
-            texts.append(f"€ {tco_k:.1f}k")
+            plank_cols.append("#CBD5E1")
+            fixed_cols.append("#94A3B8")
+            out_texts.append(f"€ {tco_k}k")
 
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
             y=labels,
-            x=df["Jaarkosten_TCO_EUR"],
+            x=df["Plankkosten_EUR"],
+            name="Variabele plankkosten",
             orientation="h",
-            marker_color=colors,
-            text=texts,
-            textfont=dict(size=11.5, color=ui.INK),
-            textposition="outside",
-            cliponaxis=False,
-            customdata=df[["Staffelprijs_EUR", "Vaste_en_afschrijving_EUR", "Capaciteit_opmerking"]],
-            hovertemplate=(
-                "%{y}<br>Totale TCO: <b>€ %{x:,.0f} / jaar</b><br>"
-                "Prijs/plank: € %{customdata[0]:.2f} · Vast+afschr.: € %{customdata[1]:,.0f}/jr<br>"
-                "%{customdata[2]}<extra></extra>"
-            ),
-            showlegend=False,
+            marker_color=plank_cols,
+            hovertemplate="%{y}<br>Plankkosten: <b>€ %{x:,.0f}/jr</b><extra></extra>",
         )
     )
-    # Duidelijke legenda-swatches onderaan
-    for leg_lbl, leg_col in [
-        ("Aanbevolen keuze (laagste TCO)", ui.PASTEL_BLUE),
-        ("Huidig contract", ui.GREY_DARK),
-        ("Overige offertes", ui.GREY_LIGHT),
-    ]:
-        fig.add_trace(
-            go.Scatter(
-                x=[None],
-                y=[None],
-                mode="markers",
-                marker=dict(size=12, symbol="square", color=leg_col),
-                name=leg_lbl,
-            )
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=df["Vaste_en_afschrijving_EUR"],
+            name="Vast & afschrijving/jr",
+            orientation="h",
+            marker_color=fixed_cols,
+            text=out_texts,
+            textposition="outside",
+            textfont=dict(size=10.8, color=ui.INK),
+            cliponaxis=False,
+            hovertemplate="%{y}<br>Vast & afschr.: <b>€ %{x:,.0f}/jr</b><extra></extra>",
         )
-
-    # Subtiele scheidingslijnen tussen Eiken, Noten en Teak
-    woods = df["Houtsoort"].tolist()
-    for i in range(1, len(woods)):
-        if woods[i] != woods[i - 1]:
-            fig.add_hline(y=i - 0.5, line_color="#CBD5E1", line_width=1.2, line_dash="dot")
+    )
 
     max_x = float(df["Jaarkosten_TCO_EUR"].max())
+    title_txt = "3 · Teak-TCO (3.200 pl/jr): zelf zagen −€ 58k" if focus_teak else "3 · Alle offertes TCO per jaar"
     _apply_paac_chrome(
         fig,
-        "Totale jaarkosten (TCO) per houtsoort: zelf Teak zagen bespaart € 57,5k/jr",
-        "Inclusief staffelkorting, kwalificatie en afschrijving · Exclusief € 26.000 reeds uitgegeven sunk cost",
-        height=490,
+        title_txt,
+        "Gestapeld: houtkost + afschrijving (excl. € 26k sunk cost)",
+        height=310,
         show_legend=True,
-        margin_l=255,
-        margin_r=210,
-        margin_t=84,
-        margin_b=74,
+        margin_l=138,
+        margin_r=98,
+        margin_t=66,
+        margin_b=64,
     )
-    fig.update_layout(bargap=0.26)
+    fig.update_layout(barmode="stack", bargap=0.28)
     fig.update_xaxes(
-        title_text="Jaarkosten TCO (€ / jaar)",
+        title_text="Jaarkosten TCO (€)",
         tickprefix="€ ",
-        range=[0, max_x * 1.36],
+        range=[0, max_x * 1.34],
         showgrid=True,
         gridcolor="#ECE9E2",
     )
-    fig.update_yaxes(showgrid=False, tickfont=dict(size=12, color=ui.INK))
+    fig.update_yaxes(showgrid=False, tickfont=dict(size=11, color=ui.INK))
     return fig
 
 
 # ======================================================================
-# PAGINA 3 · VOORRAAD & ABC
+# PAGINA 3 · VOORRAAD & DOEL (1 rij van 3 grafieken, streefband + Teak-focus)
 # ======================================================================
 def build_abc_pareto_plotly(abc_df: pd.DataFrame) -> go.Figure:
-    """Pagina 3 links: A-artikelen in pastel-leiblauw, B & C in rustig grijs, zonder overlappende hline-tekst."""
+    """Pagina 3 links: Waar moet voorraad liggen voor maximale service? (5 A-SKU's = 80% omzet)."""
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     if abc_df.empty:
         return _apply_paac_chrome(fig, "ABC-omzetverdeling")
 
     for cls_name, lbl, col in [
-        ("A", "A-artikelen (~80% kernomzet)", ui.PASTEL_BLUE),
-        ("B", "B-artikelen (15%)", ui.GREY_MID),
-        ("C", "C-artikelen (5% staart)", ui.GREY_LIGHT),
+        ("A", "A-kern (80% omzet)", _BLUE_STRONG),
+        ("B", "B (15%)", ui.GREY_MID),
+        ("C", "C (5%)", ui.GREY_LIGHT),
     ]:
         sub = abc_df[abc_df["ABC_klasse"] == cls_name]
         if sub.empty:
@@ -607,10 +599,6 @@ def build_abc_pareto_plotly(abc_df: pd.DataFrame) -> go.Figure:
                 y=sub["Omzet"],
                 name=lbl,
                 marker_color=col,
-                text=[f"€ {v/1000:.0f}k" for v in sub["Omzet"]],
-                textposition="outside",
-                textfont=dict(size=10.5, color=_AXIS_INK),
-                cliponaxis=False,
                 hovertemplate=f"<b>%{{x}}</b> (Klasse {cls_name})<br>Omzet: € %{{y:,.0f}}<extra></extra>",
             ),
             secondary_y=False,
@@ -620,68 +608,66 @@ def build_abc_pareto_plotly(abc_df: pd.DataFrame) -> go.Figure:
     fig.add_trace(
         go.Scatter(
             x=codes,
-            y=[80.0] * len(codes),
-            mode="lines",
-            name="80%-grens (A-klasse)",
-            line=dict(color="#64748B", width=1.6, dash="dot"),
-            hoverinfo="skip",
-        ),
-        secondary_y=True,
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=codes,
             y=abc_df["Cum_omzet_pct"],
             mode="lines+markers",
             name="Cumulatief (%)",
-            line=dict(color=ui.INK, width=2.3),
-            marker=dict(size=5.5, color=ui.INK),
-            hovertemplate="<b>%{x}</b><br>Cumulatief omzetaandeel: %{y:.1f}%<extra></extra>",
+            line=dict(color=ui.INK, width=2.2),
+            marker=dict(size=4.8, color=ui.INK),
+            hovertemplate="<b>%{x}</b><br>Cumulatief: %{y:.0f}%<extra></extra>",
         ),
         secondary_y=True,
     )
+    fig.add_hline(y=80.0, line_dash="dot", line_color="#64748B", line_width=1.3, secondary_y=True)
 
     max_rev = float(abc_df["Omzet"].max())
     _apply_paac_chrome(
         fig,
-        "ABC-analyse: 5 A-artikelen dragen ~80% omzet",
-        "Pastelblauw = A-klasse kern · Grijs = B- en C-artikelen",
-        height=410,
-        margin_l=60,
-        margin_r=54,
-        margin_t=84,
-        margin_b=80,
+        "1 · Focus: 5 A-tafels dragen 80% omzet",
+        "Hier is beschikbaarheid uit voorraad bedrijfskritisch",
+        height=310,
+        margin_l=54,
+        margin_r=42,
+        margin_t=66,
+        margin_b=66,
     )
-    fig.update_xaxes(categoryorder="array", categoryarray=codes, tickangle=-25, tickfont=dict(size=11.5, color=ui.INK))
-    fig.update_yaxes(title_text="Omzet (€)", range=[0, max_rev * 1.22], gridcolor="#ECE9E2", secondary_y=False)
-    fig.update_yaxes(title_text="Cumulatief (%)", ticksuffix="%", range=[0, 110], showgrid=False, secondary_y=True)
+    fig.update_xaxes(categoryorder="array", categoryarray=codes, tickangle=-35, tickfont=dict(size=10, color=ui.INK))
+    fig.update_yaxes(title_text="Omzet (€)", range=[0, max_rev * 1.18], gridcolor="#ECE9E2", secondary_y=False)
+    fig.update_yaxes(title_text="Cum. (%)", ticksuffix="%", range=[0, 108], dtick=25, showgrid=False, secondary_y=True)
     return fig
 
 
 def build_coverage_plotly(abc_df: pd.DataFrame) -> go.Figure:
-    """Pagina 3 rechts: Voorraaddekking gereed product."""
+    """Pagina 3 midden: Toetsing aan het voorraaddoel (streefband 1,0–1,5 mnd): BT-TE te krap (3x 0), ST-TE te hoog."""
     if abc_df.empty:
         return _apply_paac_chrome(go.Figure(), "Voorraaddekking gereed product")
 
     df = abc_df.sort_values("Dekking_maanden", ascending=True).reset_index(drop=True)
     y_labels = [f"<b>{r['StockCode']}</b> ({r['ABC_klasse']})" for _, r in df.iterrows()]
-    cols = []
-    bar_texts = []
+    cols, bar_texts = [], []
     for _, r in df.iterrows():
         m_nul = int(r["Maanden_nul"])
         dek = float(r["Dekking_maanden"])
-        dek_s = fmt_nl(dek, 2)
+        dek_s = fmt_nl(dek, 1)
         if m_nul > 0:
-            cols.append(ui.PASTEL_ROSE)
-            bar_texts.append(f"<b>{dek_s} mnd  ({m_nul}× niet op voorraad)</b>")
-        elif dek > 2.2:
-            cols.append(ui.GREY_DARK)
-            bar_texts.append(f"{dek_s} mnd  (te hoog)")
+            cols.append(_ROSE_STRONG)
+            bar_texts.append(f"<b>{dek_s} mnd ({m_nul}× op 0!)</b>")
+        elif dek > 2.0:
+            cols.append("#475569")
+            bar_texts.append(f"<b>{dek_s} mnd (te hoog)</b>")
         else:
-            cols.append(ui.GREY_MID)
+            cols.append("#CBD5E1")
             bar_texts.append(f"{dek_s} mnd")
 
     fig = go.Figure()
+    # Blauwe streefzone voor gezond voorraaddoel (1,0 - 1,5 maand dekking)
+    fig.add_vrect(
+        x0=1.0,
+        x1=1.5,
+        fillcolor="#DCE7F3",
+        opacity=0.48,
+        layer="below",
+        line_width=0,
+    )
     fig.add_trace(
         go.Bar(
             y=y_labels,
@@ -689,224 +675,275 @@ def build_coverage_plotly(abc_df: pd.DataFrame) -> go.Figure:
             orientation="h",
             marker_color=cols,
             text=bar_texts,
-            textfont=dict(size=11.5, color=ui.INK),
+            textfont=dict(size=10.2, color=ui.INK),
             textposition="outside",
             cliponaxis=False,
-            hovertemplate="%{y}<br>Voorraaddekking: <b>%{x:.2f} maanden</b><extra></extra>",
+            hovertemplate="%{y}<br>Dekking: <b>%{x:.1f} maanden</b> (doel 1,0–1,5 mnd)<extra></extra>",
             showlegend=False,
         )
     )
-    # Duidelijke legenda onderaan
-    for leg_lbl, leg_col, leg_border in [
-        ("Stockout geweest (voorraad = 0)", ui.PASTEL_ROSE, ui.PASTEL_ROSE),
-        ("Geen stockout (overig)", ui.GREY_MID, ui.GREY_MID),
+    for leg_lbl, leg_col in [
+        ("Stockout gehad (service-lek)", _ROSE_STRONG),
+        ("Streefband (1,0–1,5 mnd)", "#9BB6D6"),
+        ("Te hoog (kapitaal vast)", "#475569"),
     ]:
         fig.add_trace(
             go.Scatter(
                 x=[None],
                 y=[None],
                 mode="markers",
-                marker=dict(size=12, symbol="square", color=leg_col, line=dict(width=1.2, color=leg_border)),
+                marker=dict(size=10, symbol="square", color=leg_col),
                 name=leg_lbl,
             )
         )
 
-    max_x = max(float(df["Dekking_maanden"].max()), 1.8)
+    max_x = max(float(df["Dekking_maanden"].max()), 2.0)
     _apply_paac_chrome(
         fig,
-        "Dekking gereed product: A-artikel BT-TE viel 3× stil",
-        "BT-TE (A) ligt te krap (0,38 mnd), terwijl C-artikel ST-TE (3,65 mnd) te hoog ligt",
-        height=410,
+        "2 · Doel-toets: Teak A-artikel BT-TE 3× op 0",
+        "Blauwe band = streefdoel (1,0–1,5 mnd) · ST-TE houdt kapitaal vast",
+        height=310,
         show_legend=True,
-        margin_l=96,
-        margin_r=175,
-        margin_t=92,
-        margin_b=80,
+        margin_l=82,
+        margin_r=118,
+        margin_t=66,
+        margin_b=66,
     )
-    fig.update_layout(bargap=0.26)
-    fig.update_xaxes(
-        title_text="Voorraaddekking (maanden)",
-        range=[0, max_x * 1.42],
-        showgrid=True,
-        gridcolor="#ECE9E2",
-    )
-    fig.update_yaxes(showgrid=False, tickfont=dict(size=12, color=ui.INK))
+    fig.update_layout(bargap=0.22)
+    fig.update_xaxes(title_text="Dekking (maanden)", range=[0, max_x * 1.40], showgrid=True, gridcolor="#ECE9E2")
+    fig.update_yaxes(showgrid=False, tickfont=dict(size=10.2, color=ui.INK))
     return fig
 
 
 def build_planken_weeks_plotly(planken_df: pd.DataFrame) -> go.Figure:
-    """Pagina 3 onder: Grondstofdekking in weken vs. maximale levertijd per houtsoort."""
+    """Pagina 3 rechts: Grondstofvoorraad (planken) met primaire focus op Teak (4 mnd = ~17 wkn opstartoverbrugging zagerij)."""
     if planken_df.empty:
         return _apply_paac_chrome(go.Figure(), "Grondstofvoorraad in weken")
 
-    df = planken_df.sort_values("Dekking_weken", ascending=True).reset_index(drop=True)
-    y_lbls = [f"<b>{r['Materiaal']}</b> ({r['GrondstofID']})" for _, r in df.iterrows()]
-    cols = []
-    texts = []
+    wood_ord = {"Eiken": 0, "Noten": 1, "Teak": 2}
+    df = planken_df.copy()
+    df["_ord"] = df["Materiaal"].map(lambda m: wood_ord.get(str(m), 0))
+    df = df.sort_values("_ord").reset_index(drop=True)
+
+    y_lbls, cols, texts, target_wks = [], [], [], []
     for _, r in df.iterrows():
+        mat = str(r["Materiaal"])
         dek_w = float(r["Dekking_weken"])
-        lt_w = float(r.get("Levertijd_weken", 0.0))
-        if dek_w < lt_w:
-            cols.append(ui.PASTEL_ROSE)
-            texts.append(f"<b>{dek_w:.1f} wkn  (krap vs. {lt_w:.1f} wkn max. levertijd)</b>")
+        lt_w = float(r.get("Levertijd_weken", 2.0))
+        if mat == "Teak":
+            y_lbls.append(f"<b>Teak ({r['GrondstofID']})</b>")
+            cols.append(_ROSE_STRONG)
+            # Teak: contracten L04/L05 verlopen + 4 mnd (~17 wkn) opstarttijd voor eigen zagerij OF-29!
+            target_wks.append(17.0)
+            texts.append(f"<b>{dek_w:.0f} wkn (17 wkn opstart zagerij)</b>")
         else:
-            cols.append(ui.GREY_MID)
-            texts.append(f"{dek_w:.1f} wkn  (ruim boven {lt_w:.1f} wkn levertijd)")
+            y_lbls.append(f"{mat} ({r['GrondstofID']})")
+            cols.append("#CBD5E1")
+            target_wks.append(lt_w)
+            texts.append(f"{dek_w:.0f} wkn (levertijd {lt_w:.0f} wkn)")
 
     fig = go.Figure()
     fig.add_trace(
         go.Bar(
             y=y_lbls,
             x=df["Dekking_weken"],
-            name="Huidige plankenvoorraad (weken)",
+            name="Voorraad nu (weken)",
             orientation="h",
-            width=0.52,
+            width=0.48,
             marker_color=cols,
             text=texts,
-            textfont=dict(size=11.5, color=ui.INK),
+            textfont=dict(size=10.5, color=ui.INK),
             textposition="outside",
             cliponaxis=False,
-            hovertemplate="%{y}<br>Voorraaddekking: <b>%{x:.1f} weken</b><extra></extra>",
-        )
-    )
-    if "Levertijd_weken" in df.columns:
-        fig.add_trace(
-            go.Scatter(
-                y=y_lbls,
-                x=df["Levertijd_weken"],
-                mode="markers",
-                name="Langste levertijd leveranciersbestand (weken)",
-                marker=dict(symbol="line-ns-open", size=22, line=dict(width=3.2, color=ui.INK)),
-                hovertemplate="%{y}<br>Max. levertijd: <b>%{x:.1f} weken</b><extra></extra>",
-            )
-        )
-
-    max_x = max(float(df["Dekking_weken"].max()), float(df.get("Levertijd_weken", pd.Series([6.0])).max()), 6.0)
-    _apply_paac_chrome(
-        fig,
-        "Grondstofvoorraad (planken): Noten-buffer (3,7 wkn) dekt VS-levertijd (5,7 wkn) niet",
-        "Staaf = huidige voorraad in weken verbruik · Zwart streepje = langste levertijd per houtsoort",
-        height=285,
-        margin_l=125,
-        margin_r=265,
-        margin_t=82,
-        margin_b=70,
-    )
-    fig.update_xaxes(title_text="Weken", range=[0, max_x * 1.52], showgrid=True, gridcolor="#ECE9E2")
-    fig.update_yaxes(showgrid=False, tickfont=dict(size=12, color=ui.INK))
-    return fig
-
-
-# ======================================================================
-# PAGINA 4 · CAPACITEIT & PERSONEEL
-# ======================================================================
-def build_station_capacity_plotly(st_df: pd.DataFrame) -> go.Figure:
-    """Pagina 4 links: Bezetting per station — 3 stations in grijs, alleen het knelpunt in pastel-roos."""
-    if st_df.empty:
-        return _apply_paac_chrome(go.Figure(), "Station-bezetting (%)")
-
-    df = st_df.sort_values("ProductielijnID").reset_index(drop=True)
-    top_id = str(df.sort_values("Bezetting_pct", ascending=False).iloc[0]["ProductielijnID"])
-    lbls = [f"<b>{r['ProductielijnID']}</b> · {r['Productielijn']}" for _, r in df.iterrows()]
-    cols = [ui.PASTEL_ROSE if str(r["ProductielijnID"]) == top_id else ui.GREY_MID for _, r in df.iterrows()]
-    txts = [
-        f"<b>{r['Bezetting_pct']:.1f}%</b>" if str(r["ProductielijnID"]) == top_id else f"{r['Bezetting_pct']:.1f}%"
-        for _, r in df.iterrows()
-    ]
-
-    fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            x=lbls,
-            y=df["Bezetting_pct"],
-            name="Station-bezetting (%)",
-            width=0.52,
-            marker_color=cols,
-            text=txts,
-            textfont=dict(size=12, color=ui.INK),
-            textposition="outside",
-            cliponaxis=False,
-            customdata=df[["Afkeur_pct", "Aantal_goed", "Max_output_tafels"]],
-            hovertemplate=(
-                "%{x}<br>Bezetting: <b>%{y:.1f}%</b><br>"
-                "Output: %{customdata[1]:,.0f} / %{customdata[2]:,.0f} tafels · Afkeur: %{customdata[0]:.2f}%<extra></extra>"
-            ),
+            hovertemplate="%{y}<br>Voorraad nu: <b>%{x:.1f} weken</b><extra></extra>",
         )
     )
     fig.add_trace(
         go.Scatter(
-            x=lbls,
-            y=[80.0] * len(lbls),
-            mode="lines",
-            name="Knelpuntgrens (80%)",
-            line=dict(color="#64748B", width=1.7, dash="dot"),
-            hoverinfo="skip",
+            y=y_lbls,
+            x=target_wks,
+            mode="markers",
+            name="Benodigde dekking / opstart (wkn)",
+            marker=dict(symbol="line-ns-open", size=20, line=dict(width=3.0, color=ui.INK)),
+            hovertemplate="%{y}<br>Benodigd / overbrugging: <b>%{x:.0f} weken</b><extra></extra>",
         )
     )
-    max_y = max(float(df["Bezetting_pct"].max()), 92.0)
+
+    max_x = max(float(df["Dekking_weken"].max()), 18.0)
     _apply_paac_chrome(
         fig,
-        "Bezetting: alleen L3 Afwerking is knelpunt",
-        "Pastel-roos = knelpunt (>80%) · Grijs = ruime overcapaciteit",
-        height=395,
-        show_legend=True,
-        margin_l=58,
-        margin_r=28,
-        margin_t=84,
-        margin_b=74,
+        "3 · Planken: Teak overbrugt 4 mnd opstart niet",
+        "Teak heeft 6 wkn voorraad vs. 17 wkn opstart eigen zagerij",
+        height=310,
+        margin_l=96,
+        margin_r=148,
+        margin_t=66,
+        margin_b=66,
     )
-    fig.update_xaxes(tickfont=dict(size=12, color=ui.INK))
-    fig.update_yaxes(title_text="Bezetting (%)", ticksuffix="%", range=[0, max_y * 1.22])
+    fig.update_xaxes(title_text="Weken verbruik", range=[0, max_x * 1.48], showgrid=True, gridcolor="#ECE9E2")
+    fig.update_yaxes(showgrid=False, tickfont=dict(size=11, color=ui.INK))
     return fig
+
+
+# ======================================================================
+# PAGINA 4 · CAPACITEIT (OVER DE TIJD: Afwezigheid -> Bezetting L3 -> Voorraad)
+# ======================================================================
+def build_l3_bottleneck_over_time_plotly(ts_df: pd.DataFrame) -> go.Figure:
+    """Pagina 4 links (hoofdgrafiek OVER DE TIJD):
+    Laat maand-op-maand zien dat afwezigheidspieken op knelpunt L3 (zonder invallers)
+    de L3-bezetting >100% duwen en direct de gereed-productvoorraad leegtrekken (stockouts).
+    """
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    if ts_df.empty:
+        return _apply_paac_chrome(fig, "Knelpunt L3 over de tijd")
+
+    periodes = ts_df["Periode"].tolist()
+
+    # 1. Afwezigheidsuren op L3 (rechteras, schaal in uren/stuks tot ~250)
+    fig.add_trace(
+        go.Bar(
+            x=periodes,
+            y=ts_df["L3_afwezig_uren"],
+            name="Afwezigheid L3 (uren/mnd · 0u inval)",
+            marker_color="#D8D2E1",
+            opacity=0.72,
+            hovertemplate="<b>%{x}</b><br>Afwezig op L3: <b>%{y:.0f} uur</b> (0u invallers)<extra></extra>",
+        ),
+        secondary_y=True,
+    )
+
+    # 2. Bezetting L3 (%) op linkeras
+    fig.add_trace(
+        go.Scatter(
+            x=periodes,
+            y=ts_df["L3_bezetting_pct"],
+            mode="lines+markers",
+            name="Bezetting L3 Afwerking (%, linkeras)",
+            line=dict(color=_ROSE_STRONG, width=3.2),
+            marker=dict(size=6.5, color=_ROSE_STRONG),
+            hovertemplate="<b>%{x}</b><br>Bezetting L3: <b>%{y:.0f}%</b><extra></extra>",
+        ),
+        secondary_y=False,
+    )
+
+    # 3. Voorraad gereed product (stuks, rechteras) + stockout-markers
+    fig.add_trace(
+        go.Scatter(
+            x=periodes,
+            y=ts_df["Voorraad_gereed_stuks"],
+            mode="lines+markers",
+            name="Voorraad gereed product (stuks, rechteras)",
+            line=dict(color=_BLUE_STRONG, width=2.8),
+            marker=dict(size=6, color=_BLUE_STRONG),
+            hovertemplate="<b>%{x}</b><br>Eindvoorraad gereed: <b>%{y:.0f} tafels</b><extra></extra>",
+        ),
+        secondary_y=True,
+    )
+
+    so_rows = ts_df[ts_df["Stockout_skus"] > 0]
+    if not so_rows.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=so_rows["Periode"],
+                y=so_rows["Voorraad_gereed_stuks"],
+                mode="markers+text",
+                name="Stockout (SKU voorraad = 0)",
+                marker=dict(size=12, symbol="diamond", color="#B91C1C", line=dict(width=1.5, color="#FFFFFF")),
+                text=[f"<b>{int(v)} st (stockout)</b>" for v in so_rows["Voorraad_gereed_stuks"]],
+                textposition="bottom center",
+                textfont=dict(size=10, color="#B91C1C"),
+                hovertemplate="<b>%{x} · STOCKOUT</b><br>Voorraad zakt naar %{y:.0f} tafels<extra></extra>",
+            ),
+            secondary_y=True,
+        )
+
+    fig.add_hline(y=100.0, line_dash="dash", line_color="#B91C1C", line_width=1.3, secondary_y=False)
+
+    max_right = max(
+        float(ts_df["L3_afwezig_uren"].max()),
+        float(ts_df["Voorraad_gereed_stuks"].max()),
+        200.0,
+    )
+    _apply_paac_chrome(
+        fig,
+        "1 · Knelpunt L3 over de tijd: verzuimpieken duwen bezetting >100% en trekken voorraad leeg",
+        "Mrt–apr (384u verzuim) en sep (188u verzuim) zonder invallers halveren direct de eindvoorraad (rode ruit = stockout)",
+        height=318,
+        margin_l=56,
+        margin_r=56,
+        margin_t=68,
+        margin_b=66,
+    )
+    _apply_periode_ticks(fig, periodes)
+    fig.update_yaxes(title_text="Bezetting L3 (%)", range=[0, 135], dtick=25, tickformat=".0f", ticksuffix="%", secondary_y=False)
+    fig.update_yaxes(title_text="Verzuimuren / Voorraad (st)", range=[0, max_right * 1.18], showgrid=False, secondary_y=True)
+    return fig
+
+
+def build_station_mismatch_plotly(st_df: pd.DataFrame) -> go.Figure:
+    """Pagina 4 rechts (compact 1-scherm overzicht): Bezetting (%) vs. Verzuim & Invallers per station L1–L4."""
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    if st_df.empty:
+        return _apply_paac_chrome(fig, "Stations & Inhuur-mismatch")
+
+    df = st_df.sort_values("ProductielijnID").reset_index(drop=True)
+    top_id = str(df.sort_values("Bezetting_pct", ascending=False).iloc[0]["ProductielijnID"])
+    lbls = [f"<b>{r['ProductielijnID']}</b> · {r['Productielijn']}" for _, r in df.iterrows()]
+    bez_cols = [_ROSE_STRONG if str(r["ProductielijnID"]) == top_id else "#CBD5E1" for _, r in df.iterrows()]
+
+    fig.add_trace(
+        go.Bar(
+            x=lbls,
+            y=df["Bezetting_pct"],
+            name="Gem. bezetting (%, linkeras)",
+            marker_color=bez_cols,
+            width=0.38,
+            offset=-0.20,
+            text=[f"<b>{v:.0f}%</b>" if i == 2 else f"{v:.0f}%" for i, v in enumerate(df["Bezetting_pct"])],
+            textposition="outside",
+            textfont=dict(size=10.5, color=ui.INK),
+            cliponaxis=False,
+            hovertemplate="%{x}<br>Gem. bezetting: <b>%{y:.0f}%</b><extra></extra>",
+        ),
+        secondary_y=False,
+    )
+    fig.add_trace(
+        go.Bar(
+            x=lbls,
+            y=df["Invaller_uren"],
+            name="Ingehuurde invallers (uren, rechteras)",
+            marker_color=_BLUE_STRONG,
+            width=0.34,
+            offset=0.20,
+            text=[f"<b>{int(v)}u</b>" for v in df["Invaller_uren"]],
+            textposition="outside",
+            textfont=dict(size=10.2, color=_BLUE_STRONG),
+            cliponaxis=False,
+            hovertemplate="%{x}<br>Invallers: <b>%{y:,.0f} uur</b> (€ 28/u)<extra></extra>",
+        ),
+        secondary_y=True,
+    )
+
+    max_inv = max(float(df["Invaller_uren"].max()), 500.0)
+    _apply_paac_chrome(
+        fig,
+        "2 · Inhuur-mismatch: >2.100u invallers op L1/L2, 0u op L3",
+        "Roos = knelpunt L3 · Blauw = flex-inhuur op onderbezette lijnen",
+        height=318,
+        margin_l=50,
+        margin_r=52,
+        margin_t=68,
+        margin_b=66,
+    )
+    fig.update_yaxes(title_text="Bezetting (%)", range=[0, 115], tickformat=".0f", ticksuffix="%", secondary_y=False)
+    fig.update_yaxes(title_text="Invaller-uren", range=[0, max_inv * 1.28], showgrid=False, secondary_y=True)
+    return fig
+
+
+# Behoud backwards-compatible functienamen mochten externe scripts ze aanroepen
+def build_station_capacity_plotly(st_df: pd.DataFrame) -> go.Figure:
+    return build_station_mismatch_plotly(st_df)
 
 
 def build_absence_vs_temps_plotly(st_df: pd.DataFrame) -> go.Figure:
-    """Pagina 4 rechts: Afwezigheidsuren (grijs) vs. ingehuurde invaller-uren (pastelblauw) per station."""
-    if st_df.empty:
-        return _apply_paac_chrome(go.Figure(), "Afwezigheid vs. invallers (uren)")
-
-    df = st_df.sort_values("ProductielijnID").reset_index(drop=True)
-    lbls = [f"<b>{r['ProductielijnID']}</b> · {r['Productielijn']}" for _, r in df.iterrows()]
-
-    fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            name="Afwezigheid (uren)",
-            x=lbls,
-            y=df["Afwezig_uren"],
-            marker_color=ui.GREY_MID,
-            text=[f"{fmt_nl(v)}u" for v in df["Afwezig_uren"]],
-            textfont=dict(size=11.5, color=ui.INK),
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate="%{x}<br>Afwezigheid: <b>%{y:,.0f} uur</b><extra></extra>",
-        )
-    )
-    fig.add_trace(
-        go.Bar(
-            name="Ingehuurde invallers (uren)",
-            x=lbls,
-            y=df["Invaller_uren"],
-            marker_color=ui.PASTEL_BLUE,
-            text=[f"{fmt_nl(v)}u" for v in df["Invaller_uren"]],
-            textfont=dict(size=11.5, color=ui.INK),
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate="%{x}<br>Invallers: <b>%{y:,.0f} uur</b> (€ 28/u)<extra></extra>",
-        )
-    )
-    max_y = max(float(df["Afwezig_uren"].max()), float(df["Invaller_uren"].max()), 500.0)
-    _apply_paac_chrome(
-        fig,
-        "Inhuur-mismatch: 0u opvang op L3, wél op L1 & L2",
-        "Grijs = verzuimuren · Pastelblauw = ingehuurde flexuren (€ 28/u)",
-        height=395,
-        margin_l=58,
-        margin_r=28,
-        margin_t=84,
-        margin_b=74,
-    )
-    fig.update_layout(barmode="group", bargap=0.24)
-    fig.update_xaxes(tickfont=dict(size=12, color=ui.INK))
-    fig.update_yaxes(title_text="Uren in periode", range=[0, max_y * 1.26])
-    return fig
+    return build_station_mismatch_plotly(st_df)

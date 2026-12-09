@@ -23,7 +23,12 @@ streamlit run tafelfabriek_twin/app.py
 - **`03 Replay` & `Ronde-data`** — Centrale invoer van de 9 kloktijden (`25 → 0`) en digitale schaduw met replay-klok, live stationsbord, 2D-Gantt, CFD, wachttijdranking en eventlog-export.
 
 ### Week 4 · Directiedashboard Groep 19 (`week4/`)
-- **`04 Directiedashboard (W4)`** — Reproduceerbare CSV-opschoonpijplijn (`week4/loader.py`) over 22 maanden verkoop-, inkoop-, voorraad- en productiedata t/m oktober 2026, met 4 PAAC-stuurpagina's (*1 · Overzicht*, *2 · Inkoop & Offertes*, *3 · Voorraad & ABC*, *4 · Capaciteit & Personeel*), opschoonlog, KPI-definitiekaarten en 5-pagina A3 PDF-export.
+- **`04 Directiedashboard (W4)`** — Reproduceerbare CSV-opschoonpijplijn (`week4/loader.py`) over 22 maanden verkoop-, inkoop-, voorraad- en productiedata t/m oktober 2026, aangescherpt op de docentfeedback in een **no-scroll één-scherm-indeling**:
+  - **1 · Overzicht:** Vergelijking 2026 tegenover 2025 met helder kleurcontrast (grijs vs. leiblauw/dieproze), eerlijke brutomarge-as `0–40%` in gehele procenten (0 decimalen), expliciet jaartal `2025` i.p.v. `VJ`, en zonder afleidende `Voorraadwaarde`-tegel.
+  - **2 · Inkoop:** 3 grafieken naast elkaar op één scherm met 100% focus op het **Teak-margelek** (+42% prijsschok De Waal, margeval van 23% naar 13%) en een gestapeld Teak-TCO staafdiagram (*variabele plankkost + vast/afschrijving*, zelf Teak zagen bespaart € 58k/jr).
+  - **3 · Voorraad:** Ingericht vanuit **het dubbele doel van voorraad** (*leverbeschikbaarheid op de 5 A-kernartikelen vs. gezond werkkapitaal*), inclusief `Totale Voorraadwaarde`, streefband `1,0–1,5 mnd`, scherpe PAAC-conclusie (`BT-TE` 3× stockout vs. `ST-TE` 3,6 mnd overschot) en Teak-plankenbuffer voor de 4 maanden zagerij-opstart.
+  - **4 · Capaciteit:** Toont **over de tijd** (maandreeks nov '25 – okt '26) hoe afwezigheidspieken op knelpunt `L3 Afwerking` (0u invallers) de bezetting `>100%` duwen en direct de gereed-productvoorraad halveren met stockouts, naast de `>2.100u` inhuur-mismatch op `L1/L2`.
+  - Inclusief bijgewerkte 5-pagina A3 PDF-export (`week4/pdf.py`), opschoonlog en KPI-definitiekaarten.
 
 ### Week 5 · Data-gedreven Digital Twin (`week5/`)
 - **`05 Digital Twin (W5)`** — Volledig gekoppeld aan zowel de 6 nieuwe MES-bestanden van **Groep 19** (`eventlog.csv`, `klantorders.csv`, `ketelladingen.csv`, `vloer_einde_dag.csv`, `vrachtwagens.csv`, `transport_parameters.csv`) als de Week 4-stamdata en logboeken:
@@ -71,7 +76,7 @@ De volgende specifieke input en keuzes zijn als uitgangspunt verwerkt in de Week
 1. **Zelf de plattegrond optimaliseren in `05 Digital Twin (W5) -> 3 · In de ruimte (Opzet 3)`:**
    - Schuif gekoppelde machines binnen `≤ 3 m` van elkaar (bijv. `Afkortzaag → Formaatzaag` en `Schuurstraat → Lakstraat`) om **rollerbanen** te activeren en heftruckritten te schrappen.
    - Verkort de zig-zag route (`262 m` in v1) tot een vloeiende U-lus van en naar het laaddock, en verruim krappe wachtrijvakken (`Rij afwerking`, `Droogvak lak`, `Verzendzone`).
-   - Klik onder `Exporteren` op **`Plattegrond opslaan (JSON)`** om jullie verbeterde groepsindeling te bewaren *(tip: we kunnen jullie definitieve coördinaten daarna ook als vaste standaard in `week5/layout.py` zetten)*.
+   - Klik in het rechterpaneel op **`Sla op in week5/layouts/`** (standaard onder `groep19_opstelling.json`). De app slaat jullie verschoven plattegrond dan rechtstreeks op in de projectmap `tafelfabriek_twin/week5/layouts/`, laadt hem bij volgende keren automatisch in én neemt hem mee via Git.
 2. **2× A3 Plattegrond op 100% ware grootte printen:**
    - Download onder `Exporteren` het bestand **`LEGO 2x A3 (100% · 1m=8mm)`**.
    - Print beide pagina's op **A3 liggend** met printerinstelling **`100% / Werkelijke grootte`** *(niet 'Passend maken / Fit to page')* en leg de rechterrand van Vel 1 (`44 m`) precies tegen de linkerrand van Vel 2 (`44 m`). Controleer met een liniaal dat `10 hokjes = 80 mm`.

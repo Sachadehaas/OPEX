@@ -14,7 +14,10 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict, dataclass
 import html
+import json
 import math
+import os
+import re
 from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -27,6 +30,10 @@ from week5.twin_model import TwinParameters, compute_monthly_twin_table
 HALL_W = 88.0
 HALL_H = 33.0
 SPLIT_X = 44.0  # Vel 1 = 0..44 m, Vel 2 = 44..88 m
+
+LAYOUTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "layouts")
+DEFAULT_GROUP_LAYOUT_FILE = "groep19_opstelling.json"
+STARTOPSTELLING_V1_FILE = "startopstelling_v1.json"
 
 # Vaste elementen op werkblad_opzet3.pdf (y=0 ondermuur, y=33 bovenmuur)
 OFFICE_RECT = (40.0, 23.0, 10.0, 10.0)  # x, y, w, h -> x=40..50, y=23..33
@@ -245,6 +252,60 @@ def apply_machine_orientation(item: FloorItem, new_orient: str) -> FloorItem:
         updated.w = nw
         updated.h = nh
     return updated
+
+
+def ensure_layouts_dir() -> str:
+    """Zorg dat `tafelfabriek_twin/week5/layouts/` bestaat en minimaal `startopstelling_v1.json` bevat."""
+    os.makedirs(LAYOUTS_DIR, exist_ok=True)
+    v1_path = os.path.join(LAYOUTS_DIR, STARTOPSTELLING_V1_FILE)
+    if not os.path.isfile(v1_path):
+        with open(v1_path, "w", encoding="utf-8") as f:
+            json.dump([asdict(it) for it in build_initial_layout_v1()], f, indent=2, ensure_ascii=False)
+    return LAYOUTS_DIR
+
+
+def list_saved_layouts() -> List[str]:
+    """Geef alle `.json`-opstellingen in `week5/layouts/` terug (met `groep19_opstelling.json` vooraan indien aanwezig)."""
+    ensure_layouts_dir()
+    files = sorted(fn for fn in os.listdir(LAYOUTS_DIR) if fn.endswith(".json") and not fn.startswith("."))
+    if DEFAULT_GROUP_LAYOUT_FILE in files:
+        files.remove(DEFAULT_GROUP_LAYOUT_FILE)
+        files.insert(0, DEFAULT_GROUP_LAYOUT_FILE)
+    return files
+
+
+def save_layout_to_dir(items: List[FloorItem], name: str = DEFAULT_GROUP_LAYOUT_FILE) -> str:
+    """Sla huidige plattegrond direct op als `.json` in `tafelfabriek_twin/week5/layouts/`."""
+    ensure_layouts_dir()
+    clean_stem = re.sub(r"[^A-Za-z0-9_-]+", "_", (name or "").strip().replace(".json", "")).strip("_")
+    if not clean_stem:
+        clean_stem = "groep19_opstelling"
+    fn = f"{clean_stem}.json"
+    out_path = os.path.join(LAYOUTS_DIR, fn)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump([asdict(it) for it in items], f, indent=2, ensure_ascii=False)
+    return fn
+
+
+def load_layout_from_dir(filename: str) -> List[FloorItem]:
+    """Laad een opgeslagen `.json`-plattegrond uit `tafelfabriek_twin/week5/layouts/`."""
+    ensure_layouts_dir()
+    p = os.path.join(LAYOUTS_DIR, filename)
+    if not os.path.isfile(p):
+        return build_initial_layout_v1()
+    with open(p, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    loaded = [FloorItem(**d) for d in data]
+    return loaded if len(loaded) == 16 else build_initial_layout_v1()
+
+
+def load_default_or_saved_layout() -> Tuple[List[FloorItem], str]:
+    """Laad `groep19_opstelling.json` als de groep al een indeling heeft opgeslagen, anders `startopstelling_v1.json`."""
+    ensure_layouts_dir()
+    grp_p = os.path.join(LAYOUTS_DIR, DEFAULT_GROUP_LAYOUT_FILE)
+    if os.path.isfile(grp_p):
+        return load_layout_from_dir(DEFAULT_GROUP_LAYOUT_FILE), DEFAULT_GROUP_LAYOUT_FILE
+    return build_initial_layout_v1(), STARTOPSTELLING_V1_FILE
 
 
 def _rects_overlap(r1: Tuple[float, float, float, float], r2: Tuple[float, float, float, float], eps: float = 0.05) -> bool:

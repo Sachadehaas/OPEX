@@ -75,7 +75,11 @@ def _init_w5_state() -> None:
     if "w5_groei_num" not in st.session_state:
         st.session_state["w5_groei_num"] = 10.0
     if "w5_layout_items" not in st.session_state:
-        st.session_state["w5_layout_items"] = [asdict(it) for it in w5ly.build_initial_layout_v1()]
+        init_items, active_fn = w5ly.load_default_or_saved_layout()
+        st.session_state["w5_layout_items"] = [asdict(it) for it in init_items]
+        st.session_state["w5_active_layout_file"] = active_fn
+    if "w5_save_name" not in st.session_state:
+        st.session_state["w5_save_name"] = "groep19_opstelling"
     if "w5_val_periode" not in st.session_state:
         st.session_state["w5_val_periode"] = "2026-10"
     if "w5_ai_note" not in st.session_state:
@@ -611,7 +615,29 @@ def render_week5_view() -> None:
 
             show_rt = st.toggle("Toon partijroute & meters", value=True, key="w5_show_route")
             show_sp = st.toggle("Toon A3 Vel 1 / Vel 2 snijlijn (44 m)", value=True, key="w5_show_split")
-            st.button("Reset naar Startopstelling v1", on_click=_reset_layout_v1, width="stretch")
+
+            st.markdown("---")
+            st.markdown("**Projectmap (`week5/layouts/`)**")
+            saved_files = w5ly.list_saved_layouts()
+            cur_fn = st.session_state.get("w5_active_layout_file", w5ly.STARTOPSTELLING_V1_FILE)
+            pick_fn = st.selectbox(
+                "Opgeslagen opstelling kiezen",
+                options=saved_files,
+                index=saved_files.index(cur_fn) if cur_fn in saved_files else 0,
+                key="w5_pick_layout_fn",
+            )
+            lb1, lb2 = st.columns(2)
+            if lb1.button("Laad keuze", width="stretch"):
+                _save_layout_items(w5ly.load_layout_from_dir(pick_fn))
+                st.session_state["w5_active_layout_file"] = pick_fn
+                st.rerun(scope="fragment")
+            lb2.button("Reset v1", on_click=_reset_layout_v1, width="stretch")
+
+            sv_name = st.text_input("Bestandsnaam (in week5/layouts/)", key="w5_save_name")
+            if st.button("Sla op in week5/layouts/", width="stretch"):
+                saved_fn = w5ly.save_layout_to_dir(items, sv_name)
+                st.session_state["w5_active_layout_file"] = saved_fn
+                st.success(f"Opgeslagen: week5/layouts/{saved_fn}")
 
         with ed_left:
             fp_svg = w5ly.build_floorplan_svg(
