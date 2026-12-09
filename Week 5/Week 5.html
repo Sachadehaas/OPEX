@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="nl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 5: de digital twin op data</title>
+<style>
+  /* HvA-huisstijl, zoals de andere Brightspace-pagina's: wit, zwart, HvA-paars #25167A. */
+  :root { --paars: #25167A; --paars-zacht: #EEEDF6; --tekst: #000; --stil: #565A5C; --lijn: #D9D9D9; --grijs: #F2F2F2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--tekst); font-family: "Open Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+         font-size: 17px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+  main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 16px 3rem; }
+  .streep { height: 10px; width: 272px; max-width: 60%; background: var(--paars); margin-bottom: 1.4rem; }
+  .eyebrow { color: var(--stil); font-weight: 700; letter-spacing: .06em; font-size: 13px; margin: 0; text-transform: uppercase; }
+  h1 { color: #000; font-size: 30px; line-height: 1.2; margin: 6px 0 4px; }
+  h2 { color: var(--paars); font-size: 23px; line-height: 1.3; margin: 2rem 0 .5rem; }
+  .sub { color: var(--stil); margin: 0 0 20px; }
+  .band { background: var(--paars-zacht); border-left: 4px solid var(--paars); padding: 12px 16px; }
+  .band.grijs { background: var(--grijs); border-left-color: var(--stil); }
+  .knoppen { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 6px; }
+  .knop { display: inline-flex; flex-direction: column; gap: 2px; text-decoration: none; background: var(--paars);
+          color: #fff; font-weight: 700; padding: 14px 18px; min-width: 260px; flex: 1; }
+  .knop span { font-size: 14px; font-weight: 400; color: #DCD8F0; }
+  .knop.licht { background: #fff; color: var(--paars); border: 2px solid var(--paars); }
+  .knop.licht span { color: var(--stil); }
+  .knop:hover { text-decoration: underline; }
+  .knop:focus-visible, a:focus-visible { outline: 3px solid var(--paars); outline-offset: 2px; }
+  a { color: var(--paars); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--lijn); }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--lijn); }
+  th { color: var(--paars); font-weight: 700; }
+  td:first-child { white-space: nowrap; font-weight: 700; width: 28%; }
+  ol { padding-left: 22px; } li { margin-bottom: 6px; }
+  .groepen { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-top: 10px; }
+  .groep { background: var(--grijs); padding: 8px 10px; font-size: 15px; }
+  .groep b { color: var(--paars); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; background: var(--grijs);
+         padding: .08em .32em; border-radius: 3px; overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    td:first-child { white-space: normal; width: 34%; }
+    .knop { min-width: 0; }
+  }
+  @media (min-width: 768px) { body { font-size: 18px; } h1 { font-size: 38px; } h2 { font-size: 26px; } }
+  @media print { .streep, .knop { background: #000; } h2, th, a { color: #000; } }
+</style>
+
+<script type="text/javascript" src="https://92b5b8e9-885b-4df6-821f-0365e4cefb71.files.api.brightspace.com/EyYTcNK-PwWaXXQxGPienKrmkBVaR_jafCN-bRrrG0VlITowMLVhid5ncQoyfpRGC5HcZPwmwJA8i6ADrh4RYbN0CwQdz5UXZHe-wI71RD3WSSfHjrxG4j9WbiBbnHwvTPeX2o4tkAVo1V-tNeJlgfeqDGhcJedhfxGISG8zKiMrbR8fFgAU7WLKVOLeFiR_XFsEVSmIdiZDcX7_c_K5Xf9roLsg3wijtyotV0MsAoG85uvc83cW-h7el5tLdaVkT3OTEG0l_DBkumGRdsDgAm57u52rOORL2CflzKF6rFNZcm6xM7rBkXjjAAa9qXolD4U36ar0p6wgPgLyDP6XwCMwcSvzLIy0jxbgrHCjiM8kfRNUdb4CNlxfd22iMSiBZz6O-8zGkiP4ENu7y_uCcYMzPPK7_Uz5aiu_fXOKwxO3t2ASvISeEb4wNR2XLKctIT2bv6hJa_2QHthMqLPClSTz4O9Vf6qBRBlzzQmfEi9zxZ9THYwuS8qKRKFMC2GmRSRfxoxnfdwQlW549hPl1H4dzWNVqDLmSZ-U9A2Ov_nokxC5j-z4ZtmLin_XnbKT6XxJjhQ1nCjCU-v2NA4xgpFMbcJg8W5wbLQW5hzQtauYaG2CPF-H3q1WID0AyQeZwQVxDxXBkl1M1OYh20RDSfw0Nbjy02IYFtt64jv_vxXhrCHBFjUhqn_EtFn3CJvkaJlKUYoI9TTPveAD8cVhVCwiqBA"></script></head><body><main>
+<div class="streep"></div>
+<p class="eyebrow">OPERATIONAL EXCELLENCE · WEEK 5</p>
+<h1>Week 5: de digital twin op data</h1>
+<p class="sub">Jullie fabriek als flowchart, in cijfers en in de ruimte, met één knop: de groei.</p>
+<p class="band">Deze week bouwt elke groep een twin die klopt met de data. In week 6 gebruiken jullie hem om de fabriek te verbeteren en dat voor te leggen aan de CEO. <b>Er hangt deze week nog geen cijfer aan.</b></p>
+<div class="knoppen"><a class="knop" href="Week5_opdracht5_twin_Tafelfabriek.pdf">De opdracht (pdf)<span>weekoverzicht, opdracht 5 en de uitleg bij de data, 3 pagina's</span></a> <a class="knop licht" href="Tafelfabriek_MES_alle_groepen.zip">De MES-export (zip)<span>alle groepen, pak de map van jullie groep</span></a> <a class="knop licht" href="machines_ware_grootte.pdf">De machines op ware grootte (pdf)<span>maten, IN en UIT · 3 × A4, print op 100%</span></a></div>
+<div class="knoppen"><a class="knop licht" href="OpEx%20week%205%20%C2%B7%20de%20digital%20twin%20op%20data.pptx?isCourseFile=true" target="_blank" rel="noopener">De Powerpoint van het online hoorcollege<span>OpEx week 5 · de digital twin op data.pptx</span></a><br><br></div>
+<div class="knoppen"><a class="knop licht" href="werkblad_opzet1.pdf">Werkblad opzet 1 (pdf)<span>groep 1, 5, 9, 13, 17 · twee vellen A3</span></a> <a class="knop licht" href="werkblad_opzet2.pdf">Werkblad opzet 2 (pdf)<span>groep 2, 6, 10, 14, 18 · twee vellen A3</span></a> <a class="knop licht" href="werkblad_opzet3.pdf">Werkblad opzet 3 (pdf)<span>groep 3, 7, 11, 15, 19 · twee vellen A3</span></a> <a class="knop licht" href="werkblad_opzet4.pdf">Werkblad opzet 4 (pdf)<span>groep 4, 8, 20+ · twee vellen A3</span></a></div>
+<h2>Welke dataset en welk werkblad zijn van jullie?</h2>
+<p>In de zip staat een map per groep, met zes bestanden: eventlog, klantorders, ketelladingen, vloer einde dag, vrachtwagens en transport_parameters (de vaste gegevens van de heftruck, om het transport op jullie eigen plattegrond uit te rekenen). Gebruik de map met <b>jullie groepsnummer uit Brightspace</b>: Group 7 is <code>Tafelfabriek_MES_groep07</code>. Het is dezelfde fabriek als jullie dataset van week 4; die blijft erbij, voor het rooster, de afwezigheid, de stamdata en de verkoop. Achter jullie groep staat ook welk <b>werkblad</b> (opzet 1 t/m 4) van jullie is: daarop tekenen jullie de plattegrond. Print beide vellen op A3, op 100% (ware grootte), en leg ze precies tegen elkaar. De maten van de machines, met de IN- en UIT-kant, staan in <b>De machines op ware grootte</b>; print die ook op 100%, dan kun je ze overtekenen of uitknippen.</p>
+<div class="groepen">
+<div class="groep"><b>Group 1</b> → groep01 · opzet 1</div>
+<div class="groep"><b>Group 2</b> → groep02 · opzet 2</div>
+<div class="groep"><b>Group 3</b> → groep03 · opzet 3</div>
+<div class="groep"><b>Group 4</b> → groep04 · opzet 4</div>
+<div class="groep"><b>Group 5</b> → groep05 · opzet 1</div>
+<div class="groep"><b>Group 6</b> → groep06 · opzet 2</div>
+<div class="groep"><b>Group 7</b> → groep07 · opzet 3</div>
+<div class="groep"><b>Group 8</b> → groep08 · opzet 4</div>
+<div class="groep"><b>Group 9</b> → groep09 · opzet 1</div>
+<div class="groep"><b>Group 10</b> → groep10 · opzet 2</div>
+<div class="groep"><b>Group 11</b> → groep11 · opzet 3</div>
+<div class="groep"><b>Group 13</b> → groep13 · opzet 1</div>
+<div class="groep"><b>Group 14</b> → groep14 · opzet 2</div>
+<div class="groep"><b>Group 15</b> → groep15 · opzet 3</div>
+<div class="groep"><b>Group 17</b> → groep17 · opzet 1</div>
+<div class="groep"><b>Group 18</b> → groep18 · opzet 2</div>
+<div class="groep"><b>Group 19</b> → groep19 · opzet 3</div>
+<div class="groep"><b>Group 20</b> → groep20 · opzet 4</div>
+</div>
+<h2>De week</h2>
+<table>
+<tbody>
+<tr>
+<th>Wanneer</th>
+<th>Wat</th>
+</tr>
+<tr>
+<td>Maandag 7 december</td>
+<td>Opdracht 5 en de MES-export staan hier. Lees de opdracht en de uitleg bij de data, pak jullie map uit de zip en download het werkblad van jullie hal (twee A3-vellen) en de formaten van de machines.</td>
+</tr>
+<tr>
+<td>Woensdag 9 december</td>
+<td><b>Online college</b>: de flowchart van de twin, van data naar bezetting en wachten, de ruimtelijke twin, voorspellen en de groeiknop. Met een bezoek aan Derako, een echte fabriek met dezelfde vragen.</td>
+</tr>
+<tr>
+<td>Tot vrijdag</td>
+<td>De flowchart en de twin bouwen in Power BI, Excel of Python, en jullie eigen plattegrond tekenen op het werkblad. Print het werkblad op A3, op ware grootte.</td>
+</tr>
+<tr>
+<td>Vrijdag, in de les</td>
+<td><b>Feedback</b> in twee groepen: groep 1–9 van 12:00 tot 13:30, de rest van 13:30 tot 15:00. Neem jullie geprinte A3 met de plattegrond mee: de docent zet er de machines in LEGO op.</td>
+</tr>
+<tr>
+<td>Vrijdag 11 december, 23:59</td>
+<td>Inleveren op Brightspace: het bestand van de twin, en een pdf met de plattegrond, de flowchart, de tabel "klopt het" en de twin vóór en na de groeiknop. De feedback van die middag kunnen jullie dus nog verwerken.</td>
+</tr>
+</tbody>
+</table>
+<h2>De vijf onderdelen</h2>
+<ol>
+<li><b>Flowchart.</b> De twin als flowchart, zoals in week 3: elke stap met zijn tijd uit de data, de wachtrijen, en elke beslissing als ruit.</li>
+<li><b>In cijfers.</b> Per station en per maand: beschikbare uren, bezetting, wachttijd en doorlooptijd; de zagerij per machine.</li>
+<li><b>In de ruimte.</b> Een eigen plattegrond op het werkblad van jullie hal: de machines op hun formaat, met IN en UIT, en wachtrijvakken die groot genoeg zijn voor één drukke dag.</li>
+<li><b>Klopt het.</b> De twin naast de eventlog: wat wijkt af, en waarom?</li>
+<li><b>Eén knop.</b> De groei: bij welke groei loopt de fabriek vast, en waar?</li>
+</ol>
+<h2>Vrijdag: drie vragen</h2>
+<ol>
+<li><b>Klopt hij?</b> Laat de twin naast de eventlog zien. Wat is de grootste afwijking, en waarom?</li>
+<li><b>Waar zit het vast?</b> Wijs op jullie plattegrond het station en het vak aan dat in de drukste maand vastloopt.</li>
+<li><b>Draai de groeiknop.</b> Bij welke groei loopt het vast, en waar?</li>
+</ol>
+<h2>En daarna</h2>
+<p>In week 6, vóór de kerstvakantie, verbeteren jullie de fabriek met de twin en leggen jullie het advies onderbouwd voor aan de CEO: versie 1, 30% van het cijfer. Dan komen de andere knoppen erbij. Zonder werkende twin kan dat niet, dus zorg dat hij deze week af is.</p>
+<p class="band grijs"><b>AI mag</b>, bijvoorbeeld voor een DAX-formule, een stukje Python of een wat-als-parameter. Maar AI kent jullie fabriek niet. Elk getal in de twin moeten jullie kunnen terugvinden in de data.</p>
+</main></body></html>

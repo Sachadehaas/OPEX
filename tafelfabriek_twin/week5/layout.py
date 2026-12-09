@@ -1,0 +1,757 @@
+"""Ruimtelijke Digital Twin voor Week 5 · Opzet 3 (Groep 19: hal 88 x 33 m = 2.904 m2).
+
+Bevat:
+- Exacte hal-geometrie van werkblad_opzet3.pdf (Laaddock x=0, y=4..28; vast Kantoor 10x10m op x=40..50, y=23..33)
+- Alle 8 machines op ware grootte (1 hokje = 1 m) met IN- en UIT-zijde + verplicht 6x6m laadspoor voor de Ketel
+- Verschuifbare en schaalbare wachtrij-/opslagvakken met automatische Little's Law & piekdag-vulling
+- Expres verbeterbare Startopstelling v1 (geldig bij 0% groei, maar zonder rollerbanen <=3m, met omweg-meters en krappe groeivakken)
+- Live validatie (botsingen met muren, kantoor, laadspoor of elkaar), Manhattan-gangpadroute van één partij, rollerbaan-detectie en heftruckuren-berekening
+- Interactieve SVG-renderer voor in Streamlit
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import asdict, dataclass
+import html
+import math
+from typing import Dict, List, Optional, Tuple
+
+import pandas as pd
+
+from shared import ui_theme as ui
+from week4.analytics import fmt_nl
+from week5.loader import PALLET_CONFIG, Week5Dataset
+from week5.twin_model import TwinParameters, compute_monthly_twin_table
+
+HALL_W = 88.0
+HALL_H = 33.0
+SPLIT_X = 44.0  # Vel 1 = 0..44 m, Vel 2 = 44..88 m
+
+# Vaste elementen op werkblad_opzet3.pdf (y=0 ondermuur, y=33 bovenmuur)
+OFFICE_RECT = (40.0, 23.0, 10.0, 10.0)  # x, y, w, h -> x=40..50, y=23..33
+DOCK_SEGMENT = (0.0, 4.0, 0.0, 28.0)    # x=0, y=4..28 (midden op y=16)
+DOCK_IN_POINT = (0.5, 23.0)             # Hout lossen (bovenste vrachtwagenplek)
+DOCK_OUT_POINT = (0.5, 9.0)             # Tafels laden (onderste vrachtwagenplek)
+
+# Vaste machine-afmetingen (lengte x breedte in meters) uit machines_ware_grootte.pdf
+MACHINE_SPECS: Dict[str, Dict[str, object]] = {
+    "afkortzaag": {
+        "naam": "Afkortzaag",
+        "base_w": 12.0,
+        "base_h": 2.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#F6D5B0",
+        "rand": "#9A5B13",
+        "afdeling": "Zagerij",
+    },
+    "formaatzaag": {
+        "naam": "Formaatzaag",
+        "base_w": 6.0,
+        "base_h": 4.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#F6D5B0",
+        "rand": "#9A5B13",
+        "afdeling": "Zagerij",
+    },
+    "cnc_frees": {
+        "naam": "CNC-frees",
+        "base_w": 8.0,
+        "base_h": 4.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#F6D5B0",
+        "rand": "#9A5B13",
+        "afdeling": "Zagerij",
+    },
+    "ketel": {
+        "naam": "Impregneerketel",
+        "base_w": 8.0,
+        "base_h": 6.0,
+        "single_door": True,     # 1 deur aan korte kant (6 m) voor IN én UIT
+        "door_on_long": False,
+        "free_front_m": 6.0,     # Verplicht 6 m vrij laadspoor vóór de deur
+        "kleur": "#D8B4AE",
+        "rand": "#7F3B32",
+        "afdeling": "Ketel",
+    },
+    "droogkamer": {
+        "naam": "Droogkamer",
+        "base_w": 10.0,
+        "base_h": 8.0,
+        "single_door": True,     # Grote deur (4 m) midden lange kant (10 m)
+        "door_on_long": True,
+        "free_front_m": 0.0,
+        "kleur": "#F2D7D5",
+        "rand": "#922B21",
+        "afdeling": "Ketel",
+    },
+    "schuurstraat": {
+        "naam": "Schuurstraat",
+        "base_w": 12.0,
+        "base_h": 4.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#EFE6D5",
+        "rand": "#6E5A3A",
+        "afdeling": "Afwerking",
+    },
+    "lakstraat": {
+        "naam": "Lakstraat",
+        "base_w": 12.0,
+        "base_h": 4.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#EFE6D5",
+        "rand": "#6E5A3A",
+        "afdeling": "Afwerking",
+    },
+    "meetbank": {
+        "naam": "Meetbank",
+        "base_w": 4.0,
+        "base_h": 2.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#D7BDE2",
+        "rand": "#6C3483",
+        "afdeling": "Meetbank",
+    },
+}
+
+ORIENTATION_LABELS = {
+    "LR": "Horizontaal: IN links -> UIT rechts (of deur links)",
+    "RL": "Horizontaal: IN rechts -> UIT links (of deur rechts)",
+    "BT": "Verticaal: IN onder -> UIT boven (of deur onder)",
+    "TB": "Verticaal: IN boven -> UIT onder (of deur boven)",
+}
+
+
+@dataclass
+class FloorItem:
+    id: str
+    naam: str
+    kind: str          # "machine" of "vak"
+    x: float           # linkeronderhoek in meters (0..88)
+    y: float           # linkeronderhoek in meters (0..33)
+    w: float           # breedte langs x in meters
+    h: float           # hoogte langs y in meters
+    orient: str        # "LR", "RL", "BT", "TB"
+    mes_vak_key: str = ""
+
+
+def _dims_for_machine(m_id: str, orient: str) -> Tuple[float, float]:
+    spec = MACHINE_SPECS[m_id]
+    bw = float(spec["base_w"])
+    bh = float(spec["base_h"])
+    if bool(spec.get("door_on_long", False)):
+        # Droogkamer: lange zijde = 10m. Als deur onder (BT) of boven (TB) zit, ligt lange zijde horizontaal (10x8).
+        # Als deur links (LR) of rechts (RL) zit, ligt lange zijde verticaal (8x10).
+        if orient in ("BT", "TB"):
+            return bw, bh
+        return bh, bw
+    # Overige machines: IN/UIT of keteldeur zit op korte kant.
+    # Bij LR / RL ligt de lange kant horizontaal (bw x bh); bij BT / TB verticaal (bh x bw).
+    if orient in ("LR", "RL"):
+        return bw, bh
+    return bh, bw
+
+
+def get_in_out_points(item: FloorItem) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    """Geef exacte (IN_x, IN_y) en (UIT_x, UIT_y) coördinaten in meters op de rand van een machine of vak."""
+    cx = item.x + item.w / 2.0
+    cy = item.y + item.h / 2.0
+
+    if item.kind == "vak":
+        if item.orient == "LR":
+            return (item.x, cy), (item.x + item.w, cy)
+        if item.orient == "RL":
+            return (item.x + item.w, cy), (item.x, cy)
+        if item.orient == "BT":
+            return (cx, item.y), (cx, item.y + item.h)
+        return (cx, item.y + item.h), (cx, item.y)
+
+    spec = MACHINE_SPECS[item.id]
+    if bool(spec["single_door"]):
+        # Eén grote deur voor IN én UIT op de gekozen zijde
+        if item.orient == "LR":  # deur links
+            pt = (item.x, cy)
+        elif item.orient == "RL":  # deur rechts
+            pt = (item.x + item.w, cy)
+        elif item.orient == "BT":  # deur onder
+            pt = (cx, item.y)
+        else:  # TB: deur boven
+            pt = (cx, item.y + item.h)
+        return pt, pt
+
+    if item.orient == "LR":
+        return (item.x, cy), (item.x + item.w, cy)
+    if item.orient == "RL":
+        return (item.x + item.w, cy), (item.x, cy)
+    if item.orient == "BT":
+        return (cx, item.y), (cx, item.y + item.h)
+    return (cx, item.y + item.h), (cx, item.y)
+
+
+def get_ketel_laadspoor_rect(ketel_item: FloorItem) -> Tuple[float, float, float, float]:
+    """Bereken het verplichte 6 m vrije laadspoor-rechthoek (x, y, w, h) vóór de keteldeur."""
+    free_m = 6.0
+    if ketel_item.orient == "LR":  # deur links
+        return (ketel_item.x - free_m, ketel_item.y, free_m, ketel_item.h)
+    if ketel_item.orient == "RL":  # deur rechts
+        return (ketel_item.x + ketel_item.w, ketel_item.y, free_m, ketel_item.h)
+    if ketel_item.orient == "BT":  # deur onder
+        return (ketel_item.x, ketel_item.y - free_m, ketel_item.w, free_m)
+    return (ketel_item.x, ketel_item.y + ketel_item.h, ketel_item.w, free_m)
+
+
+def build_initial_layout_v1() -> List[FloorItem]:
+    """Startopstelling v1 (Groep 19 · Opzet 3):
+    100% geldig bij 0% groei (geen botsingen, alle piekdag-wachtrijen passen),
+    MAAR expres suboptimaal zodat de groep deze zichtbaar kan verbeteren:
+    - Zaagmachines en Schuur-/Lakstraat staan > 3 m uit elkaar (0 rollerbanen benut -> extra heftruckritten)
+    - Zig-zag opstelling door de 88 m hal geeft veel rijmeters (~250+ m per partij)
+    - Rij afwerking (24 m2), Droogvak lak (25 m2) en Verzendzone (35 m2) hebben weinig groeimarge
+    """
+    return [
+        # Opslag- & wachtrijvakken
+        FloorItem("houtopslag", "Houtopslag", "vak", x=3.0, y=23.0, w=8.0, h=6.0, orient="LR", mes_vak_key="Houtopslag"),
+        FloorItem("rij_zagerij", "Rij zagerij", "vak", x=14.0, y=25.0, w=4.0, h=3.0, orient="LR", mes_vak_key="Rij zagerij"),
+        FloorItem("lijm_vak", "Lijm uitharden (24/7)", "vak", x=22.0, y=15.0, w=5.0, h=4.0, orient="LR", mes_vak_key="Lijm uitharden"),
+        FloorItem("rij_ketel", "Rij ketel", "vak", x=62.0, y=25.0, w=4.0, h=3.0, orient="LR", mes_vak_key="Rij ketel"),
+        FloorItem("rij_afwerking", "Rij afwerking", "vak", x=53.0, y=13.0, w=6.0, h=4.0, orient="RL", mes_vak_key="Rij afwerking"),
+        FloorItem("droogvak_lak", "Droogvak lak (24/7)", "vak", x=18.0, y=3.0, w=5.0, h=5.0, orient="RL", mes_vak_key="Droogvak lak"),
+        FloorItem("rij_meetbank", "Rij meetbank", "vak", x=55.0, y=3.0, w=4.0, h=3.0, orient="LR", mes_vak_key="Rij meetbank"),
+        FloorItem("verzendzone", "Verzendzone", "vak", x=3.0, y=5.0, w=7.0, h=5.0, orient="RL", mes_vak_key="Verzendzone"),
+        # De 8 machines op exacte ware grootte
+        FloorItem("afkortzaag", "Afkortzaag", "machine", x=20.0, y=28.0, w=12.0, h=2.0, orient="LR"),
+        FloorItem("formaatzaag", "Formaatzaag", "machine", x=31.0, y=16.0, w=6.0, h=4.0, orient="RL"),
+        FloorItem("cnc_frees", "CNC-frees", "machine", x=42.0, y=15.0, w=8.0, h=4.0, orient="LR"),
+        FloorItem("ketel", "Impregneerketel", "machine", x=77.0, y=24.0, w=8.0, h=6.0, orient="LR"),
+        FloorItem("droogkamer", "Droogkamer", "machine", x=74.0, y=10.0, w=10.0, h=8.0, orient="BT"),
+        FloorItem("schuurstraat", "Schuurstraat", "machine", x=37.0, y=8.0, w=12.0, h=4.0, orient="RL"),
+        FloorItem("lakstraat", "Lakstraat", "machine", x=20.0, y=9.0, w=12.0, h=4.0, orient="RL"),
+        FloorItem("meetbank", "Meetbank", "machine", x=63.0, y=3.0, w=4.0, h=2.0, orient="RL"),
+    ]
+
+
+def apply_machine_orientation(item: FloorItem, new_orient: str) -> FloorItem:
+    """Roteer een machine of vak naar nieuwe oriëntatie met behoud van juiste ware-grootte maten."""
+    updated = deepcopy(item)
+    updated.orient = new_orient
+    if updated.kind == "machine":
+        nw, nh = _dims_for_machine(updated.id, new_orient)
+        updated.w = nw
+        updated.h = nh
+    return updated
+
+
+def _rects_overlap(r1: Tuple[float, float, float, float], r2: Tuple[float, float, float, float], eps: float = 0.05) -> bool:
+    x1, y1, w1, h1 = r1
+    x2, y2, w2, h2 = r2
+    return not (
+        x1 + w1 <= x2 + eps
+        or x2 + w2 <= x1 + eps
+        or y1 + h1 <= y2 + eps
+        or y2 + h2 <= y1 + eps
+    )
+
+
+def validate_layout(items: List[FloorItem]) -> List[str]:
+    """Controleer op botsingen met halmuren (88x33), vast kantoor (10x10), ketel-laadspoor (6x6) en onderlinge overlap."""
+    warnings: List[str] = []
+    item_map = {it.id: it for it in items}
+
+    for it in items:
+        if it.x < -0.01 or it.y < -0.01 or it.x + it.w > HALL_W + 0.01 or it.y + it.h > HALL_H + 0.01:
+            warnings.append(f"{it.naam} steekt buiten de halmuren (0..88 x 0..33 m).")
+        if _rects_overlap((it.x, it.y, it.w, it.h), OFFICE_RECT):
+            warnings.append(f"{it.naam} overlapt met het vaste Kantoor (x=40..50, y=23..33 m).")
+
+    if "ketel" in item_map:
+        ket = item_map["ketel"]
+        lsp = get_ketel_laadspoor_rect(ket)
+        if lsp[0] < -0.01 or lsp[1] < -0.01 or lsp[0] + lsp[2] > HALL_W + 0.01 or lsp[1] + lsp[3] > HALL_H + 0.01:
+            warnings.append("Het 6 m laadspoor vóór de Impregneerketel steekt buiten de halmuur.")
+        if _rects_overlap(lsp, OFFICE_RECT):
+            warnings.append("Het 6 m laadspoor vóór de Impregneerketel botst met het vaste Kantoor.")
+        for it in items:
+            if it.id != "ketel" and _rects_overlap((it.x, it.y, it.w, it.h), lsp):
+                warnings.append(f"{it.naam} blokkeert het verplichte 6 m vrije laadspoor vóór de Impregneerketel.")
+
+    for i in range(len(items)):
+        for j in range(i + 1, len(items)):
+            a, b = items[i], items[j]
+            if _rects_overlap((a.x, a.y, a.w, a.h), (b.x, b.y, b.w, b.h)):
+                warnings.append(f"Overlap op de vloer tussen {a.naam} en {b.naam}.")
+
+    return warnings
+
+
+# Volgorde waarin een pallet van een productiepartij door de hal beweegt (steeds van UIT van bron naar IN van doel)
+PARTIJ_FLOW_SEQUENCE: List[Tuple[str, str, bool]] = [
+    # (from_id, to_id, rollerbaan_toegestaan)
+    ("__dock_in__", "houtopslag", False),
+    ("houtopslag", "rij_zagerij", False),
+    ("rij_zagerij", "afkortzaag", True),
+    ("afkortzaag", "formaatzaag", True),
+    ("formaatzaag", "lijm_vak", True),
+    ("lijm_vak", "cnc_frees", True),
+    ("cnc_frees", "rij_ketel", False),
+    ("rij_ketel", "ketel", False),
+    ("ketel", "droogkamer", False),
+    ("droogkamer", "rij_afwerking", False),
+    ("rij_afwerking", "schuurstraat", True),
+    ("schuurstraat", "lakstraat", True),
+    ("lakstraat", "droogvak_lak", True),
+    ("droogvak_lak", "rij_meetbank", False),
+    ("rij_meetbank", "meetbank", True),
+    ("meetbank", "verzendzone", False),
+    ("verzendzone", "__dock_out__", False),
+]
+
+
+def _manhattan_dist(p1: Tuple[float, float], p2: Tuple[float, float]) -> float:
+    """Gangpad-afstand in meters volgens het orthogonale raster (1 hokje = 1 m)."""
+    return abs(p2[0] - p1[0]) + abs(p2[1] - p1[1])
+
+
+def evaluate_spatial_twin(
+    ds: Week5Dataset,
+    params: TwinParameters,
+    items: List[FloorItem],
+    growth_pct: float = 0.0,
+    ref_periode: str = "2026-10",
+) -> Dict[str, object]:
+    """Bereken alle ruimtelijke twin-uitkomsten voor de huidige plattegrond en groeiknop:
+    - Vakbezetting volgens Little (gemiddeld) én op één drukke piekdag (m2 vs vakcapaciteit m2)
+    - Route in meters van één partij (van UIT naar IN over het gangpad)
+    - Rollerbaan-detectie (afstand <= 3,0 m tussen UIT en IN)
+    - Totale maandelijkse heftruckritten, heftruckuren en heftruckbezetting (%)
+    """
+    g_mult = max(0.05, 1.0 + growth_pct / 100.0)
+    item_map = {it.id: it for it in items}
+    warnings = validate_layout(items)
+
+    mt = compute_monthly_twin_table(ds, params, growth_pct=growth_pct, demand_source="MES_en_ERP")
+    sub_m = mt[(mt["Periode"] == ref_periode) & (mt["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+    workdays = int(sub_m["Werkdagen"].iloc[0]) if len(sub_m) else 22
+
+    # Basis piekdag-verhoudingen uit vloer_einde_dag.csv
+    vl_ref = ds.vloer_einde_dag[ds.vloer_einde_dag["Periode"] == ref_periode]
+    if vl_ref.empty:
+        vl_ref = ds.vloer_einde_dag
+    peak_23 = vl_ref.groupby("Vak")["Bezet_m2"].max().to_dict()
+    avg_23 = vl_ref.groupby("Vak")["Bezet_m2"].mean().to_dict()
+
+    m0 = compute_monthly_twin_table(ds, params, growth_pct=0.0, demand_source="MES_en_ERP")
+    m0_ref = m0[(m0["Periode"] == ref_periode) & (m0["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+    afw_base_little = max(1.0, float(m0_ref.loc["Afwerking", "Vloer_m2_little"]))
+    afw_peak_factor = peak_23.get("Rij afwerking", 21.2) / afw_base_little
+
+    # 1. Bereken Little-m2 en Piekdag-m2 per vak op de plattegrond
+    tafels_mnd = float(sub_m.loc["Afkortzaag", "Tafels"]) if "Afkortzaag" in sub_m.index else 500.0 * g_mult
+    partijen_dag = (tafels_mnd / max(1.0, params.avg_tafels_per_partij)) / max(1, workdays)
+    m2_stroom_per_dag = partijen_dag * params.avg_m2_per_partij
+
+    vak_rows: List[Dict[str, object]] = []
+    vak_status_map: Dict[str, Dict[str, object]] = {}
+
+    for it in items:
+        if it.kind != "vak":
+            continue
+        cap_m2 = it.w * it.h
+        if it.id == "houtopslag":
+            # Houtopslag: ~1 week plankenbuffer (~25-32 m2 bij 0% groei)
+            little_m2 = 22.0 * g_mult
+            piek_m2 = 30.0 * g_mult
+            bron_lbl = "Stuklijst & weekbuffer planken"
+        elif it.id == "rij_zagerij":
+            little_m2 = float(sub_m.loc["CNC-frees", "Vloer_m2_little"])
+            piek_m2 = max(3.0 * g_mult, little_m2 * 1.6)
+            bron_lbl = "Little (CNC-frees wacht) & vloer_einde_dag"
+        elif it.id == "lijm_vak":
+            # Lijm uitharden duurt 12u (0,5 etmaal): Little = m2_per_dag * (12 / 24 * 22/30 factor ~ 0,65 werkdag)
+            little_m2 = m2_stroom_per_dag * 0.65
+            piek_m2 = max(little_m2 * 1.6, 10.0 * g_mult)
+            bron_lbl = "Little (12u uitharden · eventlog.csv)"
+        elif it.id == "rij_ketel":
+            little_m2 = float(sub_m.loc["Ketel", "Vloer_m2_little"])
+            piek_m2 = max(peak_23.get("Rij ketel", 9.2) * (0.4 + 0.6 * g_mult), little_m2 * 2.1)
+            bron_lbl = "Little & vloer_einde_dag (piek 9,2 m2)"
+        elif it.id == "rij_afwerking":
+            little_m2 = float(sub_m.loc["Afwerking", "Vloer_m2_little"])
+            piek_m2 = little_m2 * afw_peak_factor
+            bron_lbl = "Little & vloer_einde_dag (piek 21,2 m2)"
+        elif it.id == "droogvak_lak":
+            # 6u drogen (0,25 etmaal), piek om 23:00 was 23,0 m2
+            little_m2 = avg_23.get("Droogvak lak", 8.5) * g_mult
+            piek_m2 = peak_23.get("Droogvak lak", 23.0) * g_mult
+            bron_lbl = "vloer_einde_dag (piek 23,0 m2)"
+        elif it.id == "rij_meetbank":
+            little_m2 = float(sub_m.loc["Meetbank", "Vloer_m2_little"])
+            piek_m2 = max(peak_23.get("Rij meetbank", 8.0) * g_mult, little_m2 * 2.5)
+            bron_lbl = "Little & vloer_einde_dag (piek 8,0 m2)"
+        else:  # verzendzone
+            little_m2 = avg_23.get("Verzendzone (gereed product en verzending)", 27.3) * g_mult
+            piek_m2 = peak_23.get("Verzendzone (gereed product en verzending)", 33.3) * g_mult
+            bron_lbl = "vloer_einde_dag (piek 33,3 m2)"
+
+        vul_piek_pct = (100.0 * piek_m2 / max(1.0, cap_m2))
+        overloop_m2 = max(0.0, piek_m2 - cap_m2)
+        past = piek_m2 <= cap_m2 + 0.05
+
+        info = {
+            "id": it.id,
+            "Vak": it.naam,
+            "Positie": f"({it.x:.0f}, {it.y:.0f})",
+            "Afmeting_m": f"{it.w:.0f} × {it.h:.0f} m",
+            "Vak_cap_m2": cap_m2,
+            "Little_gem_m2": little_m2,
+            "Piekdag_nodig_m2": piek_m2,
+            "Piek_vulling_pct": vul_piek_pct,
+            "Gangpad_overloop_m2": overloop_m2,
+            "Past_op_drukke_dag": past,
+            "Bron": bron_lbl,
+        }
+        vak_rows.append(info)
+        vak_status_map[it.id] = info
+
+    # 2. Bereken route van één partij (UIT -> IN) en heftruckritten / rollerbanen
+    tp = ds.transport_params
+    rb_max = tp.get("rollerbaan_max_m", 3.0)
+    speed = tp.get("rijsnelheid_m_per_min", 60.0)
+    load_unload = tp.get("laden_lossen_min", 2.0)
+    search_min = tp.get("zoeken_min", 1.5)
+
+    legs: List[Dict[str, object]] = []
+    tot_partij_meters = 0.0
+    heftruck_meters_per_pallet = 0.0
+    heftruck_min_per_pallet_keten = 0.0
+    n_rollerbanen = 0
+    n_heftruck_stappen = 0
+
+    for src_id, dst_id, allow_rb in PARTIJ_FLOW_SEQUENCE:
+        if src_id == "__dock_in__":
+            p_out = DOCK_IN_POINT
+            src_naam = "Laaddock (hout in)"
+        else:
+            _, p_out = get_in_out_points(item_map[src_id])
+            src_naam = item_map[src_id].naam
+
+        if dst_id == "__dock_out__":
+            p_in = DOCK_OUT_POINT
+            dst_naam = "Laaddock (vrachtwagen)"
+        else:
+            p_in, _ = get_in_out_points(item_map[dst_id])
+            dst_naam = item_map[dst_id].naam
+
+        dist_m = _manhattan_dist(p_out, p_in)
+        is_rb = bool(allow_rb and dist_m <= rb_max + 1e-6)
+        tot_partij_meters += dist_m
+
+        if is_rb:
+            middel = "Rollerbaan (<= 3 m)"
+            rit_min = 1.0
+            n_rollerbanen += 1
+        else:
+            middel = "Heftruck"
+            # Heen (met pallet) + leeg terug = 2 * dist_m / 60 + laden/lossen (2,0) + zoeken (1,5)
+            rit_min = load_unload + search_min + (2.0 * dist_m / max(1.0, speed))
+            heftruck_meters_per_pallet += dist_m
+            heftruck_min_per_pallet_keten += rit_min
+            n_heftruck_stappen += 1
+
+        legs.append(
+            {
+                "Van": src_naam,
+                "Naar": dst_naam,
+                "p_out": p_out,
+                "p_in": p_in,
+                "Meters_UIT_naar_IN": dist_m,
+                "Middel": middel,
+                "Is_rollerbaan": is_rb,
+                "Minuten_per_pallet": rit_min,
+            }
+        )
+
+    # Totaal aantal pallets in referentiemaand (bij 1 + groei)
+    partijen_mnd = tafels_mnd / max(1.0, params.avg_tafels_per_partij)
+    pallets_mnd = partijen_mnd * params.avg_pallets_per_partij
+    tot_heftruck_ritten_mnd = pallets_mnd * n_heftruck_stappen
+    tot_heftruck_uren_mnd = (pallets_mnd * heftruck_min_per_pallet_keten) / 60.0
+    beschikbare_heftruck_uren = workdays * tp.get("heftruck_uren_per_dag", 9.0) * tp.get("heftrucks", 1.0)
+    heftruck_bezetting_pct = 100.0 * tot_heftruck_uren_mnd / max(1.0, beschikbare_heftruck_uren)
+
+    return {
+        "warnings": warnings,
+        "vak_df": pd.DataFrame(vak_rows),
+        "vak_status_map": vak_status_map,
+        "legs": legs,
+        "legs_df": pd.DataFrame(
+            [
+                {
+                    "Stap": idx + 1,
+                    "Van (UIT)": lg["Van"],
+                    "Naar (IN)": lg["Naar"],
+                    "Afstand (m)": round(float(lg["Meters_UIT_naar_IN"]), 1),
+                    "Transportmiddel": lg["Middel"],
+                    "Tijd / pallet (min)": round(float(lg["Minuten_per_pallet"]), 2),
+                }
+                for idx, lg in enumerate(legs)
+            ]
+        ),
+        "tot_partij_meters": tot_partij_meters,
+        "heftruck_meters_per_pallet": heftruck_meters_per_pallet,
+        "n_rollerbanen": n_rollerbanen,
+        "n_heftruck_stappen": n_heftruck_stappen,
+        "pallets_mnd": pallets_mnd,
+        "heftruck_ritten_mnd": tot_heftruck_ritten_mnd,
+        "heftruck_uren_mnd": tot_heftruck_uren_mnd,
+        "heftruck_beschikbaar_u": beschikbare_heftruck_uren,
+        "heftruck_bezetting_pct": heftruck_bezetting_pct,
+    }
+
+
+def _esc(s: object) -> str:
+    return html.escape(str(s), quote=True)
+
+
+def build_floorplan_svg(
+    items: List[FloorItem],
+    spatial_eval: Dict[str, object],
+    show_route: bool = True,
+    show_sheet_split: bool = True,
+    selected_item_id: Optional[str] = None,
+) -> str:
+    """Render interactieve SVG van Opzet 3 (88 x 33 m, 1 hokje = 1 m) met machines, IN/UIT, vakvulling en partijroute."""
+    px = 14.0  # pixels per meter
+    pad_l = 96.0   # ruimte links voor laaddock & vrachtwagens op terrein
+    pad_r = 28.0
+    pad_t = 34.0
+    pad_b = 42.0
+
+    svg_w = pad_l + HALL_W * px + pad_r
+    svg_h = pad_t + HALL_H * px + pad_b
+
+    def sx(xm: float) -> float:
+        return pad_l + xm * px
+
+    def sy(ym: float) -> float:
+        # y=0 is ondermuur, y=33 is bovenmuur
+        return pad_t + (HALL_H - ym) * px
+
+    parts: List[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w:.0f} {svg_h:.0f}" '
+        f'width="100%" height="100%" style="background:#FAF8F5; font-family:\'Plus Jakarta Sans\',Helvetica,Arial,sans-serif;">',
+        "<defs>",
+        '<marker id="arr-route" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
+        '<path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2B4C8C"/></marker>',
+        '<marker id="arr-rb" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
+        '<path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/></marker>',
+        '<pattern id="office-hatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">'
+        '<line x1="0" y1="0" x2="0" y2="8" stroke="#64748B" stroke-width="1.6"/></pattern>',
+        "</defs>",
+    ]
+
+    # Terrein links van laaddock (met 2 vrachtwagens zoals op werkblad_opzet3.pdf)
+    parts.append(
+        f'<rect x="10" y="{sy(HALL_H):.1f}" width="{pad_l - 10:.1f}" height="{HALL_H * px:.1f}" '
+        f'fill="#EFECE6" stroke="#D5CFC4" stroke-width="1"/>'
+    )
+    parts.append(f'<text x="18" y="{sy(HALL_H) + 16:.1f}" font-size="10" fill="#64748B" font-weight="600">terrein</text>')
+    for ty_bot, lbl in [(18.0, "vrachtwagen (in)"), (4.0, "vrachtwagen (uit)")]:
+        parts.append(
+            f'<rect x="22" y="{sy(ty_bot + 10.0):.1f}" width="54" height="{10.0 * px:.1f}" '
+            f'fill="#FAF8F5" stroke="#64748B" stroke-width="1.1" stroke-dasharray="4,3"/>'
+        )
+        parts.append(
+            f'<text x="49" y="{sy(ty_bot + 5.0) + 3:.1f}" font-size="8.5" fill="#475569" text-anchor="middle">{_esc(lbl)}</text>'
+        )
+
+    # Hal-achtergrond
+    parts.append(
+        f'<rect x="{sx(0):.1f}" y="{sy(HALL_H):.1f}" width="{HALL_W * px:.1f}" height="{HALL_H * px:.1f}" fill="#FFFFFF"/>'
+    )
+
+    # 1m raster + 5m hulplijnen + 10m maatvoering (exact als werkblad_opzet3.pdf)
+    for xm in range(0, int(HALL_W) + 1):
+        x_p = sx(float(xm))
+        is_10 = xm % 10 == 0
+        is_5 = xm % 5 == 0
+        col = "#BAC4D6" if is_10 else ("#D4DCE8" if is_5 else "#EEF2F6")
+        sw = 1.05 if is_10 else (0.75 if is_5 else 0.45)
+        parts.append(f'<line x1="{x_p:.1f}" y1="{sy(HALL_H):.1f}" x2="{x_p:.1f}" y2="{sy(0):.1f}" stroke="{col}" stroke-width="{sw}"/>')
+        if is_10 and 0 < xm <= 80:
+            parts.append(f'<text x="{x_p:.1f}" y="{sy(0) + 14:.1f}" font-size="9.5" fill="#475569" text-anchor="middle" font-weight="600">{xm}</text>')
+
+    for ym in range(0, int(HALL_H) + 1):
+        y_p = sy(float(ym))
+        is_10 = ym % 10 == 0
+        is_5 = ym % 5 == 0
+        col = "#BAC4D6" if is_10 else ("#D4DCE8" if is_5 else "#EEF2F6")
+        sw = 1.05 if is_10 else (0.75 if is_5 else 0.45)
+        parts.append(f'<line x1="{sx(0):.1f}" y1="{y_p:.1f}" x2="{sx(HALL_W):.1f}" y2="{y_p:.1f}" stroke="{col}" stroke-width="{sw}"/>')
+        if is_10 and ym > 0:
+            parts.append(f'<text x="{sx(0) - 8:.1f}" y="{y_p + 3:.1f}" font-size="9.5" fill="#475569" text-anchor="end" font-weight="600">{ym}</text>')
+
+    # A3-vel splitslijn op x = 44 m (Vel 1 links, Vel 2 rechts)
+    if show_sheet_split:
+        parts.append(
+            f'<line x1="{sx(SPLIT_X):.1f}" y1="{sy(HALL_H) - 10:.1f}" x2="{sx(SPLIT_X):.1f}" y2="{sy(0) + 22:.1f}" '
+            f'stroke="#6D28D9" stroke-width="1.2" stroke-dasharray="5,4"/>'
+        )
+        parts.append(
+            f'<text x="{sx(SPLIT_X) - 6:.1f}" y="{sy(HALL_H) - 10:.1f}" font-size="9" fill="#6D28D9" text-anchor="end" font-weight="600">Vel 1 (0–44 m)</text>'
+            f'<text x="{sx(SPLIT_X) + 6:.1f}" y="{sy(HALL_H) - 10:.1f}" font-size="9" fill="#6D28D9" text-anchor="start" font-weight="600">Vel 2 (44–88 m)</text>'
+        )
+
+    # Vast Kantoor (10 x 10 m op x=40..50, y=23..33)
+    ox, oy, ow, oh = OFFICE_RECT
+    parts.append(
+        f'<rect x="{sx(ox):.1f}" y="{sy(oy + oh):.1f}" width="{ow * px:.1f}" height="{oh * px:.1f}" '
+        f'fill="#E2E8F0" stroke="#1E293B" stroke-width="1.8"/>'
+        f'<rect x="{sx(ox):.1f}" y="{sy(oy + oh):.1f}" width="{ow * px:.1f}" height="{oh * px:.1f}" fill="url(#office-hatch)" opacity="0.45"/>'
+        f'<rect x="{sx(ox + 1.5):.1f}" y="{sy(oy + 7.2):.1f}" width="{7.0 * px:.1f}" height="{4.4 * px:.1f}" rx="3" fill="#FFFFFF" opacity="0.93"/>'
+        f'<text x="{sx(ox + 5.0):.1f}" y="{sy(oy + 5.7):.1f}" font-size="10" font-weight="800" fill="#1E293B" text-anchor="middle">KANTOOR</text>'
+        f'<text x="{sx(ox + 5.0):.1f}" y="{sy(oy + 4.4):.1f}" font-size="8.5" font-weight="600" fill="#475569" text-anchor="middle">10 × 10 m (vast)</text>'
+        f'<text x="{sx(ox + 5.0):.1f}" y="{sy(oy + 3.2):.1f}" font-size="8" fill="#64748B" text-anchor="middle">6–7 mensen</text>'
+    )
+
+    # Buitenmuur hal + blauwe Laaddock-balk (y=4..28)
+    parts.append(
+        f'<rect x="{sx(0):.1f}" y="{sy(HALL_H):.1f}" width="{HALL_W * px:.1f}" height="{HALL_H * px:.1f}" '
+        f'fill="none" stroke="#0F172A" stroke-width="2.6"/>'
+    )
+    parts.append(
+        f'<line x1="{sx(0):.1f}" y1="{sy(28.0):.1f}" x2="{sx(0):.1f}" y2="{sy(4.0):.1f}" stroke="#25167A" stroke-width="6.5"/>'
+        f'<text x="{sx(1.3):.1f}" y="{sy(16.0):.1f}" font-size="9.5" font-weight="700" fill="#25167A" '
+        f'transform="rotate(-90 {sx(1.3):.1f} {sy(16.0):.1f})" text-anchor="middle">LAADDOCK · hout lossen &amp; tafels laden</text>'
+    )
+
+    # 1. Teken eerst alle wachtrij- & opslagvakken (met live vullingskleur!)
+    vak_status = spatial_eval.get("vak_status_map", {})
+    for it in items:
+        if it.kind != "vak":
+            continue
+        vst = vak_status.get(it.id, {})
+        vul = float(vst.get("Piek_vulling_pct", 50.0))
+        piek_m2 = float(vst.get("Piekdag_nodig_m2", 0.0))
+        cap_m2 = it.w * it.h
+
+        if vul > 100.0:
+            fill_c, strk_c, badge_c = "#FEE2E2", "#B91C1C", "#B91C1C"
+        elif vul >= 85.0:
+            fill_c, strk_c, badge_c = "#FEF3C7", "#B45309", "#B45309"
+        else:
+            fill_c, strk_c, badge_c = "#EFF6FF", "#2B4C8C", "#1E40AF"
+
+        is_sel = it.id == selected_item_id
+        sw = 2.8 if is_sel else 1.4
+        rx_p, ry_p = sx(it.x), sy(it.y + it.h)
+        rw_p, rh_p = it.w * px, it.h * px
+
+        parts.append(
+            f'<rect x="{rx_p:.1f}" y="{ry_p:.1f}" width="{rw_p:.1f}" height="{rh_p:.1f}" rx="3" '
+            f'fill="{fill_c}" stroke="{strk_c}" stroke-width="{sw}" stroke-dasharray="5,2"/>'
+        )
+        # Vullingsbalk onderin het vak
+        fill_ratio = min(1.0, vul / 100.0)
+        parts.append(
+            f'<rect x="{rx_p + 2:.1f}" y="{ry_p + rh_p - 6:.1f}" width="{max(0.0, (rw_p - 4) * fill_ratio):.1f}" height="4" '
+            f'fill="{badge_c}" opacity="0.55"/>'
+        )
+        cx_p = rx_p + rw_p / 2.0
+        cy_p = ry_p + rh_p / 2.0
+        short_nm = it.naam.replace(" (24/7)", "")
+        parts.append(
+            f'<text x="{cx_p:.1f}" y="{cy_p - 4:.1f}" font-size="8.8" font-weight="700" fill="#0F172A" text-anchor="middle">{_esc(short_nm)}</text>'
+            f'<text x="{cx_p:.1f}" y="{cy_p + 7:.1f}" font-size="8.0" font-weight="600" fill="{badge_c}" text-anchor="middle">'
+            f'{piek_m2:.1f}/{cap_m2:.0f} m² ({vul:.0f}%)</text>'
+        )
+
+    # 2. Teken het verplichte 6 m vrije laadspoor vóór de ketel + alle 8 machines met IN en UIT
+    for it in items:
+        if it.kind != "machine":
+            continue
+        spec = MACHINE_SPECS[it.id]
+        if it.id == "ketel":
+            lx, ly, lw, lh = get_ketel_laadspoor_rect(it)
+            parts.append(
+                f'<rect x="{sx(lx):.1f}" y="{sy(ly + lh):.1f}" width="{lw * px:.1f}" height="{lh * px:.1f}" '
+                f'fill="#EEF2FF" stroke="#4338CA" stroke-width="1.2" stroke-dasharray="4,3"/>'
+                f'<text x="{sx(lx + lw / 2):.1f}" y="{sy(ly + lh / 2) + 3:.1f}" font-size="8" font-weight="600" '
+                f'fill="#3730A3" text-anchor="middle">laadspoor 6 m vrij</text>'
+            )
+
+        is_sel = it.id == selected_item_id
+        rx_p, ry_p = sx(it.x), sy(it.y + it.h)
+        rw_p, rh_p = it.w * px, it.h * px
+        parts.append(
+            f'<rect x="{rx_p:.1f}" y="{ry_p:.1f}" width="{rw_p:.1f}" height="{rh_p:.1f}" rx="2" '
+            f'fill="{spec["kleur"]}" stroke="{("#1E40AF" if is_sel else spec["rand"])}" stroke-width="{3.0 if is_sel else 1.8}"/>'
+        )
+        cx_p, cy_p = rx_p + rw_p / 2.0, ry_p + rh_p / 2.0
+        parts.append(
+            f'<text x="{cx_p:.1f}" y="{cy_p - 2:.1f}" font-size="9.2" font-weight="800" fill="#1C242B" text-anchor="middle">{_esc(it.naam)}</text>'
+            f'<text x="{cx_p:.1f}" y="{cy_p + 9:.1f}" font-size="7.8" fill="#475569" text-anchor="middle">{it.w:.0f} × {it.h:.0f} m</text>'
+        )
+
+        # Teken duidelijke IN- en UIT-badges op de machine-randen
+        p_in, p_out = get_in_out_points(it)
+        if bool(spec["single_door"]):
+            # Gele deurbalk voor Ketel & Droogkamer (IN én UIT)
+            dx_p, dy_p = sx(p_in[0]), sy(p_in[1])
+            parts.append(
+                f'<circle cx="{dx_p:.1f}" cy="{dy_p:.1f}" r="6.5" fill="#FACC15" stroke="#854D0E" stroke-width="1.4"/>'
+                f'<text x="{dx_p:.1f}" y="{dy_p + 2.5:.1f}" font-size="6.5" font-weight="800" fill="#1E293B" text-anchor="middle">I/O</text>'
+            )
+        else:
+            ix_p, iy_p = sx(p_in[0]), sy(p_in[1])
+            ox_p, oy_p = sx(p_out[0]), sy(p_out[1])
+            parts.append(
+                f'<circle cx="{ix_p:.1f}" cy="{iy_p:.1f}" r="6.2" fill="#DBEAFE" stroke="#1E40AF" stroke-width="1.3"/>'
+                f'<text x="{ix_p:.1f}" y="{iy_p + 2.4:.1f}" font-size="6.4" font-weight="800" fill="#1E3A8A" text-anchor="middle">IN</text>'
+                f'<circle cx="{ox_p:.1f}" cy="{oy_p:.1f}" r="6.2" fill="#FCE7F3" stroke="#9D174D" stroke-width="1.3"/>'
+                f'<text x="{ox_p:.1f}" y="{oy_p + 2.4:.1f}" font-size="6.0" font-weight="800" fill="#831843" text-anchor="middle">UIT</text>'
+            )
+
+    # 3. Teken route van één partij (orthogonale L-lijnen met afstandslabels in meters)
+    if show_route:
+        for lg in spatial_eval.get("legs", []):
+            x1, y1 = lg["p_out"]
+            x2, y2 = lg["p_in"]
+            dist_m = float(lg["Meters_UIT_naar_IN"])
+            if dist_m < 0.2:
+                continue
+            is_rb = bool(lg["Is_rollerbaan"])
+            col = "#0F766E" if is_rb else "#2B4C8C"
+            dash = "" if is_rb else 'stroke-dasharray="4,3"'
+            marker = "url(#arr-rb)" if is_rb else "url(#arr-route)"
+            sw = 2.6 if is_rb else 1.55
+
+            # L-vormig gangpad-segment via tusselpunt (x2, y1)
+            mx_p, my_p = sx(x2), sy(y1)
+            parts.append(
+                f'<polyline points="{sx(x1):.1f},{sy(y1):.1f} {mx_p:.1f},{my_p:.1f} {sx(x2):.1f},{sy(y2):.1f}" '
+                f'fill="none" stroke="{col}" stroke-width="{sw}" {dash} marker-end="{marker}" opacity="0.86"/>'
+            )
+            lbl_txt = f"RB {dist_m:.0f}m" if is_rb else f"{dist_m:.0f}m"
+            lx_p = (sx(x1) + sx(x2)) / 2.0
+            ly_p = (sy(y1) + sy(y2)) / 2.0
+            parts.append(
+                f'<rect x="{lx_p - 14:.1f}" y="{ly_p - 7:.1f}" width="28" height="12" rx="3" fill="#FFFFFF" stroke="{col}" stroke-width="0.8" opacity="0.92"/>'
+                f'<text x="{lx_p:.1f}" y="{ly_p + 2:.1f}" font-size="7.3" font-weight="700" fill="{col}" text-anchor="middle">{_esc(lbl_txt)}</text>'
+            )
+
+    # Titel & schaalbalk onderin
+    tot_m = float(spatial_eval.get("tot_partij_meters", 0.0))
+    n_rb = int(spatial_eval.get("n_rollerbanen", 0))
+    parts.append(
+        f'<text x="{sx(0):.1f}" y="{svg_h - 10:.1f}" font-size="10" fill="#334155" font-weight="600">'
+        f'Opzet 3 · Groep 19 · Hal 88 × 33 m = 2.904 m² (1 hokje = 1 m) · Partijroute: {tot_m:.0f} m totaal · '
+        f'{n_rb} rollerbanen (≤ 3 m) actief</text>'
+    )
+    parts.append("</svg>")
+    return "\n".join(parts)

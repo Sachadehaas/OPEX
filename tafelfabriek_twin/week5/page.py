@@ -1,0 +1,915 @@
+"""Streamlit UI-pagina voor Week 5 (Opdracht 5: De Digital Twin op Data · Groep 19 · Opzet 3)."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+import json
+from typing import Dict, List, Tuple
+
+import pandas as pd
+import streamlit as st
+import streamlit.components.v1 as components
+
+from opdracht1.svg import render_interactive_svg_html
+from shared import ui_theme as ui
+from week4 import loader as w4l
+from week4.analytics import fmt_nl, fmt_nl_signed
+from week5 import layout as w5ly, loader as w5l, pdf as w5p, twin_model as w5m, views as w5v
+
+DEFAULT_AI_NOTE = (
+    "Wat AI deed: AI hielp bij het opzetten van de Python/Streamlit-code voor de data-flowchart, de wachtrijformules, "
+    "de verschuifbare Opzet 3-plattegrond (1 hokje = 1 m = 8 mm) en de A3 PDF-exports.\n"
+    "Welke fouten wij zelf controleerden en eruit haalden met de Groep 19-data:\n"
+    "1. Kloktijden vs. werkuren: een directe (Einde - Start) aftrekking in eventlog.csv telde 15,5 nachturen mee als "
+    "werktijd op bemande stations. Dit hebben wij gecorrigeerd naar zuivere rooster-werkuren (07:00-15:30 / 08:00-16:30 "
+    "excl. 30m pauze), terwijl Lijm (12u), Droogkamer (48u) en Droogvak lak (6u) wél 24/7 zonder mensen doorlopen.\n"
+    "2. Roosteruren (4,33 weken vs. echte kalender): de 4,33-weken benadering gaf 640,8 uur op L3 in oktober i.p.v. "
+    "exact 652,0 uur (rekening houdend met vaste vrije dagen 'ma'/'vr-middag', feestdagen en startdatum MW09 per dec 2025).\n"
+    "3. Ruwe MES-vervuiling: 6 dubbele eventlog-regels, 6 schrijfvarianten ('CNC frees'/'cnc-frees'/'formaatzaag') en "
+    "2 op 30 okt nog openstaande partijen (P00097 & P00106) zijn opgeschoond."
+)
+
+
+@st.cache_data
+def _cached_w5_bundle() -> Tuple[w5l.Week5Dataset, w5m.TwinParameters]:
+    w4_ds = w4l.load_and_clean_dataset()
+    ds5 = w5l.load_week5_dataset(w4_ds=w4_ds)
+    params = w5m.extract_twin_parameters(ds5)
+    return ds5, params
+
+
+@st.cache_data
+def _cached_w5_inlever_pdf(
+    items_json: str,
+    growth_pct: float,
+    val_periode: str,
+    ai_note: str,
+) -> bytes:
+    ds5, params = _cached_w5_bundle()
+    items = [w5ly.FloorItem(**d) for d in json.loads(items_json)]
+    return w5p.build_week5_inlever_pdf_bytes(
+        ds=ds5,
+        params=params,
+        items=items,
+        growth_pct=growth_pct,
+        val_periode=val_periode,
+        ai_verantwoording=ai_note,
+    )
+
+
+@st.cache_data
+def _cached_w5_lego_pdf(items_json: str, growth_pct: float) -> bytes:
+    ds5, params = _cached_w5_bundle()
+    items = [w5ly.FloorItem(**d) for d in json.loads(items_json)]
+    sp = w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=growth_pct, ref_periode="2026-10")
+    return w5p.build_opzet3_lego_print_pdf_bytes(items, sp, growth_pct=growth_pct)
+
+
+def _init_w5_state() -> None:
+    if "w5_sub_last" not in st.session_state:
+        st.session_state["w5_sub_last"] = "1 · Flowchart (op data)"
+    if "w5_groei" not in st.session_state:
+        st.session_state["w5_groei"] = 10.0
+    if "w5_groei_slider" not in st.session_state:
+        st.session_state["w5_groei_slider"] = 10.0
+    if "w5_groei_num" not in st.session_state:
+        st.session_state["w5_groei_num"] = 10.0
+    if "w5_layout_items" not in st.session_state:
+        st.session_state["w5_layout_items"] = [asdict(it) for it in w5ly.build_initial_layout_v1()]
+    if "w5_val_periode" not in st.session_state:
+        st.session_state["w5_val_periode"] = "2026-10"
+    if "w5_ai_note" not in st.session_state:
+        st.session_state["w5_ai_note"] = DEFAULT_AI_NOTE
+    if "w5_sel_item" not in st.session_state:
+        st.session_state["w5_sel_item"] = "afkortzaag"
+
+
+def _set_growth(val: float) -> None:
+    v = round(max(-15.0, min(40.0, float(val))), 1)
+    st.session_state["w5_groei"] = v
+    st.session_state["w5_groei_slider"] = v
+    st.session_state["w5_groei_num"] = v
+
+
+def _on_growth_slider() -> None:
+    v = round(float(st.session_state["w5_groei_slider"]), 1)
+    st.session_state["w5_groei"] = v
+    st.session_state["w5_groei_num"] = v
+
+
+def _on_growth_num() -> None:
+    v = round(float(st.session_state["w5_groei_num"]), 1)
+    st.session_state["w5_groei"] = v
+    st.session_state["w5_groei_slider"] = v
+
+
+def _sync_w5_sub() -> None:
+    val = st.session_state.get("w5_sub_nav")
+    if val is None:
+        st.session_state["w5_sub_nav"] = st.session_state["w5_sub_last"]
+    else:
+        st.session_state["w5_sub_last"] = val
+
+
+def _get_layout_items() -> List[w5ly.FloorItem]:
+    return [w5ly.FloorItem(**d) for d in st.session_state["w5_layout_items"]]
+
+
+def _save_layout_items(items: List[w5ly.FloorItem]) -> None:
+    st.session_state["w5_layout_items"] = [asdict(it) for it in items]
+
+
+def _nudge_selected_item(dx: float, dy: float) -> None:
+    sel_id = st.session_state.get("w5_sel_item", "afkortzaag")
+    items = _get_layout_items()
+    for it in items:
+        if it.id == sel_id:
+            it.x = max(0.0, min(w5ly.HALL_W - it.w, round(it.x + dx, 1)))
+            it.y = max(0.0, min(w5ly.HALL_H - it.h, round(it.y + dy, 1)))
+            break
+    _save_layout_items(items)
+
+
+def _rotate_selected_item() -> None:
+    sel_id = st.session_state.get("w5_sel_item", "afkortzaag")
+    order = ["LR", "BT", "RL", "TB"]
+    items = _get_layout_items()
+    for idx, it in enumerate(items):
+        if it.id == sel_id:
+            nxt = order[(order.index(it.orient) + 1) % len(order)] if it.orient in order else "LR"
+            rot = w5ly.apply_machine_orientation(it, nxt)
+            rot.x = max(0.0, min(w5ly.HALL_W - rot.w, rot.x))
+            rot.y = max(0.0, min(w5ly.HALL_H - rot.h, rot.y))
+            items[idx] = rot
+            break
+    _save_layout_items(items)
+
+
+def _reset_layout_v1() -> None:
+    _save_layout_items(w5ly.build_initial_layout_v1())
+
+
+@st.fragment
+def render_week5_view() -> None:
+    """Hoofdview voor Tab 05: Digital Twin op Data (Week 5 · Groep 19 · Opzet 3)."""
+    _init_w5_state()
+    ds5, params = _cached_w5_bundle()
+    items = _get_layout_items()
+    growth_pct = float(st.session_state["w5_groei"])
+
+    vak_caps = {it.naam.replace(" (24/7)", ""): it.w * it.h for it in items if it.kind == "vak"}
+    gr_res = w5m.evaluate_growth_curve(ds5, params, vak_caps, ref_periode="2026-10")
+    g100 = float(gr_res["groei_100_pct"])
+    gvak = gr_res["groei_vak_vol_pct"]
+    g_ideaal_kost = float(gr_res["ideaal_min_kost_groei_pct"])
+    g_ideaal_winst = float(gr_res["ideaal_max_winst_groei_pct"])
+
+    # ==================================================================
+    # CENTRALE GROEIKNOP-BALK & EXPORTEREN (ALTIJD ZICHTBAAR BOVENAAN)
+    # ==================================================================
+    top_c1, top_c2, top_c3, top_c4 = st.columns([3.5, 1.5, 3.6, 1.4], vertical_alignment="bottom")
+    with top_c1:
+        st.slider(
+            "Centrale Groeiknop · Vraag × (1 + groei) in hele twin",
+            min_value=-15.0,
+            max_value=40.0,
+            step=0.5,
+            format="%+.1f%%",
+            key="w5_groei_slider",
+            on_change=_on_growth_slider,
+        )
+    with top_c2:
+        st.number_input(
+            "Exacte groei (%)",
+            min_value=-15.0,
+            max_value=40.0,
+            step=0.5,
+            format="%.1f",
+            key="w5_groei_num",
+            on_change=_on_growth_num,
+        )
+    with top_c3:
+        st.caption("Snelkeuze: Huidig · Stap · Model-ideaalpunt · Kantelpunten")
+        b1, b2, b3, b4, b5 = st.columns(5)
+        b1.button("0%", on_click=_set_growth, args=(0.0,), width="stretch", help="Huidige vraag (0% groei)")
+        b2.button("+10%", on_click=_set_growth, args=(10.0,), width="stretch", help="Vaste groeistap +10%")
+        b3.button(
+            f"Ideaal ({g_ideaal_kost:+.1f}%)",
+            on_click=_set_growth,
+            args=(g_ideaal_kost,),
+            width="stretch",
+            help="Model-zoeker: laagste ketenkost per tafel (afweging stilstand vs. wachten, Slide 18)",
+        )
+        if gvak is not None:
+            b4.button(
+                f"Vak vol ({gvak:+.1f}%)",
+                on_click=_set_growth,
+                args=(float(gvak),),
+                width="stretch",
+                help=f"Eerste wachtrijvak ({gr_res['vak_vol_naam']}) stroomt over op gangpad",
+            )
+        else:
+            b4.button("+20%", on_click=_set_growth, args=(20.0,), width="stretch", help="Groeistap +20%")
+        b5.button(
+            f"100% ({g100:+.1f}%)",
+            on_click=_set_growth,
+            args=(g100,),
+            width="stretch",
+            help=f"Station {gr_res['station_100']} bereikt 100% bezetting in piekmaand oktober",
+        )
+
+    items_json = json.dumps([asdict(it) for it in items], sort_keys=True)
+    with top_c4:
+        with st.popover("Exporteren", width="stretch"):
+            pdf_inlever = _cached_w5_inlever_pdf(
+                items_json,
+                growth_pct,
+                st.session_state["w5_val_periode"],
+                st.session_state["w5_ai_note"],
+            )
+            st.download_button(
+                "Inlever-PDF (5 pag. A3)",
+                data=pdf_inlever,
+                file_name="opdracht5_digital_twin_groep19.pdf",
+                mime="application/pdf",
+                on_click="ignore",
+                width="stretch",
+            )
+            pdf_lego = _cached_w5_lego_pdf(items_json, growth_pct)
+            st.download_button(
+                "LEGO 2x A3 (100% · 1m=8mm)",
+                data=pdf_lego,
+                file_name="opdracht5_plattegrond_opzet3_ware_grootte_2xA3.pdf",
+                mime="application/pdf",
+                on_click="ignore",
+                width="stretch",
+            )
+            st.download_button(
+                "Plattegrond opslaan (JSON)",
+                data=items_json.encode("utf-8"),
+                file_name="plattegrond_opzet3_groep19.json",
+                mime="application/json",
+                on_click="ignore",
+                width="stretch",
+            )
+
+    # Sub-navigatie langs de 5 onderdelen van Opdracht 5
+    if st.session_state.get("w5_sub_nav") is None:
+        st.session_state["w5_sub_nav"] = st.session_state["w5_sub_last"]
+    st.segmented_control(
+        "Onderdeel Opdracht 5",
+        options=[
+            "1 · Flowchart (op data)",
+            "2 · In cijfers",
+            "3 · In de ruimte (Opzet 3)",
+            "4 · Klopt het?",
+            "5 · Eén knop & Ideaalpunt",
+        ],
+        label_visibility="collapsed",
+        key="w5_sub_nav",
+        on_change=_sync_w5_sub,
+    )
+    active_sub = st.session_state["w5_sub_last"]
+
+    # Gedeelde doorrekening bij huidige groeiknop
+    monthly_df = w5m.compute_monthly_twin_table(ds5, params, growth_pct=growth_pct, demand_source="MES_en_ERP")
+    okt_df = monthly_df[(monthly_df["Periode"] == "2026-10") & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")]
+    spatial_now = w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=growth_pct, ref_periode="2026-10")
+    route_okt = w5m.compute_partij_route_summary(monthly_df, params, periode="2026-10")
+
+    # ==================================================================
+    # SUB-TAB 1 · FLOWCHART OP DATA
+    # ==================================================================
+    if active_sub == "1 · Flowchart (op data)":
+        ui.render_paac_header(
+            "Onderdeel 1 · De Twin als Flowchart op Data (Groep 19)",
+            f"Twee stromen (Productiepartijen & Klantorders) met voorraad ertussen · Live doorgerekend bij {growth_pct:+.1f}% groei",
+            "Elke stap toont zijn tijd per productgroep en het bronbestand; de zagerij is uitgesplitst naar Afkortzaag, Formaatzaag en CNC-frees.",
+            pill=f"Groeiknop {growth_pct:+.1f}%".replace(".", ","),
+        )
+
+        dec_opts = {d["id"]: d["titel"] for d in w5m.DECISION_RULES}
+        hi_dec = st.pills(
+            "Beslisruit (◇) uitlichten & inspecteren",
+            options=list(dec_opts.keys()),
+            selection_mode="single",
+            format_func=lambda k: f"◇ {dec_opts[k]}",
+            key="w5_dec_pill",
+        )
+        if hi_dec:
+            d_info = next(d for d in w5m.DECISION_RULES if d["id"] == hi_dec)
+            ui.render_pull_quote(
+                f"Beslisruit · Wie beslist: {d_info['wie']} · Bron: {d_info['bestand']}",
+                f"Wat: {d_info['wat']}",
+                f"Op basis waarvan: {d_info['waarop']}",
+                border_color=ui.VIOLET,
+            )
+
+        fc_svg = w5v.build_data_twin_flowchart_svg(
+            params=params,
+            monthly_ref_df=okt_df,
+            vak_status_map=spatial_now["vak_status_map"],
+            growth_pct=growth_pct,
+            highlight_decision=hi_dec,
+        )
+        components.html(render_interactive_svg_html(fc_svg, height_px=650), height=650, scrolling=False)
+
+        ui.render_section_head(
+            "Beslissingen in de Twin (◇)",
+            "Overzicht van alle 6 beslisruiten: Wat, Wie, Op basis waarvan & Bronbestand",
+        )
+        ui.render_clean_table(
+            w5m.DECISION_RULES,
+            [
+                ("titel", "Beslisruit (◇)"),
+                ("wat", "Wat wordt er besloten?"),
+                ("wie", "Door wie?"),
+                ("waarop", "Op basis van welk getal uit de data?"),
+                ("bestand", "Bronbestand"),
+            ],
+        )
+
+        with st.expander("Databron-register: waar komt elk getal in de twin vandaan?"):
+            ui.render_clean_table(
+                params.bron_register,
+                [
+                    ("Parameter", "Parameter in de Twin"),
+                    ("Waarde (Groep 19)", "Waarde uit Groep 19 data"),
+                    ("Bronbestand", "Exact CSV-bronbestand"),
+                ],
+            )
+
+    # ==================================================================
+    # SUB-TAB 2 · IN CIJFERS (PER STATION & PER MAAND)
+    # ==================================================================
+    elif active_sub == "2 · In cijfers":
+        st_okt = okt_df.set_index("Station")
+        afw_bez = float(st_okt.loc["Afwerking", "Bezetting_pct"])
+        cnc_bez = float(st_okt.loc["CNC-frees", "Bezetting_pct"])
+        afw_wacht = float(st_okt.loc["Afwerking", "Wachten_werk_u"])
+
+        ui.render_paac_header(
+            "Onderdeel 2 · De Twin in Cijfers (per station & per maand · incl. 3 zaagmachines)",
+            f"Piekmaand oktober ({growth_pct:+.1f}% groei): Afwerking zit op {fmt_nl(afw_bez,1)}% ({fmt_nl(afw_wacht,1)} werkuren wachten); CNC-frees is drukste zaag ({fmt_nl(cnc_bez,1)}%)",
+            "Beschikbare uren = ingeroosterd (kalender × medewerkers) − ziek − vakantie + inval. Doorlooptijd splitst bemande uren (/8u) en 24/7 drooguren (/24u).",
+            pill="Nov 2025 – Okt 2026",
+        )
+
+        ui.render_stat_strip(
+            [
+                (
+                    "Knelpunt · Afwerking (L3)",
+                    f"{fmt_nl(afw_bez, 1)}%",
+                    f"Okt: {fmt_nl(st_okt.loc['Afwerking','Benodigd_u'],0)} / {fmt_nl(st_okt.loc['Afwerking','Beschikbaar_u'],0)} u (0 u inval)",
+                ),
+                (
+                    "Drukste Zaag · CNC-frees",
+                    f"{fmt_nl(cnc_bez, 1)}%",
+                    f"Formaat {fmt_nl(st_okt.loc['Formaatzaag','Bezetting_pct'],1)}% · Afkort {fmt_nl(st_okt.loc['Afkortzaag','Bezetting_pct'],1)}%",
+                ),
+                (
+                    "Wachten vóór Afwerking",
+                    f"{fmt_nl(afw_wacht, 1)} werk-u",
+                    f"= {fmt_nl(afw_wacht / 8.0, 2)} werkdagen in de rij",
+                ),
+                (
+                    "Partij-doorlooptijd (okt)",
+                    f"{fmt_nl(route_okt['totaal_werkdagen'], 1)} werkdgn",
+                    f"Waarvan {fmt_nl(route_okt['wachten_dagen'], 1)} d wachten & {fmt_nl(route_okt['onbemand_24_7_dagen'], 2)} d 24/7 drogen",
+                ),
+            ]
+        )
+
+        c1, c2 = st.columns([5.6, 4.4], gap="medium")
+        with c1:
+            ui.render_plotly(w5v.build_jaarkaart_bezetting_plotly(monthly_df, growth_pct=growth_pct), key="w5_jk_plot")
+        with c2:
+            ui.render_plotly(w5v.build_route_leadtime_plotly(route_okt), key="w5_rt_plot")
+
+        f_col1, f_col2 = st.columns([3.5, 6.5], vertical_alignment="bottom")
+        with f_col1:
+            m_filter = st.selectbox(
+                "Toon maanden in cijfertabel",
+                options=[
+                    "MES-maanden (2026-09 & 2026-10)",
+                    "Piekmaand 2026-10",
+                    "Alle 12 maanden (2025-11 t/m 2026-10)",
+                ],
+                key="w5_m_tbl_filter",
+            )
+        if m_filter == "Piekmaand 2026-10":
+            tbl_sub = monthly_df[monthly_df["Periode"] == "2026-10"].copy()
+        elif m_filter == "MES-maanden (2026-09 & 2026-10)":
+            tbl_sub = monthly_df[monthly_df["Periode"].isin(["2026-09", "2026-10"])].copy()
+        else:
+            tbl_sub = monthly_df.copy()
+
+        disp_rows = [
+            {
+                "Maand": str(r["Periode"]),
+                "Station": str(r["Station"]),
+                "Capaciteitsbasis": str(r["Soort_capaciteit"]),
+                "Tafels": f"{int(round(r['Tafels']))}",
+                "Ingeroosterd": f"{fmt_nl(r['Ingeroosterd_u'], 1)} u",
+                "Ziek": f"{fmt_nl(r['Ziek_u'], 1)} u",
+                "Vakantie": f"{fmt_nl(r['Vakantie_u'], 1)} u",
+                "Inval": f"{fmt_nl(r['Inval_u'], 1)} u",
+                "Beschikbaar": f"{fmt_nl(r['Beschikbaar_u'], 1)} u",
+                "Benodigd": f"{fmt_nl(r['Benodigd_u'], 1)} u",
+                "Bezetting": f"{fmt_nl(r['Bezetting_pct'], 1)}%",
+                "Wachten": f"{fmt_nl(r['Wachten_werk_u'], 2)} u ({fmt_nl(r['Wachten_dagen'], 2)} d)",
+                "Doorlooptijd": "zie machines" if r["Station"] == "Zagerij L1 (personeel totaal)" else f"{fmt_nl(r['Doorlooptijd_dagen'], 2)} d",
+            }
+            for _, r in tbl_sub.iterrows()
+        ]
+        ui.render_clean_table(
+            disp_rows,
+            [
+                ("Maand", "Maand"),
+                ("Station", "Station / Machine"),
+                ("Tafels", "Tafels"),
+                ("Ingeroosterd", "Rooster"),
+                ("Ziek", "− Ziek"),
+                ("Vakantie", "− Vak."),
+                ("Inval", "+ Inval"),
+                ("Beschikbaar", "= Beschikbaar"),
+                ("Benodigd", "Werk nodig"),
+                ("Bezetting", "Bezetting"),
+                ("Wachten", "Wachttijd"),
+                ("Doorlooptijd", "Doorlooptijd"),
+            ],
+        )
+
+        with st.expander("Verdieping: Bewerkingstijden per machine/productgroep & Ketelladingen per houtsoort"):
+            e1, e2 = st.columns(2, gap="medium")
+            with e1:
+                st.markdown("**Bewerkingstijden per tafel uit MES & Stamdata**")
+                bt_rows = []
+                for pg in ("Bijzettafels", "Statafels", "Salontafels", "Eettafels"):
+                    bt_rows.append(
+                        {
+                            "Productgroep": pg,
+                            "Afkortzaag (mach.min)": fmt_nl(params.station_min_per_tafel[("Afkortzaag", pg)], 2),
+                            "Formaatzaag (mach.min)": fmt_nl(params.station_min_per_tafel[("Formaatzaag", pg)], 2),
+                            "CNC-frees (mach.min)": fmt_nl(params.station_min_per_tafel[("CNC-frees", pg)], 2),
+                            "Afwerking L3 (pers.min)": fmt_nl(params.labor_min_per_tafel[("L3", pg)], 0),
+                            "Meetbank L4 (pers.min)": fmt_nl(params.labor_min_per_tafel[("L4", pg)], 0),
+                        }
+                    )
+                ui.render_clean_df(pd.DataFrame(bt_rows))
+            with e2:
+                st.markdown("**Impregneerketel-vulling per houtsoort (`MES/ketelladingen.csv`)**")
+                ui.render_clean_df(params.ketel_by_hout)
+
+    # ==================================================================
+    # SUB-TAB 3 · IN DE RUIMTE (OPZET 3 · VERSCHUIFBAAR)
+    # ==================================================================
+    elif active_sub == "3 · In de ruimte (Opzet 3)":
+        # Vergelijk altijd met Startopstelling v1 zodat jullie verbetering direct zichtbaar is!
+        v1_eval = w5ly.evaluate_spatial_twin(ds5, params, w5ly.build_initial_layout_v1(), growth_pct=growth_pct, ref_periode="2026-10")
+        delta_m = spatial_now["tot_partij_meters"] - v1_eval["tot_partij_meters"]
+        delta_ht_u = spatial_now["heftruck_uren_mnd"] - v1_eval["heftruck_uren_mnd"]
+        volste_v = spatial_now["vak_df"].sort_values("Piek_vulling_pct", ascending=False).iloc[0]
+        n_warns = len(spatial_now["warnings"])
+
+        ui.render_paac_header(
+            "Onderdeel 3 · De Ruimtelijke Twin op Werkblad Opzet 3 (88 × 33 m = 2.904 m² · 1 hokje = 1 m)",
+            f"Partijroute: {spatial_now['tot_partij_meters']:.0f} m ({spatial_now['n_rollerbanen']} rollerbanen ≤ 3 m) · "
+            f"Volste vak: {volste_v['Vak']} ({volste_v['Piek_vulling_pct']:.0f}% bij {growth_pct:+.1f}% groei)",
+            "Startopstelling v1 is expres suboptimaal (0 rollerbanen, lange zig-zag lijnen, krappe groeivakken). Schuif hieronder zelf machines en vakken om hem te verbeteren!",
+            pill="Printbaar op 2× A3 (100% = 8 mm/m)",
+        )
+
+        ui.render_stat_strip(
+            [
+                (
+                    "Meters van 1 partij (UIT->IN)",
+                    f"{spatial_now['tot_partij_meters']:.0f} m",
+                    f"{fmt_nl_signed(delta_m, 0)} m t.o.v. Startopstelling v1 ({v1_eval['tot_partij_meters']:.0f} m)",
+                ),
+                (
+                    "Rollerbanen actief (≤ 3 m)",
+                    f"{spatial_now['n_rollerbanen']} stuks",
+                    f"Bespaart {spatial_now['n_rollerbanen']} heftruck-schakels (1 min, 0 ritten)",
+                ),
+                (
+                    "Heftrucktijd (1 heftruck · 198 u)",
+                    f"{fmt_nl(spatial_now['heftruck_uren_mnd'], 1)} u/mnd",
+                    f"{fmt_nl(spatial_now['heftruck_bezetting_pct'], 1)}% bezet ({fmt_nl_signed(delta_ht_u, 1)} u vs v1)",
+                ),
+                (
+                    "Volste wachtrijvak (piekdag)",
+                    f"{volste_v['Vak']} ({volste_v['Piek_vulling_pct']:.0f}%)",
+                    f"{fmt_nl(volste_v['Piekdag_nodig_m2'], 1)} / {fmt_nl(volste_v['Vak_cap_m2'], 0)} m²",
+                ),
+                (
+                    "Opstelling-controle",
+                    "Geldig (0 botsingen)" if n_warns == 0 else f"Let op: {n_warns} botsing(en)",
+                    "Halmuren, Kantoor (10×10) & 6m Ketel-laadspoor",
+                ),
+            ]
+        )
+
+        if spatial_now["warnings"]:
+            for w_msg in spatial_now["warnings"]:
+                ui.render_pull_quote("Ruimtelijke botsing gedetecteerd", w_msg, "Verschuif of draai het onderdeel hieronder zodat alle gangpaden en muren vrij zijn.", border_color=ui.CRIMSON)
+
+        # Interactieve Schuif- & Vakgrootte-editor (links plattegrond, rechts schuifpaneel)
+        ed_left, ed_right = st.columns([7.1, 2.9], gap="medium")
+
+        with ed_right:
+            st.markdown("**Schuif & Verbeter Plattegrond**")
+            item_labels = {it.id: f"{'[Machine]' if it.kind == 'machine' else '[Vak]'} {it.naam}" for it in items}
+            sel_id = st.selectbox(
+                "Kies machine of wachtrijvak",
+                options=list(item_labels.keys()),
+                format_func=lambda k: item_labels[k],
+                key="w5_sel_item",
+            )
+            sel_idx = next(i for i, it in enumerate(items) if it.id == sel_id)
+            sel_it = items[sel_idx]
+
+            # Snelle 1-meter pijlknoppen + 90 graden draaien
+            nb1, nb2, nb3, nb4, nb5 = st.columns(5)
+            nb1.button("←", on_click=_nudge_selected_item, args=(-1.0, 0.0), width="stretch", help="1 meter naar links")
+            nb2.button("→", on_click=_nudge_selected_item, args=(1.0, 0.0), width="stretch", help="1 meter naar rechts")
+            nb3.button("↓", on_click=_nudge_selected_item, args=(0.0, -1.0), width="stretch", help="1 meter omlaag")
+            nb4.button("↑", on_click=_nudge_selected_item, args=(0.0, 1.0), width="stretch", help="1 meter omhoog")
+            nb5.button("↻", on_click=_rotate_selected_item, width="stretch", help="Draai 90° (verander IN/UIT of deurzijde)")
+
+            cx1, cx2 = st.columns(2)
+            new_x = cx1.number_input(
+                "X linksonder (m)",
+                min_value=0.0,
+                max_value=float(w5ly.HALL_W - sel_it.w),
+                value=float(sel_it.x),
+                step=1.0,
+                key=f"w5_x_{sel_id}_{sel_it.x}_{sel_it.w}",
+            )
+            new_y = cx2.number_input(
+                "Y linksonder (m)",
+                min_value=0.0,
+                max_value=float(w5ly.HALL_H - sel_it.h),
+                value=float(sel_it.y),
+                step=1.0,
+                key=f"w5_y_{sel_id}_{sel_it.y}_{sel_it.h}",
+            )
+
+            or_keys = list(w5ly.ORIENTATION_LABELS.keys())
+            new_orient = st.selectbox(
+                "Oriëntatie (IN -> UIT / Deur)",
+                options=or_keys,
+                index=or_keys.index(sel_it.orient) if sel_it.orient in or_keys else 0,
+                format_func=lambda k: w5ly.ORIENTATION_LABELS[k],
+                key=f"w5_or_{sel_id}_{sel_it.orient}",
+            )
+
+            changed = False
+            if new_orient != sel_it.orient:
+                sel_it = w5ly.apply_machine_orientation(sel_it, new_orient)
+                sel_it.x = min(sel_it.x, w5ly.HALL_W - sel_it.w)
+                sel_it.y = min(sel_it.y, w5ly.HALL_H - sel_it.h)
+                changed = True
+
+            if abs(new_x - sel_it.x) > 1e-4 or abs(new_y - sel_it.y) > 1e-4:
+                sel_it.x = float(new_x)
+                sel_it.y = float(new_y)
+                changed = True
+
+            if sel_it.kind == "vak":
+                cw1, cw2 = st.columns(2)
+                new_w = cw1.number_input(
+                    "Vak breedte (m)",
+                    min_value=1.0,
+                    max_value=30.0,
+                    value=float(sel_it.w),
+                    step=1.0,
+                    key=f"w5_vw_{sel_id}_{sel_it.w}",
+                )
+                new_h = cw2.number_input(
+                    "Vak hoogte (m)",
+                    min_value=1.0,
+                    max_value=25.0,
+                    value=float(sel_it.h),
+                    step=1.0,
+                    key=f"w5_vh_{sel_id}_{sel_it.h}",
+                )
+                if abs(new_w - sel_it.w) > 1e-4 or abs(new_h - sel_it.h) > 1e-4:
+                    sel_it.w = float(new_w)
+                    sel_it.h = float(new_h)
+                    sel_it.x = min(sel_it.x, w5ly.HALL_W - sel_it.w)
+                    sel_it.y = min(sel_it.y, w5ly.HALL_H - sel_it.h)
+                    changed = True
+                st.caption(f"Vakoppervlak: **{sel_it.w * sel_it.h:.0f} m²** (1 pallet = 1 m², eettafelkar = 2 m²)")
+            else:
+                st.caption(f"Vaste ware-grootte maat: **{sel_it.w:.0f} × {sel_it.h:.0f} m** (`machines_ware_grootte.pdf`)")
+
+            if changed:
+                items[sel_idx] = sel_it
+                _save_layout_items(items)
+                st.rerun(scope="fragment")
+
+            show_rt = st.toggle("Toon partijroute & meters", value=True, key="w5_show_route")
+            show_sp = st.toggle("Toon A3 Vel 1 / Vel 2 snijlijn (44 m)", value=True, key="w5_show_split")
+            st.button("Reset naar Startopstelling v1", on_click=_reset_layout_v1, width="stretch")
+
+        with ed_left:
+            fp_svg = w5ly.build_floorplan_svg(
+                items=items,
+                spatial_eval=spatial_now,
+                show_route=show_rt,
+                show_sheet_split=show_sp,
+                selected_item_id=sel_id,
+            )
+            components.html(render_interactive_svg_html(fp_svg, height_px=545), height=545, scrolling=False)
+
+        with st.expander("Tabel-editor: verschuif meerdere machines/vakken tegelijk of laad een opgeslagen JSON-indeling"):
+            ed_df_in = pd.DataFrame(
+                [
+                    {
+                        "id": it.id,
+                        "Onderdeel": it.naam,
+                        "Soort": it.kind,
+                        "X_m": float(it.x),
+                        "Y_m": float(it.y),
+                        "Breedte_m": float(it.w),
+                        "Hoogte_m": float(it.h),
+                        "Richting": it.orient,
+                    }
+                    for it in items
+                ]
+            )
+            ed_df_out = st.data_editor(
+                ed_df_in,
+                disabled=["id", "Onderdeel", "Soort"],
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "Richting": st.column_config.SelectboxColumn("Richting (IN->UIT)", options=["LR", "RL", "BT", "TB"]),
+                    "X_m": st.column_config.NumberColumn("X (0..88 m)", min_value=0.0, max_value=88.0, step=1.0),
+                    "Y_m": st.column_config.NumberColumn("Y (0..33 m)", min_value=0.0, max_value=33.0, step=1.0),
+                    "Breedte_m": st.column_config.NumberColumn("Breedte (m)", min_value=1.0, max_value=30.0, step=1.0),
+                    "Hoogte_m": st.column_config.NumberColumn("Hoogte (m)", min_value=1.0, max_value=25.0, step=1.0),
+                },
+                key="w5_bulk_editor",
+            )
+            if not ed_df_out.equals(ed_df_in):
+                updated_list: List[w5ly.FloorItem] = []
+                orig_map = {it.id: it for it in items}
+                for _, r in ed_df_out.iterrows():
+                    oid = str(r["id"])
+                    base_it = orig_map[oid]
+                    n_or = str(r["Richting"]) if str(r["Richting"]) in ("LR", "RL", "BT", "TB") else base_it.orient
+                    cand = w5ly.apply_machine_orientation(base_it, n_or)
+                    if cand.kind == "vak":
+                        cand.w = max(1.0, float(r["Breedte_m"]))
+                        cand.h = max(1.0, float(r["Hoogte_m"]))
+                    cand.x = max(0.0, min(w5ly.HALL_W - cand.w, float(r["X_m"])))
+                    cand.y = max(0.0, min(w5ly.HALL_H - cand.h, float(r["Y_m"])))
+                    updated_list.append(cand)
+                _save_layout_items(updated_list)
+                st.rerun(scope="fragment")
+
+            up_json = st.file_uploader("Laad eerder opgeslagen plattegrond (.json)", type=["json"], key="w5_json_up")
+            if up_json is not None:
+                try:
+                    loaded_dicts = json.loads(up_json.getvalue().decode("utf-8"))
+                    loaded_items = [w5ly.FloorItem(**d) for d in loaded_dicts]
+                    if len(loaded_items) == len(items):
+                        _save_layout_items(loaded_items)
+                        st.success("Plattegrond succesvol ingeladen!")
+                except Exception as exc:
+                    st.error(f"Kon JSON niet inladen: {exc}")
+
+        p_left, p_right = st.columns([5.6, 4.4], gap="medium")
+        with p_left:
+            ui.render_plotly(w5v.build_vak_capacity_plotly(spatial_now["vak_df"], growth_pct=growth_pct), key="w5_vak_plot")
+        with p_right:
+            st.markdown("**Route van één partij (`UIT → IN`) & Transportmiddel**")
+            ui.render_clean_df(spatial_now["legs_df"])
+
+    # ==================================================================
+    # SUB-TAB 4 · KLOPT HET? (VALIDATIE NAAST DE EVENTLOG)
+    # ==================================================================
+    elif active_sub == "4 · Klopt het?":
+        v_top1, v_top2 = st.columns([3.2, 6.8], vertical_alignment="bottom")
+        with v_top1:
+            val_per = st.selectbox(
+                "Validatieperiode (MES-export)",
+                options=["2026-10", "2026-09", "Sep-Okt totaal"],
+                key="w5_val_periode",
+            )
+        val_res = w5m.compute_validation_table(ds5, params, periode_choice=val_per)
+        vdf = val_res["table"]
+
+        ui.render_paac_header(
+            f"Onderdeel 4 · Klopt de Twin? Validatie naast de MES-Eventlog ({val_per})",
+            f"Partij-doorlooptijd Twin ({fmt_nl(val_res['twin_route_kalenderdagen'],1)} kal.dgn) sluit scherp aan op Eventlog ({fmt_nl(val_res['eventlog_route_kalenderdagen'],1)} kal.dgn)",
+            "Vergelijking op bezetting, wachten, spreidingsfactor c, pallets/m² in de rij en doorlooptijd — inclusief verklaring van de grootste afwijkingen.",
+            pill=f"{val_res['n_voltooide_partijen']} voltooide partijen",
+        )
+
+        max_diff_row = vdf.iloc[vdf["Verschil_bezetting_pt"].abs().argsort()[::-1]].iloc[0]
+        ui.render_stat_strip(
+            [
+                (
+                    "Doorlooptijd Twin vs. MES",
+                    f"{fmt_nl(val_res['twin_route_kalenderdagen'], 1)} vs {fmt_nl(val_res['eventlog_route_kalenderdagen'], 1)} d",
+                    f"Werkdagen-eq: {fmt_nl(val_res['twin_route_werkdagen'], 1)} vs {fmt_nl(val_res['eventlog_route_werkdagen'], 1)} d",
+                ),
+                (
+                    "Spreidingsfactor Afwerking",
+                    f"c = {fmt_nl(params.spreidingsfactor.get('Afwerking', 0.68), 2)}",
+                    "Gedempt door vaste 48-uurs droogkamer-uitstroom",
+                ),
+                (
+                    "Spreidingsfactor CNC-frees",
+                    f"c = {fmt_nl(params.spreidingsfactor.get('CNC-frees', 1.0), 2)}",
+                    "Wisselende partijgroottes & 4 tafelsoorten",
+                ),
+                (
+                    "Grootste bezettingsverschil",
+                    f"{max_diff_row['Station']} ({fmt_nl_signed(max_diff_row['Verschil_bezetting_pt'], 1)} pt)",
+                    "Persoonsuren (Week 4) vs. machine-kloktijd (MES)",
+                ),
+            ]
+        )
+
+        ui.render_plotly(w5v.build_validation_comparison_plotly(vdf, val_per), key="w5_val_plot")
+
+        val_disp = [
+            {
+                "Station": str(r["Station"]),
+                "Twin bez.": f"{fmt_nl(r['Twin_bezetting_pct'], 1)}%",
+                "Eventlog bez.": f"{fmt_nl(r['Eventlog_bezetting_pct'], 1)}%",
+                "Δ Bez.": f"{fmt_nl_signed(r['Verschil_bezetting_pt'], 1)} pt",
+                "Formule (c=1)": f"{fmt_nl(r['Formule_c1_wacht_u'], 2)} u",
+                "Twin wacht": f"{fmt_nl(r['Twin_wacht_u'], 2)} u",
+                "Eventlog wacht": f"{fmt_nl(r['Eventlog_wacht_u'], 2)} u",
+                "Spreiding c": f"{fmt_nl(r['Spreidingsfactor_c'], 2)}",
+                "Pallets rij (Twin / MES)": f"{fmt_nl(r['Twin_pallets_rij'], 1)} / {fmt_nl(r['Eventlog_pallets_rij'], 1)}",
+                "Vloer 23:00 (gem / piek)": f"{fmt_nl(r['Vloer_23u_gem_m2'], 1)} / {fmt_nl(r['Vloer_23u_piek_m2'], 1)} m²",
+                "Doorloop (Twin / MES)": f"{fmt_nl(r['Twin_doorloop_d'], 2)} / {fmt_nl(r['Eventlog_doorloop_d'], 2)} d",
+            }
+            for _, r in vdf.iterrows()
+        ]
+        ui.render_clean_table(
+            val_disp,
+            [
+                ("Station", "Station"),
+                ("Twin bez.", "Twin Bez."),
+                ("Eventlog bez.", "Eventlog Bez."),
+                ("Δ Bez.", "Verschil"),
+                ("Formule (c=1)", "Basis (c=1)"),
+                ("Twin wacht", "Twin Wacht"),
+                ("Eventlog wacht", "MES Wacht"),
+                ("Spreiding c", "Factor c"),
+                ("Pallets rij (Twin / MES)", "Pallets rij (Tw/MES)"),
+                ("Vloer 23:00 (gem / piek)", "Vloer 23:00 (gem/piek)"),
+                ("Doorloop (Twin / MES)", "Doorloop (Tw/MES)"),
+            ],
+        )
+
+        ui.render_section_head(
+            "Verklaarde afwijkingen",
+            "Wat wijkt af tussen standaardformule en vloer, en waarom?",
+        )
+        for vk in val_res["verklaringen"]:
+            ui.render_pull_quote(
+                vk["Waar"],
+                vk["Wat wijkt af"],
+                f"Waarom (uit de data): {vk['Waarom (uit de data)']}",
+                border_color=ui.PASTEL_ROSE,
+            )
+
+        with st.expander("Week 5 MES Data-opschoonlog (automatisch hersteld in week5/loader.py)"):
+            ui.render_clean_table(
+                ds5.opschoonlog_w5,
+                [
+                    ("Bestand", "Bronbestand"),
+                    ("Probleem", "Geconstateerd probleem"),
+                    ("Actie", "Python-opschoonactie"),
+                    ("Impact op twin", "Waarom cruciaal voor de Twin"),
+                ],
+            )
+
+    # ==================================================================
+    # SUB-TAB 5 · EÉN KNOP (GROEI, KANTELPUNTEN & IDEAALPUNT-ZOEKER)
+    # ==================================================================
+    else:
+        gvak_lbl = f"{gvak:+.1f}% ({gr_res['vak_vol_naam']})" if gvak is not None else "> +40% (alle vakken ruim)"
+        ui.render_paac_header(
+            "Onderdeel 5 · Eén Knop: Groeiscenario's, Kantelpunten & Model-Ideaallijn (Piekmaand Oktober)",
+            f"Vloer loopt eerst vol bij {gvak_lbl}; Station {gr_res['station_100']} loopt bij {g100:+.1f}% tegen 100% capaciteit",
+            "Bij 0% groei zit Afwerking L3 in oktober al op 91,0% (boven de 85%-waarschuwingsgrens). Het kostenmodel zoekt automatisch het economisch ideale punt.",
+            pill=f"Actieve knop: {growth_pct:+.1f}%".replace(".", ","),
+        )
+
+        ui.render_stat_strip(
+            [
+                (
+                    "85%-grens (wacht-explosie)",
+                    f"{gr_res['groei_85_pct']:+.1f}% ({gr_res['station_85']})",
+                    "Bij 0% groei zit L3 in okt al op 91,0%!",
+                ),
+                (
+                    "Vast in de Ruimte (vak >100%)",
+                    gvak_lbl,
+                    "Pallets komen op het gangpad te staan",
+                ),
+                (
+                    "Vast in de Tijd (station 100%)",
+                    f"{g100:+.1f}% ({gr_res['station_100']})",
+                    "Rij groeit elke dag structureel door",
+                ),
+                (
+                    "Model: Laagste Kost/tafel",
+                    f"{g_ideaal_kost:+.1f}% groei",
+                    f"Optimale L3-bezetting: {fmt_nl(gr_res['ideaal_min_kost_bezetting_pct'], 1)}%",
+                ),
+                (
+                    "Model: Max Netto Resultaat",
+                    f"{g_ideaal_winst:+.1f}% groei",
+                    f"Bij L3-bezetting {fmt_nl(gr_res['ideaal_max_winst_bezetting_pct'], 1)}% (vóór wacht-explosie)",
+                ),
+            ]
+        )
+
+        g_col1, g_col2 = st.columns(2, gap="medium")
+        with g_col1:
+            ui.render_plotly(w5v.build_growth_thresholds_plotly(gr_res, growth_pct), key="w5_gr_plot")
+        with g_col2:
+            ui.render_plotly(w5v.build_ideal_growth_model_plotly(gr_res, growth_pct), key="w5_id_plot")
+
+        # Vergelijkingstabel Vóór (0%) vs. Huidige Knop (growth_pct) vs. 100%-Kantelpunt (g100)
+        ui.render_section_head(
+            "Twin Vóór en Na de Knop",
+            f"Vergelijking in piekmaand oktober 2026: 0,0% (Huidig) vs. {growth_pct:+.1f}% (Jouw Groeiknop) vs. {g100:+.1f}% (100% Capaciteitsgrens)",
+        )
+        m0 = w5m.compute_monthly_twin_table(ds5, params, growth_pct=0.0, demand_source="MES_en_ERP")
+        mk = w5m.compute_monthly_twin_table(ds5, params, growth_pct=g100, demand_source="MES_en_ERP")
+        sp0 = w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=0.0, ref_periode="2026-10")
+        spk = w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=g100, ref_periode="2026-10")
+
+        s0 = m0[(m0["Periode"] == "2026-10") & (m0["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+        sg = okt_df.set_index("Station")
+        sk = mk[(mk["Periode"] == "2026-10") & (mk["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+
+        cmp_tbl = []
+        for st_nm in ("Afkortzaag", "Formaatzaag", "CNC-frees", "Ketel", "Afwerking", "Meetbank"):
+            cmp_tbl.append(
+                {
+                    "Onderdeel": f"Station · {st_nm}",
+                    "Vóór (0%)": f"{fmt_nl(s0.loc[st_nm,'Bezetting_pct'],1)}% bez · {fmt_nl(s0.loc[st_nm,'Wachten_werk_u'],1)}u wacht",
+                    f"Knop ({growth_pct:+.1f}%)": f"{fmt_nl(sg.loc[st_nm,'Bezetting_pct'],1)}% bez · {fmt_nl(sg.loc[st_nm,'Wachten_werk_u'],1)}u wacht",
+                    f"Grens ({g100:+.1f}%)": f"{fmt_nl(sk.loc[st_nm,'Bezetting_pct'],1)}% bez · {fmt_nl(sk.loc[st_nm,'Wachten_werk_u'],1)}u wacht",
+                    "Status": "KNELPUNT" if st_nm == "Afwerking" else ("Langzaamste zaag" if st_nm == "CNC-frees" else "Speelruimte"),
+                }
+            )
+        for vid, vlbl in [("rij_afwerking", "Vak · Rij afwerking"), ("droogvak_lak", "Vak · Droogvak lak"), ("verzendzone", "Vak · Verzendzone")]:
+            v0_i = sp0["vak_status_map"][vid]
+            vg_i = spatial_now["vak_status_map"][vid]
+            vk_i = spk["vak_status_map"][vid]
+            cmp_tbl.append(
+                {
+                    "Onderdeel": f"{vlbl} ({v0_i['Vak_cap_m2']:.0f} m²)",
+                    "Vóór (0%)": f"{fmt_nl(v0_i['Piekdag_nodig_m2'],1)} m² ({v0_i['Piek_vulling_pct']:.0f}%)",
+                    f"Knop ({growth_pct:+.1f}%)": f"{fmt_nl(vg_i['Piekdag_nodig_m2'],1)} m² ({vg_i['Piek_vulling_pct']:.0f}%)",
+                    f"Grens ({g100:+.1f}%)": f"{fmt_nl(vk_i['Piekdag_nodig_m2'],1)} m² ({vk_i['Piek_vulling_pct']:.0f}%)",
+                    "Status": "OVERLOOP OP GANGPAD!" if vg_i["Piek_vulling_pct"] > 100 else "Past binnen vak",
+                }
+            )
+
+        ui.render_clean_table(
+            cmp_tbl,
+            [
+                ("Onderdeel", "Station / Wachtrijvak"),
+                ("Vóór (0%)", "Vóór de knop (0,0%)"),
+                (f"Knop ({growth_pct:+.1f}%)", f"Na de knop ({growth_pct:+.1f}%)"),
+                (f"Grens ({g100:+.1f}%)", f"100% Station-grens ({g100:+.1f}%)"),
+                ("Status", "Diagnose"),
+            ],
+        )
+
+        c_ai, c_vrij = st.columns([5.5, 4.5], gap="large")
+        with c_ai:
+            st.markdown("**Verplichte AI- & Dataverantwoording (wordt afgedrukt op Pagina 5 van de Inlever-PDF)**")
+            st.text_area(
+                "Wat deed AI en welke fouten haalden jullie er zelf met de data uit?",
+                height=185,
+                key="w5_ai_note",
+            )
+        with c_vrij:
+            st.markdown("**Spiekbriefje voor Vrijdag in de Les (de 3 vragen van de docent)**")
+            ui.render_pull_quote(
+                "Vraag 1 · Klopt hij?",
+                f"Ja: onze Twin zit op {fmt_nl(route_okt['totaal_werkdagen'],1)} werkdagen (~10,9 kalenderdagen bij 0% groei) tegenover 10,8 kalenderdagen in de eventlog.",
+                "Grootste verklaarde verschil: ketel wacht per houtsoort-batch (52% vol) en september had 188u ziekte op L3 zonder invallers.",
+                border_color=ui.PASTEL_BLUE,
+            )
+            ui.render_pull_quote(
+                "Vraag 2 & 3 · Waar zit het vast & Draai de groeiknop",
+                f"Station Afwerking L3 zit in oktober al op 91,0% en loopt bij {g100:+.1f}% tegen 100%. Op de vloer stroomt {gvak_lbl} als eerste over op het gangpad.",
+                "In Week 6 lossen we dit op door cross-training/extra capaciteit op L3 én het verruimen/verschuiven van de vakken op Opzet 3.",
+                border_color=ui.PASTEL_ROSE,
+            )

@@ -1,0 +1,14 @@
+﻿Parameter;Waarde;Eenheid;Toelichting
+Heftrucks;1;stuks;met chauffeur
+Werktijd heftruck;07:00-16:30;;pauze 12:00-12:30
+Pallets per rit;1;pallet;de heftruck rijdt daarna leeg terug
+Rijsnelheid;60;m/min;met en zonder lading, over het gangpad
+Laden en lossen;2;min per rit;oppakken en neerzetten samen
+Zoeken;1,5;min per rit;de vakken hebben geen vaste, gelabelde plekken
+Rollerbaan;3;m;ligt de IN van het volgende station binnen deze afstand van de UIT, dan gaat de pallet over een rollerbaan: geen heftruck, 1 minuut
+Tafels per pallet: bijzettafels;8;tafels;een pallet neemt 1 m² vloer in
+Tafels per pallet: statafels;4;tafels;een pallet neemt 1 m² vloer in
+Tafels per pallet: salontafels;4;tafels;een pallet neemt 1 m² vloer in
+Tafels per pallet: eettafels;2;tafels;een pallet neemt 2 m² vloer in (langgoedkar)
+Route partij;Houtopslag > Afkortzaag > Formaatzaag > Lijm uitharden > CNC-frees > Ketel > Droogkamer > Afwerking > Droogvak lak > Meetbank > Gereed product;;elke pallet van de partij, van de UIT van het ene station naar de IN van het volgende
+Route klantorder;Gereed product > Verzendzone > Vrachtwagen;;de vrachtwagen staat aan het laaddock

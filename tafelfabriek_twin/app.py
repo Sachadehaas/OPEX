@@ -27,6 +27,7 @@ from opdracht3 import data as d3, views as v3
 from opdracht3.pdf import build_opdracht3_pdf_bytes
 from shared import orderlijst_loader as ol, ui_theme as ui
 from week4 import analytics as w4a, loader as w4l, pdf as w4p, views as w4v
+from week5.page import render_week5_view
 
 st.set_page_config(
     page_title="De Tafelfabriek · Tekentafel",
@@ -288,8 +289,15 @@ def _sync_seg(widget_key: str, last_key: str) -> None:
 # ======================================================================
 m_left, m_mid = st.columns([2.9, 7.1], vertical_alignment="center")
 with m_left:
-    eyebrow_txt = "Operational Excellence · Week 4" if st.session_state["nav_last"] == "04 Directiedashboard (W4)" else "Operational Excellence · Week 3"
-    pill_txt = "Groep 19 · Dataset" if st.session_state["nav_last"] == "04 Directiedashboard (W4)" else dataset_label
+    if st.session_state["nav_last"] == "05 Digital Twin (W5)":
+        eyebrow_txt = "Operational Excellence · Week 5"
+        pill_txt = "Groep 19 · Opzet 3 · Digital Twin"
+    elif st.session_state["nav_last"] == "04 Directiedashboard (W4)":
+        eyebrow_txt = "Operational Excellence · Week 4"
+        pill_txt = "Groep 19 · Dataset"
+    else:
+        eyebrow_txt = "Operational Excellence · Week 3"
+        pill_txt = dataset_label
     st.markdown(
         f'<div class="tf-eyebrow">{eyebrow_txt}</div>'
         f'<div class="tf-title">De Tafelfabriek '
@@ -301,7 +309,14 @@ with m_mid:
         st.session_state["top_nav"] = st.session_state["nav_last"]
     st.segmented_control(
         "Navigatie",
-        options=["01 Flowchart", "02 Swimlane & Route", "03 Replay", "04 Directiedashboard (W4)", "Ronde-data"],
+        options=[
+            "01 Flowchart",
+            "02 Swimlane & Route",
+            "03 Replay",
+            "04 Directiedashboard (W4)",
+            "05 Digital Twin (W5)",
+            "Ronde-data",
+        ],
         label_visibility="collapsed",
         key="top_nav",
         on_change=_sync_seg,
@@ -1268,5 +1283,7 @@ elif active_page == "03 Replay":
     _view_opdracht3(round_rows, dataset_label)
 elif active_page == "04 Directiedashboard (W4)":
     _view_week4()
+elif active_page == "05 Digital Twin (W5)":
+    render_week5_view()
 else:
     _view_ronde_data(dataset_label)
