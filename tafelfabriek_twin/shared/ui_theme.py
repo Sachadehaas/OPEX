@@ -52,28 +52,33 @@ def inject_studio_css() -> None:
     color: {INK};
   }}
 
-  /* Verberg standaard zijbalk voor maximale tekentafel-breedte */
+  /* Verberg standaard zijbalk & lege bovenbalk voor maximale one-screen hoogte */
   [data-testid="stSidebar"],
   [data-testid="collapsedControl"],
-  [data-testid="stDecoration"] {{
+  [data-testid="stDecoration"],
+  [data-testid="stHeader"],
+  footer {{
     display: none !important;
-  }}
-
-  [data-testid="stHeader"] {{
-    background: rgba(246, 243, 238, 0.92) !important;
-    backdrop-filter: blur(6px);
+    height: 0 !important;
   }}
 
   .stApp {{
     background-color: {BG};
   }}
 
-  .block-container {{
-    max-width: 1480px;
-    padding-top: 2.35rem !important;
-    padding-bottom: 1.5rem;
-    padding-left: 1.8rem;
-    padding-right: 1.8rem;
+  .block-container,
+  [data-testid="stAppViewBlockContainer"],
+  [data-testid="stMainBlockContainer"],
+  .stMainBlockContainer {{
+    max-width: 1480px !important;
+    padding-top: 0.55rem !important;
+    padding-bottom: 0.2rem !important;
+    padding-left: 1.5rem !important;
+    padding-right: 1.5rem !important;
+  }}
+
+  [data-testid="stVerticalBlock"] {{
+    gap: 0.35rem !important;
   }}
 
   /* Bovenste masthead */
@@ -141,10 +146,10 @@ def inject_studio_css() -> None:
     border: 1px solid {BORDER};
     border-radius: 6px;
     overflow: hidden;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.15rem;
   }}
   .tf-stat-cell {{
-    padding: 0.52rem 0.9rem;
+    padding: 0.36rem 0.78rem;
     border-right: 1px solid {BORDER};
   }}
   .tf-stat-cell:last-child {{
@@ -152,25 +157,25 @@ def inject_studio_css() -> None:
   }}
   .tf-stat-label {{
     font-family: 'IBM Plex Mono', monospace;
-    font-size: 0.68rem;
+    font-size: 0.65rem;
     font-weight: 600;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: {MUTED};
-    margin-bottom: 0.2rem;
+    margin-bottom: 0.08rem;
   }}
   .tf-stat-val {{
     font-family: 'IBM Plex Mono', monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 1.35rem;
+    font-size: 1.16rem;
     font-weight: 700;
     color: {INK};
-    line-height: 1.15;
+    line-height: 1.12;
   }}
   .tf-stat-note {{
-    font-size: 0.76rem;
+    font-size: 0.73rem;
     color: {MUTED};
-    margin-top: 0.18rem;
+    margin-top: 0.08rem;
   }}
 
   /* Pull-quote voor CEO-zin, conclusies en actieve uitleg */
@@ -219,13 +224,14 @@ def inject_studio_css() -> None:
     line-height: 1.1;
   }}
 
-  /* Rustige kaartstijl voor Streamlit-elementen + vaste Volledig-scherm balk boven elke Plotly-grafiek */
+  /* Rustige kaartstijl voor Plotly zonder loze witruimte erboven */
   [data-testid="stPlotlyChart"] {{
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 1.45rem 0 0 0 !important;
-    overflow: visible !important;
+    background: #FFFFFF;
+    border: 1px solid {BORDER};
+    border-radius: 6px;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
   }}
   [data-testid="stPlotlyChart"] > div,
   [data-testid="stPlotlyChart"] .js-plotly-plot,
@@ -234,9 +240,9 @@ def inject_studio_css() -> None:
     overflow: visible !important;
   }}
   [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar-container {{
-    top: -24px !important;
-    right: 2px !important;
-    height: 24px !important;
+    top: 4px !important;
+    right: 6px !important;
+    height: 22px !important;
   }}
   [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar {{
     background: transparent !important;
@@ -310,68 +316,68 @@ def inject_studio_css() -> None:
     line-height: 1;
   }}
 
-  /* PAAC Directie-slide kop & besluitkaart */
+  /* PAAC Directie-slide kop & besluitkaart (compact voor no-scroll scherm) */
   .tf-paac-head {{
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    margin: 0.2rem 0 0.5rem 0;
-    padding-bottom: 0.42rem;
+    gap: 0.8rem;
+    margin: 0.05rem 0 0.2rem 0;
+    padding-bottom: 0.28rem;
     border-bottom: 1px solid {BORDER};
   }}
   .tf-paac-title {{
-    font-size: 1.22rem;
+    font-size: 1.12rem;
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
     color: {INK};
-    margin: 0.06rem 0 0 0;
-    line-height: 1.22;
+    margin: 0.02rem 0 0 0;
+    line-height: 1.2;
   }}
   .tf-paac-sub {{
-    font-size: 0.83rem;
+    font-size: 0.79rem;
     color: {MUTED};
-    margin-top: 0.16rem;
-    line-height: 1.35;
+    margin-top: 0.08rem;
+    line-height: 1.28;
   }}
   .tf-paac-pill {{
     flex-shrink: 0;
     font-family: 'IBM Plex Mono', monospace;
-    font-size: 0.71rem;
+    font-size: 0.69rem;
     font-weight: 600;
     color: {GREY_INK};
     background: {SURFACE};
     border: 1px solid {BORDER};
-    padding: 0.28rem 0.65rem;
+    padding: 0.2rem 0.55rem;
     border-radius: 999px;
     white-space: nowrap;
   }}
   .tf-paac-action {{
     display: flex;
-    align-items: stretch;
+    align-items: center;
     justify-content: space-between;
-    gap: 1.1rem;
+    gap: 1.0rem;
     background: {SURFACE};
     border: 1px solid {BORDER};
     border-left: 4px solid {PASTEL_BLUE};
-    border-radius: 0 8px 8px 0;
-    padding: 0.62rem 1.0rem;
-    margin: 0.35rem 0 0.45rem 0;
+    border-radius: 0 6px 6px 0;
+    padding: 0.42rem 0.88rem;
+    margin: 0.1rem 0 0 0;
   }}
   .tf-paac-action-main {{
     flex: 1;
   }}
   .tf-paac-action-title {{
-    font-size: 0.96rem;
+    font-size: 0.88rem;
     font-weight: 700;
     color: {INK};
-    line-height: 1.4;
+    line-height: 1.3;
   }}
   .tf-paac-action-sub {{
-    font-size: 0.84rem;
+    font-size: 0.78rem;
     color: {MUTED};
-    margin-top: 0.22rem;
-    line-height: 1.42;
+    margin-top: 0.1rem;
+    line-height: 1.3;
   }}
   .tf-paac-owner {{
     flex-shrink: 0;
