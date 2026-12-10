@@ -454,29 +454,11 @@ def compute_voorraad_analysis(
     planken_df["Dekking_weken"] = planken_df["Voorraad_planken"] / planken_df["Weekverbruik"].clip(lower=0.1)
     planken_df["Levertijd_weken"] = planken_df["Max_levertijd_dagen"] / 7.0
 
-    # Laatste peildatum voorraadwaarde (verhuisd van Pagina 1 naar Pagina 3: Doel van voorraad)
-    vg_last_full = abc["Laatste_voorraad"] * abc["Standaard_kostprijs"]
-    val_gereed_last = float(vg_last_full.sum())
-    val_grond_last = float((planken_df["Voorraad_planken"] * planken_df["Standaard_prijs_eur"]).sum())
-    val_totaal_last = val_gereed_last + val_grond_last
-
-    # Kapitaal boven streefdekking (> 1,5 maand) of in C-klasse
-    excess_stuks = (abc["Laatste_voorraad"] - (abc["Gem_maandvraag"] * 1.5)).clip(lower=0.0)
-    excess_kapitaal_eur = float((excess_stuks * abc["Standaard_kostprijs"]).sum())
-    a_stockouts = int(abc.loc[abc["ABC_klasse"] == "A", "Maanden_nul"].sum())
-    tot_stockouts = int(abc["Maanden_nul"].sum())
-
     return {
         "abc": abc,
         "class_summary": class_summary,
         "planken_df": planken_df,
         "last_periode": last_p,
-        "val_gereed": val_gereed_last,
-        "val_grond": val_grond_last,
-        "voorraadwaarde": val_totaal_last,
-        "excess_kapitaal_eur": excess_kapitaal_eur,
-        "a_stockouts": a_stockouts,
-        "tot_stockouts": tot_stockouts,
     }
 
 
@@ -542,53 +524,7 @@ def compute_capaciteit_analysis(
         .sort_values("Aantal_afgekeurd", ascending=False)
     )
 
-    # Tijdreeks per maand (Over de tijd): Knelpunt L3 Afwerking bezetting + afwezigheid vs. Voorraad gereed product
-    l3_contract_wk = float(
-        ds.medewerkers[ds.medewerkers["ProductielijnID"] == "L3"]["Contracturen_per_week"].sum()
-    )
-    l3_bruto_mnd = max(1.0, l3_contract_wk * 4.33)
-
-    prod_m_l3 = (
-        prod[prod["ProductielijnID"] == "L3"]
-        .groupby("Periode", as_index=False)
-        .agg(L3_arbeidsuren=("Arbeidsuren", "sum"), L3_goed=("Aantal_goed", "sum"))
-    )
-    afw_m_l3 = (
-        afw[afw["ProductielijnID"] == "L3"]
-        .groupby("Periode", as_index=False)
-        .agg(L3_afwezig_uren=("Uren", "sum"))
-    )
-    inv_m_l3 = (
-        inv[inv["ProductielijnID"] == "L3"]
-        .groupby("Periode", as_index=False)
-        .agg(L3_invaller_uren=("Uren", "sum"))
-    )
-
-    vg_filt = ds.voorraad_gereed.merge(ds.artikelen[["StockCode", "Productgroep"]], on="StockCode", how="left")
-    if productgroepen:
-        vg_filt = vg_filt[vg_filt["Productgroep"].isin(productgroepen)]
-    vg_m = (
-        vg_filt.groupby("Periode", as_index=False)
-        .agg(
-            Voorraad_gereed_stuks=("Voorraad_stuks", "sum"),
-            Stockout_skus=("Voorraad_stuks", lambda s: int((s == 0).sum())),
-        )
-    )
-
-    log_periodes = sorted(prod["Periode"].unique().tolist())
-    ts_df = pd.DataFrame({"Periode": log_periodes})
-    ts_df = (
-        ts_df.merge(prod_m_l3, on="Periode", how="left")
-        .merge(afw_m_l3, on="Periode", how="left")
-        .merge(inv_m_l3, on="Periode", how="left")
-        .merge(vg_m, on="Periode", how="left")
-        .fillna(0)
-    )
-    ts_df["L3_netto_uren"] = (l3_bruto_mnd - ts_df["L3_afwezig_uren"] + ts_df["L3_invaller_uren"]).clip(lower=40.0)
-    ts_df["L3_bezetting_pct"] = (100.0 * ts_df["L3_arbeidsuren"] / ts_df["L3_netto_uren"]).clip(upper=140.0)
-
     return {
         "stations": st_df.sort_values("ProductielijnID"),
         "uitval_redenen": uitval_redenen,
-        "monthly_l3_chain": ts_df.sort_values("Periode").reset_index(drop=True),
     }

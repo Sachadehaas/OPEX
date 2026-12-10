@@ -70,10 +70,10 @@ def inject_studio_css() -> None:
 
   .block-container {{
     max-width: 1480px;
-    padding-top: 2.35rem !important;
-    padding-bottom: 1.5rem;
-    padding-left: 1.8rem;
-    padding-right: 1.8rem;
+    padding-top: 3.8rem !important;
+    padding-bottom: 2.5rem;
+    padding-left: 2rem;
+    padding-right: 2rem;
   }}
 
   /* Bovenste masthead */
@@ -141,10 +141,10 @@ def inject_studio_css() -> None:
     border: 1px solid {BORDER};
     border-radius: 6px;
     overflow: hidden;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.85rem;
   }}
   .tf-stat-cell {{
-    padding: 0.52rem 0.9rem;
+    padding: 0.72rem 1rem;
     border-right: 1px solid {BORDER};
   }}
   .tf-stat-cell:last-child {{
@@ -224,7 +224,7 @@ def inject_studio_css() -> None:
     background: transparent;
     border: none;
     border-radius: 0;
-    padding: 1.45rem 0 0 0 !important;
+    padding: 2.15rem 0 0 0 !important;
     overflow: visible !important;
   }}
   [data-testid="stPlotlyChart"] > div,
@@ -234,9 +234,9 @@ def inject_studio_css() -> None:
     overflow: visible !important;
   }}
   [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar-container {{
-    top: -24px !important;
+    top: -30px !important;
     right: 2px !important;
-    height: 24px !important;
+    height: 28px !important;
   }}
   [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar {{
     background: transparent !important;
@@ -316,23 +316,23 @@ def inject_studio_css() -> None:
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    margin: 0.2rem 0 0.5rem 0;
-    padding-bottom: 0.42rem;
+    margin: 0.45rem 0 0.85rem 0;
+    padding-bottom: 0.6rem;
     border-bottom: 1px solid {BORDER};
   }}
   .tf-paac-title {{
-    font-size: 1.22rem;
+    font-size: 1.32rem;
     font-weight: 800;
     letter-spacing: -0.02em;
     color: {INK};
-    margin: 0.06rem 0 0 0;
-    line-height: 1.22;
+    margin: 0.1rem 0 0 0;
+    line-height: 1.25;
   }}
   .tf-paac-sub {{
-    font-size: 0.83rem;
+    font-size: 0.87rem;
     color: {MUTED};
-    margin-top: 0.16rem;
-    line-height: 1.35;
+    margin-top: 0.24rem;
+    line-height: 1.4;
   }}
   .tf-paac-pill {{
     flex-shrink: 0;
@@ -350,13 +350,13 @@ def inject_studio_css() -> None:
     display: flex;
     align-items: stretch;
     justify-content: space-between;
-    gap: 1.1rem;
+    gap: 1.25rem;
     background: {SURFACE};
     border: 1px solid {BORDER};
     border-left: 4px solid {PASTEL_BLUE};
     border-radius: 0 8px 8px 0;
-    padding: 0.62rem 1.0rem;
-    margin: 0.35rem 0 0.45rem 0;
+    padding: 0.9rem 1.15rem;
+    margin: 0.55rem 0 0.75rem 0;
   }}
   .tf-paac-action-main {{
     flex: 1;
