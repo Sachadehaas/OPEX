@@ -395,7 +395,7 @@ def evaluate_spatial_twin(
     item_map = {it.id: it for it in items}
     warnings = validate_layout(items)
 
-    mt = compute_monthly_twin_table(ds, params, growth_pct=growth_pct, demand_source="MES_en_ERP")
+    mt = compute_monthly_twin_table(ds, params, growth_pct=growth_pct, demand_source="MES_en_ERP", target_periodes=[ref_periode])
     sub_m = mt[(mt["Periode"] == ref_periode) & (mt["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
     workdays = int(sub_m["Werkdagen"].iloc[0]) if len(sub_m) else 22
 
@@ -406,7 +406,7 @@ def evaluate_spatial_twin(
     peak_23 = vl_ref.groupby("Vak")["Bezet_m2"].max().to_dict()
     avg_23 = vl_ref.groupby("Vak")["Bezet_m2"].mean().to_dict()
 
-    m0 = compute_monthly_twin_table(ds, params, growth_pct=0.0, demand_source="MES_en_ERP")
+    m0 = compute_monthly_twin_table(ds, params, growth_pct=0.0, demand_source="MES_en_ERP", target_periodes=[ref_periode])
     m0_ref = m0[(m0["Periode"] == ref_periode) & (m0["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
     afw_base_little = max(1.0, float(m0_ref.loc["Afwerking", "Vloer_m2_little"]))
     afw_peak_factor = peak_23.get("Rij afwerking", 21.2) / afw_base_little
@@ -816,3 +816,341 @@ def build_floorplan_svg(
     )
     parts.append("</svg>")
     return "\n".join(parts)
+
+
+def build_floorplan_plotly(
+    items: List[FloorItem],
+    spatial_eval: Dict[str, object],
+    show_route: bool = True,
+    show_sheet_split: bool = True,
+    selected_item_id: Optional[str] = None,
+):
+    """Interactieve klikbare Plotly-plattegrond (88 x 33 m, 1 hokje = 1 m).
+
+    Elke machine en elk wachtrijvak heeft klikbare selectiepunten (`customdata = item.id`),
+    zodat klikken op een onderdeel in de tekening direct de dropdown 'Kies machine of wachtrijvak' bijwerkt.
+    """
+    import plotly.graph_objects as go
+
+    fig = go.Figure()
+
+    # 1. 1m / 5m / 10m raster (lichte vormen)
+    for xm in range(0, int(HALL_W) + 1):
+        is_10 = xm % 10 == 0
+        is_5 = xm % 5 == 0
+        if is_10 or is_5:
+            fig.add_shape(
+                type="line",
+                x0=xm,
+                y0=0,
+                x1=xm,
+                y1=HALL_H,
+                line=dict(color="#CBD5E1" if is_10 else "#E2E8F0", width=1.1 if is_10 else 0.7),
+                layer="below",
+            )
+    for ym in range(0, int(HALL_H) + 1):
+        is_10 = ym % 10 == 0
+        is_5 = ym % 5 == 0
+        if is_10 or is_5:
+            fig.add_shape(
+                type="line",
+                x0=0,
+                y0=ym,
+                x1=HALL_W,
+                y1=ym,
+                line=dict(color="#CBD5E1" if is_10 else "#E2E8F0", width=1.1 if is_10 else 0.7),
+                layer="below",
+            )
+
+    # Buitenmuren hal + Laaddock links + Kantoor (vast)
+    fig.add_shape(
+        type="rect",
+        x0=0,
+        y0=0,
+        x1=HALL_W,
+        y1=HALL_H,
+        line=dict(color="#0F172A", width=2.4),
+        fillcolor="rgba(255,255,255,0.92)",
+        layer="below",
+    )
+    fig.add_shape(
+        type="line",
+        x0=0,
+        y0=4.0,
+        x1=0,
+        y1=28.0,
+        line=dict(color="#25167A", width=6.0),
+    )
+    fig.add_annotation(
+        x=-1.6,
+        y=16.0,
+        text="<b>LAADDOCK</b>",
+        textangle=-90,
+        showarrow=False,
+        font=dict(size=10, color="#25167A"),
+    )
+
+    ox, oy, ow, oh = OFFICE_RECT
+    fig.add_shape(
+        type="rect",
+        x0=ox,
+        y0=oy,
+        x1=ox + ow,
+        y1=oy + oh,
+        line=dict(color="#1E293B", width=1.8),
+        fillcolor="#E2E8F0",
+    )
+    fig.add_annotation(
+        x=ox + ow / 2.0,
+        y=oy + oh / 2.0,
+        text="<b>KANTOOR</b><br>10×10 m (vast)",
+        showarrow=False,
+        font=dict(size=9.5, color="#1E293B"),
+    )
+
+    if show_sheet_split:
+        fig.add_shape(
+            type="line",
+            x0=SPLIT_X,
+            y0=-0.6,
+            x1=SPLIT_X,
+            y1=HALL_H + 0.6,
+            line=dict(color="#6D28D9", width=1.3, dash="dash"),
+        )
+        fig.add_annotation(
+            x=SPLIT_X,
+            y=HALL_H + 1.0,
+            text="Vel 1 (0–44 m) | Vel 2 (44–88 m)",
+            showarrow=False,
+            font=dict(size=9.5, color="#6D28D9"),
+        )
+
+    # 2. Wachtrij- & opslagvakken
+    vak_status = spatial_eval.get("vak_status_map", {})
+    click_x: List[float] = []
+    click_y: List[float] = []
+    click_ids: List[str] = []
+    click_hover: List[str] = []
+
+    def _add_hit_points(it: FloorItem, hover_txt: str) -> None:
+        # Plaats klikpunten op een fijn raster binnen het object zodat elke klik raak is
+        nx = max(1, min(4, int(round(it.w / 3.2))))
+        ny = max(1, min(3, int(round(it.h / 2.8))))
+        for ix in range(nx):
+            for iy in range(ny):
+                px_c = it.x + it.w * (ix + 0.5) / nx
+                py_c = it.y + it.h * (iy + 0.5) / ny
+                click_x.append(px_c)
+                click_y.append(py_c)
+                click_ids.append(it.id)
+                click_hover.append(hover_txt)
+
+    for it in items:
+        if it.kind != "vak":
+            continue
+        vst = vak_status.get(it.id, {})
+        vul = float(vst.get("Piek_vulling_pct", 50.0))
+        piek_m2 = float(vst.get("Piekdag_nodig_m2", 0.0))
+        cap_m2 = it.w * it.h
+        if vul > 100.0:
+            fill_c, strk_c, badge_c = "#FEE2E2", "#B91C1C", "#B91C1C"
+        elif vul >= 85.0:
+            fill_c, strk_c, badge_c = "#FEF3C7", "#B45309", "#B45309"
+        else:
+            fill_c, strk_c, badge_c = "#EFF6FF", "#2B4C8C", "#1E40AF"
+
+        is_sel = it.id == selected_item_id
+        fig.add_shape(
+            type="rect",
+            x0=it.x,
+            y0=it.y,
+            x1=it.x + it.w,
+            y1=it.y + it.h,
+            line=dict(color="#1E40AF" if is_sel else strk_c, width=3.0 if is_sel else 1.4, dash="solid" if is_sel else "dot"),
+            fillcolor=fill_c,
+        )
+        short_nm = it.naam.replace(" (24/7)", "")
+        fig.add_annotation(
+            x=it.x + it.w / 2.0,
+            y=it.y + it.h / 2.0,
+            text=f"<b>{short_nm}</b><br><span style='color:{badge_c}'>{piek_m2:.1f}/{cap_m2:.0f} m² ({vul:.0f}%)</span>",
+            showarrow=False,
+            font=dict(size=9.2, color="#0F172A"),
+        )
+        _add_hit_points(
+            it,
+            f"<b>[Vak] {it.naam}</b><br>Positie: ({it.x:.0f}, {it.y:.0f}) · Maat: {it.w:.0f}×{it.h:.0f} m ({cap_m2:.0f} m²)"
+            f"<br>Piekdag: {piek_m2:.1f} m² ({vul:.0f}%)<br><i>Klik om te selecteren</i>",
+        )
+
+    # 3. Ketel-laadspoor + alle 8 machines op ware grootte
+    in_pts_x, in_pts_y, in_txt = [], [], []
+    out_pts_x, out_pts_y, out_txt = [], [], []
+    for it in items:
+        if it.kind != "machine":
+            continue
+        spec = MACHINE_SPECS[it.id]
+        if it.id == "ketel":
+            lx, ly, lw, lh = get_ketel_laadspoor_rect(it)
+            fig.add_shape(
+                type="rect",
+                x0=lx,
+                y0=ly,
+                x1=lx + lw,
+                y1=ly + lh,
+                line=dict(color="#4338CA", width=1.2, dash="dot"),
+                fillcolor="#EEF2FF",
+            )
+            fig.add_annotation(
+                x=lx + lw / 2.0,
+                y=ly + lh / 2.0,
+                text="laadspoor<br>6 m vrij",
+                showarrow=False,
+                font=dict(size=8.2, color="#3730A3"),
+            )
+
+        is_sel = it.id == selected_item_id
+        fig.add_shape(
+            type="rect",
+            x0=it.x,
+            y0=it.y,
+            x1=it.x + it.w,
+            y1=it.y + it.h,
+            line=dict(color="#1E40AF" if is_sel else str(spec["rand"]), width=3.2 if is_sel else 1.8),
+            fillcolor=str(spec["kleur"]),
+        )
+        fig.add_annotation(
+            x=it.x + it.w / 2.0,
+            y=it.y + it.h / 2.0,
+            text=f"<b>{it.naam}</b><br>{it.w:.0f}×{it.h:.0f} m",
+            showarrow=False,
+            font=dict(size=9.4, color="#1C242B"),
+        )
+        _add_hit_points(
+            it,
+            f"<b>[Machine] {it.naam}</b><br>Positie: ({it.x:.0f}, {it.y:.0f}) · Maat: {it.w:.0f}×{it.h:.0f} m"
+            f"<br>Richting: {ORIENTATION_LABELS.get(it.orient, it.orient)}<br><i>Klik om te selecteren</i>",
+        )
+
+        p_in, p_out = get_in_out_points(it)
+        if bool(spec["single_door"]):
+            in_pts_x.append(p_in[0])
+            in_pts_y.append(p_in[1])
+            in_txt.append("I/O")
+        else:
+            in_pts_x.append(p_in[0])
+            in_pts_y.append(p_in[1])
+            in_txt.append("IN")
+            out_pts_x.append(p_out[0])
+            out_pts_y.append(p_out[1])
+            out_txt.append("UIT")
+
+    if in_pts_x:
+        fig.add_trace(
+            go.Scatter(
+                x=in_pts_x,
+                y=in_pts_y,
+                mode="markers+text",
+                text=in_txt,
+                textposition="middle center",
+                textfont=dict(size=7.5, color="#1E3A8A"),
+                marker=dict(size=16, color="#DBEAFE", line=dict(width=1.2, color="#1E40AF")),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+    if out_pts_x:
+        fig.add_trace(
+            go.Scatter(
+                x=out_pts_x,
+                y=out_pts_y,
+                mode="markers+text",
+                text=out_txt,
+                textposition="middle center",
+                textfont=dict(size=7.0, color="#831843"),
+                marker=dict(size=16, color="#FCE7F3", line=dict(width=1.2, color="#9D174D")),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+
+    # 4. Route van één partij (UIT -> IN)
+    if show_route:
+        for lg in spatial_eval.get("legs", []):
+            x1, y1 = lg["p_out"]
+            x2, y2 = lg["p_in"]
+            dist_m = float(lg["Meters_UIT_naar_IN"])
+            if dist_m < 0.2:
+                continue
+            is_rb = bool(lg["Is_rollerbaan"])
+            col = "#0F766E" if is_rb else "#2B4C8C"
+            fig.add_trace(
+                go.Scatter(
+                    x=[x1, x2, x2],
+                    y=[y1, y1, y2],
+                    mode="lines",
+                    line=dict(color=col, width=2.6 if is_rb else 1.5, dash="solid" if is_rb else "dot"),
+                    hoverinfo="skip",
+                    showlegend=False,
+                )
+            )
+            lbl_txt = f"RB {dist_m:.0f}m" if is_rb else f"{dist_m:.0f}m"
+            fig.add_annotation(
+                x=(x1 + x2) / 2.0,
+                y=(y1 + y2) / 2.0,
+                text=f"<b>{lbl_txt}</b>",
+                showarrow=False,
+                bgcolor="rgba(255,255,255,0.88)",
+                bordercolor=col,
+                borderwidth=0.7,
+                font=dict(size=8.2, color=col),
+            )
+
+    # 5. Klikbare selectie-laag (bovenop alle vormen zodat klikken op elke machine/vak werkt)
+    fig.add_trace(
+        go.Scatter(
+            x=click_x,
+            y=click_y,
+            mode="markers",
+            marker=dict(size=26, color="rgba(30, 64, 175, 0.01)"),
+            customdata=click_ids,
+            text=click_hover,
+            hovertemplate="%{text}<extra></extra>",
+            showlegend=False,
+        )
+    )
+
+    tot_m = float(spatial_eval.get("tot_partij_meters", 0.0))
+    n_rb = int(spatial_eval.get("n_rollerbanen", 0))
+    fig.update_layout(
+        title=dict(
+            text=f"<b>Opzet 3 · Hal 88 × 33 m (1 hokje = 1 m)</b> · Partijroute: {tot_m:.0f} m · {n_rb} rollerbanen (≤ 3 m)",
+            x=0.0,
+            font=dict(size=13, color="#1C242B"),
+        ),
+        height=515,
+        margin=dict(l=34, r=14, t=42, b=34),
+        plot_bgcolor="#FAF8F5",
+        paper_bgcolor="#FFFFFF",
+        clickmode="event+select",
+        hoverlabel=dict(bgcolor="#FFFFFF", bordercolor="#DDD6CC", font=dict(size=11.5, color="#1C242B")),
+    )
+    fig.update_xaxes(
+        range=[-3.5, HALL_W + 1.0],
+        dtick=10,
+        showgrid=False,
+        zeroline=False,
+        ticksuffix=" m",
+        tickfont=dict(size=10.5, color="#475569"),
+    )
+    fig.update_yaxes(
+        range=[-1.2, HALL_H + 2.0],
+        dtick=10,
+        scaleanchor="x",
+        scaleratio=1,
+        showgrid=False,
+        zeroline=False,
+        ticksuffix=" m",
+        tickfont=dict(size=10.5, color="#475569"),
+    )
+    return fig

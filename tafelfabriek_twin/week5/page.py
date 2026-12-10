@@ -14,7 +14,7 @@ from opdracht1.svg import render_interactive_svg_html
 from shared import ui_theme as ui
 from week4 import loader as w4l
 from week4.analytics import fmt_nl, fmt_nl_signed
-from week5 import layout as w5ly, loader as w5l, pdf as w5p, twin_model as w5m, views as w5v
+from week5 import api as w5api, layout as w5ly, loader as w5l, pdf as w5p, twin_model as w5m, views as w5v
 
 DEFAULT_AI_NOTE = (
     "Wat AI deed: AI hielp bij het opzetten van de Python/Streamlit-code voor de data-flowchart, de wachtrijformules, "
@@ -30,12 +30,44 @@ DEFAULT_AI_NOTE = (
 )
 
 
+@st.cache_resource
+def _ensure_w5_backend() -> Dict[str, str]:
+    """Start de FastAPI-backend (http://127.0.0.1:8502) eenmalig automatisch op de achtergrond."""
+    return w5api.ensure_backend_started()
+
+
 @st.cache_data
 def _cached_w5_bundle() -> Tuple[w5l.Week5Dataset, w5m.TwinParameters]:
     w4_ds = w4l.load_and_clean_dataset()
     ds5 = w5l.load_week5_dataset(w4_ds=w4_ds)
     params = w5m.extract_twin_parameters(ds5)
     return ds5, params
+
+
+@st.cache_data
+def _cached_w5_monthly(growth_pct: float, target_periode: str | None = None) -> pd.DataFrame:
+    ds5, params = _cached_w5_bundle()
+    tp = [target_periode] if target_periode else None
+    return w5m.compute_monthly_twin_table(ds5, params, growth_pct=float(growth_pct), demand_source="MES_en_ERP", target_periodes=tp)
+
+
+@st.cache_data
+def _cached_w5_growth_curve(vak_caps_key: Tuple[Tuple[str, float], ...], ref_periode: str = "2026-10") -> dict:
+    ds5, params = _cached_w5_bundle()
+    return w5m.evaluate_growth_curve(ds5, params, dict(vak_caps_key), ref_periode=ref_periode)
+
+
+@st.cache_data
+def _cached_w5_validation(val_periode: str) -> dict:
+    ds5, params = _cached_w5_bundle()
+    return w5m.compute_validation_table(ds5, params, periode_choice=val_periode)
+
+
+@st.cache_data
+def _cached_w5_spatial(items_json: str, growth_pct: float, ref_periode: str = "2026-10") -> dict:
+    ds5, params = _cached_w5_bundle()
+    items = [w5ly.FloorItem(**d) for d in json.loads(items_json)]
+    return w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=float(growth_pct), ref_periode=ref_periode)
 
 
 @st.cache_data
@@ -157,12 +189,14 @@ def _reset_layout_v1() -> None:
 def render_week5_view() -> None:
     """Hoofdview voor Tab 05: Digital Twin op Data (Week 5 · Groep 19 · Opzet 3)."""
     _init_w5_state()
+    _ensure_w5_backend()
     ds5, params = _cached_w5_bundle()
     items = _get_layout_items()
+    items_json = json.dumps([asdict(it) for it in items], sort_keys=True)
     growth_pct = float(st.session_state["w5_groei"])
 
-    vak_caps = {it.naam.replace(" (24/7)", ""): it.w * it.h for it in items if it.kind == "vak"}
-    gr_res = w5m.evaluate_growth_curve(ds5, params, vak_caps, ref_periode="2026-10")
+    vak_caps_key = tuple(sorted((it.naam.replace(" (24/7)", ""), float(it.w * it.h)) for it in items if it.kind == "vak"))
+    gr_res = _cached_w5_growth_curve(vak_caps_key, ref_periode="2026-10")
     g100 = float(gr_res["groei_100_pct"])
     gvak = gr_res["groei_vak_vol_pct"]
     g_ideaal_kost = float(gr_res["ideaal_min_kost_groei_pct"])
@@ -222,32 +256,37 @@ def render_week5_view() -> None:
             help=f"Station {gr_res['station_100']} bereikt 100% bezetting in piekmaand oktober",
         )
 
-    items_json = json.dumps([asdict(it) for it in items], sort_keys=True)
     with top_c4:
         with st.popover("Exporteren", width="stretch"):
-            pdf_inlever = _cached_w5_inlever_pdf(
-                items_json,
-                growth_pct,
-                st.session_state["w5_val_periode"],
-                st.session_state["w5_ai_note"],
-            )
-            st.download_button(
-                "Inlever-PDF (5 pag. A3)",
-                data=pdf_inlever,
-                file_name="opdracht5_digital_twin_groep19.pdf",
-                mime="application/pdf",
-                on_click="ignore",
-                width="stretch",
-            )
-            pdf_lego = _cached_w5_lego_pdf(items_json, growth_pct)
-            st.download_button(
-                "LEGO 2x A3 (100% · 1m=8mm)",
-                data=pdf_lego,
-                file_name="opdracht5_plattegrond_opzet3_ware_grootte_2xA3.pdf",
-                mime="application/pdf",
-                on_click="ignore",
-                width="stretch",
-            )
+            st.caption("PDF's worden pas op aanvraag gebouwd voor maximale snelheid.")
+            inlever_sig = (items_json, growth_pct, st.session_state["w5_val_periode"], st.session_state["w5_ai_note"])
+            if st.button("Genereer Inlever-PDF (5 pag. A3)", key="w5_gen_pdf_inlever", width="stretch"):
+                st.session_state["w5_pdf_inlever_bytes"] = _cached_w5_inlever_pdf(*inlever_sig)
+                st.session_state["w5_pdf_inlever_sig"] = inlever_sig
+            if st.session_state.get("w5_pdf_inlever_sig") == inlever_sig and "w5_pdf_inlever_bytes" in st.session_state:
+                st.download_button(
+                    "Download Inlever-PDF",
+                    data=st.session_state["w5_pdf_inlever_bytes"],
+                    file_name="opdracht5_digital_twin_groep19.pdf",
+                    mime="application/pdf",
+                    on_click="ignore",
+                    width="stretch",
+                )
+
+            lego_sig = (items_json, growth_pct)
+            if st.button("Genereer LEGO 2x A3 (100%)", key="w5_gen_pdf_lego", width="stretch"):
+                st.session_state["w5_pdf_lego_bytes"] = _cached_w5_lego_pdf(*lego_sig)
+                st.session_state["w5_pdf_lego_sig"] = lego_sig
+            if st.session_state.get("w5_pdf_lego_sig") == lego_sig and "w5_pdf_lego_bytes" in st.session_state:
+                st.download_button(
+                    "Download LEGO 2x A3 PDF",
+                    data=st.session_state["w5_pdf_lego_bytes"],
+                    file_name="opdracht5_plattegrond_opzet3_ware_grootte_2xA3.pdf",
+                    mime="application/pdf",
+                    on_click="ignore",
+                    width="stretch",
+                )
+
             st.download_button(
                 "Plattegrond opslaan (JSON)",
                 data=items_json.encode("utf-8"),
@@ -275,11 +314,15 @@ def render_week5_view() -> None:
     )
     active_sub = st.session_state["w5_sub_last"]
 
-    # Gedeelde doorrekening bij huidige groeiknop
-    monthly_df = w5m.compute_monthly_twin_table(ds5, params, growth_pct=growth_pct, demand_source="MES_en_ERP")
-    okt_df = monthly_df[(monthly_df["Periode"] == "2026-10") & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")]
-    spatial_now = w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=growth_pct, ref_periode="2026-10")
-    route_okt = w5m.compute_partij_route_summary(monthly_df, params, periode="2026-10")
+    # Gedeelde doorrekening bij huidige groeiknop (volledig gecached + alleen nodige maanden)
+    if active_sub == "2 · In cijfers":
+        monthly_df = _cached_w5_monthly(growth_pct, target_periode=None)
+        okt_df = monthly_df[(monthly_df["Periode"] == "2026-10") & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")]
+    else:
+        monthly_df = _cached_w5_monthly(growth_pct, target_periode="2026-10")
+        okt_df = monthly_df[monthly_df["Station"] != "Zagerij L1 (personeel totaal)"]
+    spatial_now = _cached_w5_spatial(items_json, growth_pct, ref_periode="2026-10")
+    route_okt = w5m.compute_partij_route_summary(okt_df, params, periode="2026-10")
 
     # ==================================================================
     # SUB-TAB 1 · FLOWCHART OP DATA
@@ -518,6 +561,11 @@ def render_week5_view() -> None:
             for w_msg in spatial_now["warnings"]:
                 ui.render_pull_quote("Ruimtelijke botsing gedetecteerd", w_msg, "Verschuif of draai het onderdeel hieronder zodat alle gangpaden en muren vrij zijn.", border_color=ui.CRIMSON)
 
+        # Verwerk eventuele nieuwe klik vanuit de tekening vóórdat de selectbox wordt aangemaakt
+        pending_pick = st.session_state.pop("w5_pending_sel_item", None)
+        if pending_pick:
+            st.session_state["w5_sel_item"] = pending_pick
+
         # Interactieve Schuif- & Vakgrootte-editor (links plattegrond, rechts schuifpaneel)
         ed_left, ed_right = st.columns([7.1, 2.9], gap="medium")
 
@@ -640,14 +688,37 @@ def render_week5_view() -> None:
                 st.success(f"Opgeslagen: week5/layouts/{saved_fn}")
 
         with ed_left:
-            fp_svg = w5ly.build_floorplan_svg(
+            fp_fig = w5ly.build_floorplan_plotly(
                 items=items,
                 spatial_eval=spatial_now,
                 show_route=show_rt,
                 show_sheet_split=show_sp,
                 selected_item_id=sel_id,
             )
-            components.html(render_interactive_svg_html(fp_svg, height_px=545), height=545, scrolling=False)
+            floor_ev = st.plotly_chart(
+                fp_fig,
+                width="stretch",
+                config=ui.PLOTLY_CONFIG,
+                key="w5_floor_plot",
+                on_select="rerun",
+                selection_mode="points",
+            )
+            st.caption("Tip: klik direct op een machine of wachtrijvak in de tekening om hem te selecteren en met ← → ↓ ↑ te verschuiven.")
+            if floor_ev and isinstance(floor_ev, dict):
+                pts = floor_ev.get("selection", {}).get("points", [])
+                if pts:
+                    picked_id = pts[0].get("customdata")
+                    if (
+                        picked_id
+                        and picked_id in item_labels
+                        and picked_id != st.session_state.get("w5_last_floor_click")
+                    ):
+                        st.session_state["w5_last_floor_click"] = picked_id
+                        if picked_id != st.session_state.get("w5_sel_item"):
+                            st.session_state["w5_pending_sel_item"] = picked_id
+                            st.rerun(scope="fragment")
+                else:
+                    st.session_state["w5_last_floor_click"] = None
 
         with st.expander("Tabel-editor: verschuif meerdere machines/vakken tegelijk of laad een opgeslagen JSON-indeling"):
             ed_df_in = pd.DataFrame(
@@ -725,7 +796,7 @@ def render_week5_view() -> None:
                 options=["2026-10", "2026-09", "Sep-Okt totaal"],
                 key="w5_val_periode",
             )
-        val_res = w5m.compute_validation_table(ds5, params, periode_choice=val_per)
+        val_res = _cached_w5_validation(val_per)
         vdf = val_res["table"]
 
         ui.render_paac_header(
@@ -872,10 +943,10 @@ def render_week5_view() -> None:
             "Twin Vóór en Na de Knop",
             f"Vergelijking in piekmaand oktober 2026: 0,0% (Huidig) vs. {growth_pct:+.1f}% (Jouw Groeiknop) vs. {g100:+.1f}% (100% Capaciteitsgrens)",
         )
-        m0 = w5m.compute_monthly_twin_table(ds5, params, growth_pct=0.0, demand_source="MES_en_ERP")
-        mk = w5m.compute_monthly_twin_table(ds5, params, growth_pct=g100, demand_source="MES_en_ERP")
-        sp0 = w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=0.0, ref_periode="2026-10")
-        spk = w5ly.evaluate_spatial_twin(ds5, params, items, growth_pct=g100, ref_periode="2026-10")
+        m0 = _cached_w5_monthly(0.0, target_periode="2026-10")
+        mk = _cached_w5_monthly(g100, target_periode="2026-10")
+        sp0 = _cached_w5_spatial(items_json, 0.0, ref_periode="2026-10")
+        spk = _cached_w5_spatial(items_json, g100, ref_periode="2026-10")
 
         s0 = m0[(m0["Periode"] == "2026-10") & (m0["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
         sg = okt_df.set_index("Station")

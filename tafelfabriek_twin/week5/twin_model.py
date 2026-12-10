@@ -374,6 +374,7 @@ def compute_monthly_twin_table(
     params: TwinParameters,
     growth_pct: float = 0.0,
     demand_source: str = "MES_en_ERP",
+    target_periodes: Optional[List[str]] = None,
 ) -> pd.DataFrame:
     """Onderdeel 2 & 5: Bereken per maand (nov 2025 – okt 2026) en per station (incl. 3 zaagmachines):
     beschikbare uren (ingeroosterd - ziek - vakantie + inval), werkuren bij (1 + groei),
@@ -394,6 +395,9 @@ def compute_monthly_twin_table(
     ev_partij = ds.eventlog[(ds.eventlog["Soort"] == "Partij") & (~ds.eventlog["Is_lopend"])]
 
     log_months = sorted(w4.productie["Periode"].unique().tolist())
+    if target_periodes:
+        t_set = set(target_periodes)
+        log_months = [m for m in log_months if m in t_set]
     rows: List[Dict[str, object]] = []
 
     # Gemiddelde bewerkingstijd per partij (in werkuren) per station o.b.v. productmix
@@ -948,8 +952,8 @@ def evaluate_growth_curve(
         vl_ref = ds.vloer_einde_dag
     base_peak_m2 = vl_ref.groupby("Vak")["Bezet_m2"].max().to_dict()
 
-    # Basistafels bij 0% groei
-    m0 = compute_monthly_twin_table(ds, params, growth_pct=0.0, demand_source="MES_en_ERP")
+    # Basistafels bij 0% groei (alleen ref_periode doorrekenen -> 12x sneller)
+    m0 = compute_monthly_twin_table(ds, params, growth_pct=0.0, demand_source="MES_en_ERP", target_periodes=[ref_periode])
     m0_ref = m0[(m0["Periode"] == ref_periode) & (m0["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
     base_afw_little = max(1.0, float(m0_ref.loc["Afwerking", "Vloer_m2_little"]))
     afw_peak_ratio = base_peak_m2.get("Rij afwerking", 21.2) / base_afw_little
@@ -964,7 +968,7 @@ def evaluate_growth_curve(
 
     for g in growth_grid:
         g_mult = max(0.05, 1.0 + g / 100.0)
-        mt = compute_monthly_twin_table(ds, params, growth_pct=g, demand_source="MES_en_ERP")
+        mt = compute_monthly_twin_table(ds, params, growth_pct=g, demand_source="MES_en_ERP", target_periodes=[ref_periode])
         sub = mt[(mt["Periode"] == ref_periode) & (mt["Station"] != "Zagerij L1 (personeel totaal)")].copy()
         if sub.empty:
             continue

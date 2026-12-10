@@ -427,8 +427,11 @@ def build_jaarkaart_bezetting_plotly(monthly_df: pd.DataFrame, growth_pct: float
         fig,
         f"Jaarkaart bezetting per station ({g_txt}): het jaargemiddelde verbergt de piekmaanden",
         "Stippellijn 85% = wachttijd explodeert · Rode lijn 100% = station bouwt achterstand op (rooster − ziek − vakantie + inval)",
-        height=410,
+        height=445,
+        margin_t=82,
+        margin_b=105,
     )
+    fig.update_layout(legend=dict(y=-0.28))
     _apply_periode_ticks(fig, periodes)
     fig.update_yaxes(title_text="Bezetting (%)", ticksuffix="%")
     return fig
@@ -487,8 +490,12 @@ def build_route_leadtime_plotly(route_summary: Dict[str, object]) -> go.Figure:
         fig,
         f"Doorlooptijd van één partij in {route_summary['periode']}: {fmt_nl(tot_d, 1)} werkdagen totaal, waarvan {fmt_nl(w_d, 1)} dgn wachten",
         "Droogkamer (2,0 etmaal) en wachten vóór Afwerking domineren de doorlooptijd van een productiepartij",
-        height=390,
+        height=445,
+        margin_t=82,
+        margin_b=118,
     )
+    fig.update_layout(legend=dict(y=-0.34))
+    fig.update_xaxes(tickangle=-25)
     fig.update_yaxes(title_text="Dagen in proces")
     return fig
 
@@ -633,8 +640,12 @@ def build_validation_comparison_plotly(val_df: pd.DataFrame, periode_lbl: str) -
         fig,
         f"Validatie ({periode_lbl}): de Digital Twin volgt zowel bezetting als wachttijd uit de MES-eventlog",
         "Het verschil tussen de roze ruit (standaardformule c = 1) en de eventlog toont de echte spreidingsfactor op de vloer",
-        height=400,
+        height=445,
+        margin_t=88,
+        margin_b=105,
     )
+    fig.update_layout(legend=dict(y=-0.26))
+    fig.update_xaxes(tickangle=-20)
     fig.update_yaxes(title_text="Bezetting (%)", ticksuffix="%", row=1, col=1)
     fig.update_yaxes(title_text="Werkuren wachten", row=1, col=2)
     return fig

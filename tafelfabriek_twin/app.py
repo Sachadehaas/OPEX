@@ -1,4 +1,4 @@
-#cd "C:\Users\jimre\OneDrive\Documenten\GitHub\OPEX\tafelfabriek_twin"                                                                 
+#cd "C:\Users\jimre\OneDrive\Documenten\GitHub\OPEX\tafelfabriek_twin" Jim als ik (Sacha) dit doe werkt t niet. gwn streamlit run tafelfabriek_twin/app.py                                                                 
 #>> python -m streamlit run app.py
 
 
