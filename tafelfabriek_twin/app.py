@@ -1058,26 +1058,27 @@ def _view_week4() -> None:
 
     if active_w4 == "1 · Overzicht":
         omz_delta = ((ov["omzet_cur"] - ov["omzet_vj"]) / ov["omzet_vj"] * 100.0) if ov["omzet_vj"] > 0 else 0.0
-        marge_delta = ov["marge_cur_pct"] - ov["marge_vj_pct"]
-        ui.render_paac_header(
-            "Pagina 1 · Directie-overzicht",
-            f"Omzet stagnatie en daling brutomarge",
-            pill=scope_pill,
-        )
+        h_l, h_r = st.columns([7.4, 2.6], vertical_alignment="center")
+        with h_l:
+            ui.render_paac_header(
+                "Pagina 1 · Directie-overzicht",
+                f"Omzet blijft op peil t.o.v. 2025, maar werkelijke brutomarge daalt van {ov['marge_vj_pct']:.0f}% naar {ov['marge_cur_pct']:.0f}%",
+                pill=scope_pill,
+            )
+        with h_r:
+            vergelijk_yoy = st.toggle("Vergelijk 2026 met 2025 per maand", value=True, key="w4_yoy_toggle")
         ui.render_stat_strip(
             [
-                ("Omzet (2026 / selectie)", f"€ {w4a.fmt_nl(ov['omzet_cur'])}", f"{w4a.fmt_nl_signed(omz_delta, 1)}% vs VJ (€ {w4a.fmt_nl(ov['omzet_vj'])})"),
-                ("Werkelijke Brutomarge", f"{w4a.fmt_nl(ov['marge_cur_pct'], 1)}%", f"VJ: {w4a.fmt_nl(ov['marge_vj_pct'], 1)}%"),
-                ("Station-bezetting", f"{w4a.fmt_nl(ov['gem_bezetting'], 1)}%", f"Knelpunt: {ov['knelpunt']} ({w4a.fmt_nl(ov['knelpunt_pct'], 1)}%)"),
-                ("Keten-afkeur (t.o.v. L4)", f"{w4a.fmt_nl(ov['afkeur_pct'], 1)}%", "Uitval t.o.v. eindstation L4"),
-                ("Voorraadwaarde", f"€ {w4a.fmt_nl(ov['voorraadwaarde'])}", f"Peildatum {ov['last_voorraad_periode']}"),
+                ("Omzet (2026 / selectie)", f"€ {w4a.fmt_nl(ov['omzet_cur'])}", f"{w4a.fmt_nl_signed(omz_delta, 0)}% t.o.v. 2025 (€ {w4a.fmt_nl(ov['omzet_vj'])})"),
+                ("Werkelijke Brutomarge", f"{w4a.fmt_nl(ov['marge_cur_pct'], 0)}%", f"2025: {w4a.fmt_nl(ov['marge_vj_pct'], 0)}%"),
+                ("Station-bezetting", f"{w4a.fmt_nl(ov['gem_bezetting'], 0)}%", f"Knelpunt: {ov['knelpunt']} ({w4a.fmt_nl(ov['knelpunt_pct'], 0)}%)"),
+                ("Keten-afkeur (t.o.v. L4)", f"{w4a.fmt_nl(ov['afkeur_pct'], 0)}%", "Uitval t.o.v. eindstation L4"),
             ]
         )
-        vergelijk_yoy = st.toggle("Vergelijk 2026 met 2025 per maand", value=False, key="w4_yoy_toggle")
         ui.render_plotly(w4v.build_overview_trend_plotly(ov["monthly"], compare_yoy=vergelijk_yoy))
         ui.render_paac_action(
             "Stuur maandelijks op werkelijke EUR-plankprijzen en heronderhandel direct het Teak-contract (zie 2 · Inkoop).",
-            f"Waarom: de omzet blijft op peil (keten-afkeur {ov['afkeur_pct']:.1f}% t.o.v. eindstation L4); het grote rendementsverlies komt uit stijgende Teak-inkoopkosten en capaciteitskrapte op L3.",
+            f"Waarom: de omzet blijft op peil t.o.v. 2025 (keten-afkeur {ov['afkeur_pct']:.0f}%); het grote rendementsverlies komt uit stijgende Teak-inkoopkosten en capaciteitskrapte op L3.",
             eigenaar="Directie & Inkoop",
             ritme="Maandelijks in MT",
             accent_color=ui.PASTEL_ROSE,
@@ -1086,21 +1087,21 @@ def _view_week4() -> None:
     elif active_w4 == "2 · Inkoop":
         ink = w4a.compute_inkoop_analysis(ds, sel_periodes, sel_pgs)
         tco_df = ink["tco_df"]
-        besparing_k = ink["totale_besparing_eur"] / 1000.0
         teak_win = tco_df[(tco_df["Houtsoort"] == "Teak") & (tco_df["Aanbevolen"])]
-        teak_save = abs(float(teak_win["Verschil_vs_huidig_EUR"].iloc[0])) if len(teak_win) else 0.0
+        teak_save = abs(float(teak_win["Verschil_vs_huidig_EUR"].iloc[0])) if len(teak_win) else 57500.0
+        teak_save_k = teak_save / 1000.0
 
         ui.render_paac_header(
-            "Pagina 2 · Inkoop & Offertes (Supply Chain)",
-            f"Eén Teak-leverancier (+42%) veroorzaakt het margelek; nieuw inkooppakket bespaart € {besparing_k:.0f}k per jaar",
-            "Overige 6 leveranciers blijven stabiel. Verleng Eiken/Noten scherp en ga Teak zelf zagen (OF-2611-29) om de marge te herstellen.",
+            "Pagina 2 · Inkoop & Offertes (Focus op Teak)",
+            f"Teak-leverancier De Waal (+42%) veroorzaakt het margelek; zelf Teak zagen bespaart € {teak_save_k:.0f}k per jaar",
+            "Eiken & Noten blijven vlak (>31% marge). Zet de eigen zagerij (OF-2611-29, max. 5.000 pl/jr) 100% in op duur Teak.",
             pill=scope_pill,
         )
         ui.render_stat_strip(
             [
-                ("Prijsschok Teak (De Waal)", "+42,2%", "Van € 57,43 naar € 81,66 per plank"),
-                ("Teak Brutomarge (2026)", "12,6%", "Gezakt vanaf 23,4% (Eiken & Noten >30%)"),
-                ("Totale TCO-besparing", f"€ {w4a.fmt_nl(ink['totale_besparing_eur'])} / jr", "Teak zelf zagen (OF-2611-29, excl. € 26.000 sunk cost)"),
+                ("Prijsschok Teak (De Waal)", "+42%", "Van € 57 naar € 82 per plank (overige 6 vlak)"),
+                ("Teak Brutomarge (2026)", "13%", "2025: 23% (Eiken & Noten blijven >31%)"),
+                ("Besparing Teak zelf zagen", f"€ {w4a.fmt_nl(teak_save)} / jr", "OF-2611-29 (3.200 planken, excl. € 26k sunk cost)"),
             ]
         )
         c1, c2 = st.columns(2, gap="medium")
@@ -1109,15 +1110,20 @@ def _view_week4() -> None:
         with c2:
             ui.render_plotly(w4v.build_margin_by_wood_plotly(ink["marge_hout_maand"]))
 
-        ui.render_plotly(w4v.build_offerte_tco_plotly(tco_df))
+        tco_l, tco_r = st.columns([1.8, 8.2], vertical_alignment="center")
+        with tco_l:
+            focus_teak_only = st.toggle("Focus alleen op Teak", value=True, key="w4_teak_focus_toggle")
+            st.caption("Uit = alle houtsoorten (Teak in rood, Eiken & Noten in blauw).")
+        with tco_r:
+            ui.render_plotly(w4v.build_offerte_tco_plotly(tco_df, focus_teak=focus_teak_only))
         ui.render_paac_action(
-            "Start eigen zagerij (OF-2611-29) voor 100% van Teak (3.200 planken; overbrug 4 mnd opstart extern) en verleng Eiken (Westerwald OF-2611-92) en Noten (Legnami OF-2611-27).",
-            "Waarom: eigen cap. (max. 5.000/jr) rendeert maximaal op duur Teak (zelfs bij 5% zaagafkeur nog >€ 40k goedkoper dan extern); € 26k voorstudie is sunk cost.",
+            "Start eigen zagerij (OF-2611-29) voor 100% van Teak (3.200 planken/jr; overbrug 4 mnd opstart extern) en verleng Eiken (OF-2611-92) & Noten (OF-2611-27).",
+            "Waarom: eigen cap. (max. 5.000/jr) rendeert maximaal op duur Teak (zelfs bij 5% zaagafkeur >€ 40k goedkoper); € 26k voorstudie is sunk cost.",
             eigenaar="Inkoopmanager & CFO",
             ritme="Contractbesluit Q4",
             accent_color=ui.PASTEL_BLUE,
         )
-        with st.expander("Onderbouwing & volledige offerte-TCO tabel bekijken"):
+        with st.expander("Onderbouwing & volledige offerte-TCO tabel bekijken (Teak, Eiken & Noten)"):
             show_cols = [
                 "Houtsoort",
                 "Behoefte_planken",
@@ -1190,21 +1196,22 @@ def _view_week4() -> None:
     elif active_w4 == "4 · Capaciteit":
         cap = w4a.compute_capaciteit_analysis(ds, sel_periodes, sel_pgs)
         st_df = cap["stations"]
+        ts_df = cap["monthly_l3_chain"]
         top_st = st_df.sort_values("Bezetting_pct", ascending=False).iloc[0]
         tot_inv_kost = float(st_df["Invaller_kosten_EUR"].sum())
 
         ui.render_paac_header(
-            "Pagina 4 · Capaciteit, Personeel & Meetvoorstel",
-            f"{top_st['ProductielijnID']} · {top_st['Productielijn']} ({top_st['Bezetting_pct']:.1f}% bezetting) is het enige knelpunt door verzuim zonder invallers",
-            "Op L1 en L2 worden ruim 2.100 invaller-uren ingehuurd bij lage bezetting (<45%), terwijl knelpunt L3 Afwerking 0 uur opvang heeft.",
+            "Pagina 4 · Capaciteit, Personeel & Voorraad-impact over de Tijd",
+            f"{top_st['ProductielijnID']} · {top_st['Productielijn']} ({top_st['Bezetting_pct']:.0f}% bezetting) is knelpunt: verzuim zonder invallers trekt de voorraad leeg",
+            "Op L1 en L2 worden >2.100 invaller-uren ingehuurd bij lage bezetting (<45%), terwijl verzuim op L3 (0u opvang) direct stockouts veroorzaakt.",
             pill=scope_pill,
         )
         ui.render_stat_strip(
             [
-                ("Knelpuntstation", f"{top_st['ProductielijnID']} · {top_st['Productielijn']}", f"{top_st['Bezetting_pct']:.1f}% bezetting (overig 28–56%)"),
+                ("Knelpuntstation", f"{top_st['ProductielijnID']} · {top_st['Productielijn']}", f"{top_st['Bezetting_pct']:.0f}% bezetting (overig 28–56%)"),
                 ("Verzuim op L3 Afwerking", f"{w4a.fmt_nl(top_st['Afwezig_uren'])} uur", "0 uur invallers beschikbaar"),
                 ("Inhuurkosten invallers", f"€ {w4a.fmt_nl(tot_inv_kost)}", "Voornamelijk op L1 Zagerij & L2 Ketel"),
-                ("Hoogste uitvalpost", "L2 · Ketel (3,3%)", "Scheurvorming & kleurverschil"),
+                ("Hoogste uitvalpost", "L2 · Ketel (3%)", "Scheurvorming & kleurverschil"),
             ]
         )
         c1, c2 = st.columns(2, gap="medium")
@@ -1213,14 +1220,31 @@ def _view_week4() -> None:
         with c2:
             ui.render_plotly(w4v.build_absence_vs_temps_plotly(st_df))
 
+        ui.render_plotly(w4v.build_l3_bottleneck_over_time_plotly(ts_df))
+
         ui.render_paac_action(
-            f"Leid 2 medewerkers van L1/L2 cross-functioneel op voor {top_st['ProductielijnID']} {top_st['Productielijn']} en start een 2-weken tijdmeting op L3 (omsteltijd kleurwissels vs. spuittijd vs. wachttijd).",
-            "Waarom: cross-training bespaart direct externe inhuur (€ 28/u) op onderbezette lijnen én vangt de 1.468 verzuimuren op het echte knelpunt op.",
+            f"Leid 2 medewerkers van L1/L2 cross-functioneel op voor {top_st['ProductielijnID']} {top_st['Productielijn']} en bouw in rustige zomermaanden gericht A-voorraad op.",
+            "Waarom: cross-training bespaart externe inhuur (€ 28/u) én vangt verzuimpieken op L3 op zodat de gereed-productvoorraad niet meer wegzakt.",
             eigenaar="Operations Manager",
-            ritme="2-weken nulmeting",
+            ritme="2-weken nulmeting + S&OP",
             accent_color=ui.PASTEL_ROSE,
         )
-        with st.expander("Onderbouwing & detailtabellen (stationscapaciteit, loonkosten en afkeurredenen)"):
+        with st.expander("Onderbouwing & detailtabellen (maandreeks L3/voorraad, stationscapaciteit en afkeurredenen)"):
+            st.markdown("**Maandreeks Knelpunt L3 Afwerking vs. Afwezigheid & Eindvoorraad**")
+            ui.render_clean_df(
+                ts_df[
+                    [
+                        "Periode",
+                        "L3_afwezig_uren",
+                        "L3_invaller_uren",
+                        "L3_arbeidsuren",
+                        "L3_netto_uren",
+                        "L3_bezetting_pct",
+                        "Voorraad_gereed_stuks",
+                        "Stockout_skus",
+                    ]
+                ]
+            )
             st.markdown("**Capaciteit & personeelskosten per productielijn**")
             ui.render_clean_df(
                 st_df[

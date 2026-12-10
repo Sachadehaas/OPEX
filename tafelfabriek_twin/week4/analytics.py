@@ -524,7 +524,53 @@ def compute_capaciteit_analysis(
         .sort_values("Aantal_afgekeurd", ascending=False)
     )
 
+    # Tijdreeks per maand (Over de tijd): Knelpunt L3 Afwerking bezetting + afwezigheid vs. Voorraad gereed product
+    l3_contract_wk = float(
+        ds.medewerkers[ds.medewerkers["ProductielijnID"] == "L3"]["Contracturen_per_week"].sum()
+    )
+    l3_bruto_mnd = max(1.0, l3_contract_wk * 4.33)
+
+    prod_m_l3 = (
+        prod[prod["ProductielijnID"] == "L3"]
+        .groupby("Periode", as_index=False)
+        .agg(L3_arbeidsuren=("Arbeidsuren", "sum"), L3_goed=("Aantal_goed", "sum"))
+    )
+    afw_m_l3 = (
+        afw[afw["ProductielijnID"] == "L3"]
+        .groupby("Periode", as_index=False)
+        .agg(L3_afwezig_uren=("Uren", "sum"))
+    )
+    inv_m_l3 = (
+        inv[inv["ProductielijnID"] == "L3"]
+        .groupby("Periode", as_index=False)
+        .agg(L3_invaller_uren=("Uren", "sum"))
+    )
+
+    vg_filt = ds.voorraad_gereed.merge(ds.artikelen[["StockCode", "Productgroep"]], on="StockCode", how="left")
+    if productgroepen:
+        vg_filt = vg_filt[vg_filt["Productgroep"].isin(productgroepen)]
+    vg_m = (
+        vg_filt.groupby("Periode", as_index=False)
+        .agg(
+            Voorraad_gereed_stuks=("Voorraad_stuks", "sum"),
+            Stockout_skus=("Voorraad_stuks", lambda s: int((s == 0).sum())),
+        )
+    )
+
+    log_periodes = sorted(prod["Periode"].unique().tolist())
+    ts_df = pd.DataFrame({"Periode": log_periodes})
+    ts_df = (
+        ts_df.merge(prod_m_l3, on="Periode", how="left")
+        .merge(afw_m_l3, on="Periode", how="left")
+        .merge(inv_m_l3, on="Periode", how="left")
+        .merge(vg_m, on="Periode", how="left")
+        .fillna(0)
+    )
+    ts_df["L3_netto_uren"] = (l3_bruto_mnd - ts_df["L3_afwezig_uren"] + ts_df["L3_invaller_uren"]).clip(lower=40.0)
+    ts_df["L3_bezetting_pct"] = (100.0 * ts_df["L3_arbeidsuren"] / ts_df["L3_netto_uren"]).clip(upper=140.0)
+
     return {
         "stations": st_df.sort_values("ProductielijnID"),
         "uitval_redenen": uitval_redenen,
+        "monthly_l3_chain": ts_df.sort_values("Periode").reset_index(drop=True),
     }

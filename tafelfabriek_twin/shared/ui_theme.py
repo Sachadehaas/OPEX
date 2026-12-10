@@ -70,10 +70,10 @@ def inject_studio_css() -> None:
 
   .block-container {{
     max-width: 1480px;
-    padding-top: 3.8rem !important;
-    padding-bottom: 2.5rem;
-    padding-left: 2rem;
-    padding-right: 2rem;
+    padding-top: 2.6rem !important;
+    padding-bottom: 1.5rem;
+    padding-left: 1.8rem;
+    padding-right: 1.8rem;
   }}
 
   /* Bovenste masthead */
