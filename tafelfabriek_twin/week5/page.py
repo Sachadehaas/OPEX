@@ -390,39 +390,63 @@ def render_week5_view() -> None:
     # SUB-TAB 2 · IN CIJFERS (PER STATION & PER MAAND)
     # ==================================================================
     elif active_sub == "2 · In cijfers":
-        st_okt = okt_df.set_index("Station")
-        afw_bez = float(st_okt.loc["Afwerking", "Bezetting_pct"])
-        cnc_bez = float(st_okt.loc["CNC-frees", "Bezetting_pct"])
-        afw_wacht = float(st_okt.loc["Afwerking", "Wachten_werk_u"])
+        l3_rows = monthly_df[monthly_df["Station"] == "Afwerking"]
+        piek_l3_idx = l3_rows["Bezetting_pct"].astype(float).idxmax()
+        piek_periode = str(l3_rows.loc[piek_l3_idx, "Periode"])
+        piek_df = monthly_df[
+            (monthly_df["Periode"] == piek_periode)
+            & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")
+        ].copy()
+        route_piek = w5m.compute_partij_route_summary(piek_df, params, periode=piek_periode)
+
+        st_piek = piek_df.set_index("Station")
+        afw_bez = float(st_piek.loc["Afwerking", "Bezetting_pct"])
+        afw_ben = float(st_piek.loc["Afwerking", "Benodigd_u"])
+        afw_bes = float(st_piek.loc["Afwerking", "Beschikbaar_u"])
+        afw_ing = float(st_piek.loc["Afwerking", "Ingeroosterd_u"])
+        afw_ziek = float(st_piek.loc["Afwerking", "Ziek_u"])
+        afw_vak = float(st_piek.loc["Afwerking", "Vakantie_u"])
+        afw_inv = float(st_piek.loc["Afwerking", "Inval_u"])
+        afw_tekort = max(0.0, afw_ben - afw_bes)
+        afw_wacht = float(st_piek.loc["Afwerking", "Wachten_werk_u"])
+        cnc_bez = float(st_piek.loc["CNC-frees", "Bezetting_pct"])
+        oee_beschikb_pct = (afw_bes / afw_ing * 100.0) if afw_ing > 0 else 0.0
+        oee_verlies_u = max(0.0, afw_ing - afw_bes)
 
         ui.render_paac_header(
             "Onderdeel 2 · De Twin in Cijfers (per station & per maand · incl. 3 zaagmachines)",
-            f"Piekmaand oktober ({growth_pct:+.1f}% groei): Afwerking zit op {fmt_nl(afw_bez,1)}% ({fmt_nl(afw_wacht,1)} werkuren wachten); CNC-frees is drukste zaag ({fmt_nl(cnc_bez,1)}%)",
-            "Beschikbare uren = ingeroosterd (kalender × medewerkers) − ziek − vakantie + inval. Doorlooptijd splitst bemande uren (/8u) en 24/7 drooguren (/24u).",
+            f"Piekmaand {piek_periode} ({growth_pct:+.1f}% groei): Afwerking op {fmt_nl(afw_bez,1)}% ({fmt_nl(afw_tekort,1)} u tekort → {w5v.fmt_dagen_uren(afw_wacht / 8.0)} wachten); CNC-frees drukste zaag ({fmt_nl(cnc_bez,1)}%)",
+            "Beschikbare uren = ingeroosterd (kalender × medewerkers) − ziek − vakantie + inval. OEE = alleen beschikbaarheid (Beschikbaar / Ingeroosterd). Doorlooptijd splitst bemande uren (8u/dag) en 24/7 drooguren (24u/dag).",
             pill="Nov 2025 – Okt 2026",
         )
 
         ui.render_stat_strip(
             [
                 (
-                    "Knelpunt · Afwerking (L3)",
+                    f"Knelpunt L3 · {piek_periode}",
                     f"{fmt_nl(afw_bez, 1)}%",
-                    f"Okt: {fmt_nl(st_okt.loc['Afwerking','Benodigd_u'],0)} / {fmt_nl(st_okt.loc['Afwerking','Beschikbaar_u'],0)} u (0 u inval)",
+                    f"Tekort van {fmt_nl(afw_tekort, 1)} u ({fmt_nl(afw_ben,0)} nodig vs {fmt_nl(afw_bes,0)} u besch., {fmt_nl(afw_inv,0)} u inval) → werk schuift door naar volgende maand",
                 ),
                 (
-                    "Drukste Zaag · CNC-frees",
+                    f"Drukste zaag · {piek_periode}",
                     f"{fmt_nl(cnc_bez, 1)}%",
-                    f"Formaat {fmt_nl(st_okt.loc['Formaatzaag','Bezetting_pct'],1)}% · Afkort {fmt_nl(st_okt.loc['Afkortzaag','Bezetting_pct'],1)}%",
+                    f"CNC draait door terwijl L3 overloopt (Formaat {fmt_nl(st_piek.loc['Formaatzaag','Bezetting_pct'],1)}% · Afkort {fmt_nl(st_piek.loc['Afkortzaag','Bezetting_pct'],1)}%) → stapelt tussenvoorraad vóór L3 op",
                 ),
                 (
-                    "Wachten vóór Afwerking",
-                    f"{fmt_nl(afw_wacht, 1)} werk-u",
-                    f"= {fmt_nl(afw_wacht / 8.0, 2)} werkdagen in de rij",
+                    f"Wachten vóór L3 · {piek_periode}",
+                    w5v.fmt_dagen_uren(afw_wacht / 8.0),
+                    f"{fmt_nl(afw_wacht, 1)} werkuren stilstand in de wachtrij (werkdag = 8u) vóór L3, bovenop bewerking",
                 ),
                 (
-                    "Partij-doorlooptijd (okt)",
-                    f"{fmt_nl(route_okt['totaal_werkdagen'], 1)} werkdgn",
-                    f"Waarvan {fmt_nl(route_okt['wachten_dagen'], 1)} d wachten & {fmt_nl(route_okt['onbemand_24_7_dagen'], 2)} d 24/7 drogen",
+                    f"Partij-doorlooptijd · {piek_periode}",
+                    w5v.fmt_dagen_uren(route_piek["totaal_werkdagen"]),
+                    f"Productiepartij: {w5v.fmt_dagen_uren(route_piek['wachten_dagen'])} wachten + {w5v.fmt_dagen_uren(route_piek['onbemand_24_7_dagen'], 24.0, singular='dag', plural='dagen')} 24/7 drogen → boven 5 werkdagen levertijd",
+                    "Een productiepartij (P-nummer) is een interne serie van ~10 tafels die op voorraad wordt geproduceerd — géén klantorder (KO-nummer).",
+                ),
+                (
+                    f"OEE (Beschikbaarheid L3) · {piek_periode}",
+                    f"{fmt_nl(oee_beschikb_pct, 1)}%",
+                    f"{fmt_nl(oee_verlies_u, 0)} van {fmt_nl(afw_ing, 0)} ingeroosterde uren gaat verloren ({fmt_nl(afw_ziek,0)} u ziek + {fmt_nl(afw_vak,0)} u vakantie)",
                 ),
             ]
         )
@@ -431,21 +455,27 @@ def render_week5_view() -> None:
         with c1:
             ui.render_plotly(w5v.build_jaarkaart_bezetting_plotly(monthly_df, growth_pct=growth_pct), key="w5_jk_plot")
         with c2:
-            ui.render_plotly(w5v.build_route_leadtime_plotly(route_okt), key="w5_rt_plot")
+            use_log_rt = st.toggle(
+                "Logaritmische schaal (y-as)",
+                value=True,
+                key="w5_rt_log_scale",
+            )
+            ui.render_plotly(w5v.build_route_leadtime_plotly(route_piek, log_scale=use_log_rt), key="w5_rt_plot")
 
+        piek_filter_label = f"Piekmaand ({piek_periode})"
         f_col1, f_col2 = st.columns([3.5, 6.5], vertical_alignment="bottom")
         with f_col1:
             m_filter = st.selectbox(
                 "Toon maanden in cijfertabel",
                 options=[
                     "MES-maanden (2026-09 & 2026-10)",
-                    "Piekmaand 2026-10",
+                    piek_filter_label,
                     "Alle 12 maanden (2025-11 t/m 2026-10)",
                 ],
                 key="w5_m_tbl_filter",
             )
-        if m_filter == "Piekmaand 2026-10":
-            tbl_sub = monthly_df[monthly_df["Periode"] == "2026-10"].copy()
+        if m_filter == piek_filter_label:
+            tbl_sub = monthly_df[monthly_df["Periode"] == piek_periode].copy()
         elif m_filter == "MES-maanden (2026-09 & 2026-10)":
             tbl_sub = monthly_df[monthly_df["Periode"].isin(["2026-09", "2026-10"])].copy()
         else:

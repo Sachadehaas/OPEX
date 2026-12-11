@@ -543,14 +543,21 @@ def inject_studio_css() -> None:
     )
 
 
-def render_stat_strip(items: Iterable[Tuple[str, str, str]]) -> None:
-    """Render een strakke horizontale stat-strook: [(label, waarde, subtekst), ...]."""
+def render_stat_strip(items: Iterable[tuple]) -> None:
+    """Render een strakke horizontale stat-strook: [(label, waarde, subtekst[, tooltip]), ...]."""
     cells = []
-    for label, value, note in items:
+    for item in items:
+        label, value, note = item[0], item[1], item[2]
+        tooltip = item[3] if len(item) > 3 else ""
+        tip_html = (
+            f' <span title="{_esc(tooltip)}" style="cursor:help; color:#64748B; font-size:0.95em; margin-left:3px;">&#9432;</span>'
+            if tooltip
+            else ""
+        )
         note_html = f'<div class="tf-stat-note">{_esc(note)}</div>' if note else ""
         cells.append(
             f'<div class="tf-stat-cell">'
-            f'<div class="tf-stat-label">{_esc(label)}</div>'
+            f'<div class="tf-stat-label">{_esc(label)}{tip_html}</div>'
             f'<div class="tf-stat-val">{_esc(value)}</div>'
             f"{note_html}"
             f"</div>"

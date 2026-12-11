@@ -22,6 +22,28 @@ def _esc(val: object) -> str:
     return html.escape(str(val), quote=True)
 
 
+def fmt_dagen_uren(
+    dagen: float,
+    uren_per_dag: float = 8.0,
+    singular: str = "werkdag",
+    plural: str = "werkdagen",
+) -> str:
+    """Formatteer een duur in werkdagen als 'X werkdagen en Y uur' (met uren afgerond op hele uren)."""
+    if dagen <= 0:
+        return "0 uur"
+    d = int(dagen)
+    h = int(round((dagen - d) * uren_per_dag))
+    if h >= int(round(uren_per_dag)):
+        d += 1
+        h = 0
+    d_lbl = singular if d == 1 else plural
+    if d == 0:
+        return f"{h} uur"
+    if h == 0:
+        return f"{d} {d_lbl}"
+    return f"{d} {d_lbl} en {h} uur"
+
+
 # ======================================================================
 # ONDERDEEL 1 · DATA-FLOWCHART VAN DE TWIN (SVG)
 # ======================================================================
@@ -419,14 +441,28 @@ def build_jaarkaart_bezetting_plotly(monthly_df: pd.DataFrame, growth_pct: float
             )
         )
 
-    fig.add_hline(y=85.0, line_dash="dash", line_color="#B45309", line_width=1.2)
+    l3_sub = sub[sub["Station"] == "Afwerking"]
+    l3_avg = float(l3_sub["Bezetting_pct"].mean()) if not l3_sub.empty else 84.2
+    piek_row = l3_sub.sort_values("Bezetting_pct", ascending=False).iloc[0] if not l3_sub.empty else None
+    piek_lbl = f"{piek_row['Periode']} ({fmt_nl(piek_row['Bezetting_pct'], 1)}%)" if piek_row is not None else "-"
+
+    fig.add_trace(
+        go.Scatter(
+            x=periodes,
+            y=[l3_avg] * len(periodes),
+            mode="lines",
+            name=f"Gem. L3 Afwerking ({fmt_nl(l3_avg, 1)}%)",
+            line=dict(color="#B45309", width=1.8, dash="dash"),
+            hovertemplate=f"12-mnd gemiddelde L3: <b>{fmt_nl(l3_avg, 1)}%</b><extra></extra>",
+        )
+    )
     fig.add_hline(y=100.0, line_dash="solid", line_color="#B91C1C", line_width=1.4)
 
     g_txt = f"bij {growth_pct:+.1f}% groei".replace(".", ",")
     _apply_paac_chrome(
         fig,
-        f"Jaarkaart bezetting per station ({g_txt}): het jaargemiddelde verbergt de piekmaanden",
-        "Stippellijn 85% = wachttijd explodeert · Rode lijn 100% = station bouwt achterstand op (rooster − ziek − vakantie + inval)",
+        f"Jaarkaart bezetting per station ({g_txt}): piekmaand is {piek_lbl}",
+        f"Oranje stippellijn = 12-mnd gemiddelde L3 ({fmt_nl(l3_avg, 1)}%) · Rode lijn 100% = achterstand opbouw",
         height=445,
         margin_t=82,
         margin_b=105,
@@ -437,7 +473,7 @@ def build_jaarkaart_bezetting_plotly(monthly_df: pd.DataFrame, growth_pct: float
     return fig
 
 
-def build_route_leadtime_plotly(route_summary: Dict[str, object]) -> go.Figure:
+def build_route_leadtime_plotly(route_summary: Dict[str, object], log_scale: bool = True) -> go.Figure:
     """Gestapelde doorlooptijd per processtap in werkdagen (wachten vs. bewerken vs. 24/7 zonder mensen)."""
     bdf: pd.DataFrame = route_summary["steps_df"]
     fig = go.Figure()
@@ -455,31 +491,38 @@ def build_route_leadtime_plotly(route_summary: Dict[str, object]) -> go.Figure:
         for _, r in bdf.iterrows()
     ]
 
+    if log_scale:
+        wacht_y = [v if v > 0 else None for v in wacht_d]
+        bew_y = [v if v > 0 else None for v in bew_mens_d]
+        onbemand_y = [v if v > 0 else None for v in onbemand_d]
+    else:
+        wacht_y, bew_y, onbemand_y = wacht_d, bew_mens_d, onbemand_d
+
     fig.add_trace(
         go.Bar(
             x=stappen,
-            y=bew_mens_d,
-            name="Bewerken (met mensen · /8u)",
+            y=bew_y,
+            name="Bewerken (werkdag = 8u)",
             marker_color=ui.PASTEL_BLUE,
-            hovertemplate="<b>%{x}</b><br>Bewerken: %{y:.2f} werkdagen<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>Bewerken: %{y:.2f} werkdagen (à 8u)<extra></extra>",
         )
     )
     fig.add_trace(
         go.Bar(
             x=stappen,
-            y=onbemand_d,
-            name="24/7 Drogen / Uitharden (zonder mensen · /24u)",
+            y=onbemand_y,
+            name="Drogen / Uitharden (24/7 = 24u/dag)",
             marker_color=ui.GREY_MID,
-            hovertemplate="<b>%{x}</b><br>24/7 proces: %{y:.2f} etmalen<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>24/7 proces: %{y:.2f} etmalen (à 24u)<extra></extra>",
         )
     )
     fig.add_trace(
         go.Bar(
             x=stappen,
-            y=wacht_d,
-            name="Wachten in de rij (/8 werkuren)",
+            y=wacht_y,
+            name="Wachten in de rij (werkdag = 8u)",
             marker_color=ui.PASTEL_ROSE,
-            hovertemplate="<b>%{x}</b><br>Wachten: %{y:.2f} werkdagen<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>Wachten: %{y:.2f} werkdagen (à 8u)<extra></extra>",
         )
     )
 
@@ -488,15 +531,18 @@ def build_route_leadtime_plotly(route_summary: Dict[str, object]) -> go.Figure:
     w_d = float(route_summary["wachten_dagen"])
     _apply_paac_chrome(
         fig,
-        f"Doorlooptijd van één partij in {route_summary['periode']}: {fmt_nl(tot_d, 1)} werkdagen totaal, waarvan {fmt_nl(w_d, 1)} dgn wachten",
-        "Droogkamer (2,0 etmaal) en wachten vóór Afwerking domineren de doorlooptijd van een productiepartij",
+        f"Doorlooptijd van 1 productiepartij in {route_summary['periode']}: {fmt_dagen_uren(tot_d)} ({fmt_dagen_uren(w_d)} wachten)",
+        "Productiepartij (P-nr · ~10 tafels naar voorraad, géén klantorder) · Werkuren à 8u/dag vs. 24/7 drogen à 24u/dag",
         height=445,
         margin_t=82,
         margin_b=118,
     )
     fig.update_layout(legend=dict(y=-0.34))
     fig.update_xaxes(tickangle=-25)
-    fig.update_yaxes(title_text="Dagen in proces")
+    if log_scale:
+        fig.update_yaxes(type="log", title_text="Werkdagen in proces (log-schaal)")
+    else:
+        fig.update_yaxes(type="linear", title_text="Werkdagen in proces")
     return fig
 
 
