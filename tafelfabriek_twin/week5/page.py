@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from typing import Dict, List, Tuple
 
@@ -58,8 +58,10 @@ def _cached_w5_growth_curve(vak_caps_key: Tuple[Tuple[str, float], ...], ref_per
 
 
 @st.cache_data
-def _cached_w5_validation(val_periode: str) -> dict:
+def _cached_w5_validation(val_periode: str, c_override: Tuple[Tuple[str, float], ...] = ()) -> dict:
     ds5, params = _cached_w5_bundle()
+    if c_override:
+        params = replace(params, spreidingsfactor=dict(c_override))
     return w5m.compute_validation_table(ds5, params, periode_choice=val_periode)
 
 
@@ -296,18 +298,20 @@ def render_week5_view() -> None:
                 width="stretch",
             )
 
-    # Sub-navigatie langs de 5 onderdelen van Opdracht 5
-    if st.session_state.get("w5_sub_nav") is None:
+    # Sub-navigatie langs de onderdelen van Opdracht 5
+    sub_options = [
+        "1 · Flowchart (op data)",
+        "2 · In cijfers",
+        "3 · In de ruimte (Opzet 3)",
+        "4 · Validatie (Twin vs. MES)",
+    ]
+    if st.session_state.get("w5_sub_last") not in sub_options:
+        st.session_state["w5_sub_last"] = sub_options[0]
+    if st.session_state.get("w5_sub_nav") not in sub_options:
         st.session_state["w5_sub_nav"] = st.session_state["w5_sub_last"]
     st.segmented_control(
         "Onderdeel Opdracht 5",
-        options=[
-            "1 · Flowchart (op data)",
-            "2 · In cijfers",
-            "3 · In de ruimte (Opzet 3)",
-            "4 · Validatie (Twin vs. MES)",
-            "5 · Eén knop & Ideaalpunt",
-        ],
+        options=sub_options,
         label_visibility="collapsed",
         key="w5_sub_nav",
         on_change=_sync_w5_sub,
@@ -592,7 +596,7 @@ def render_week5_view() -> None:
                     f"Totaal benodigde wachtruimte ({piek_periode})",
                     f"{fmt_nl(tot_nodig_m2, 1)} m² nodig",
                     f"{fmt_nl(tot_cap_m2, 0)} m² nu ingetekend ({tot_pct:.0f}%)",
-                    "",
+                    "Wet van Little: gemiddeld aantal pallets in de rij = (pallets per werkdag) × (wachttijd in werkdagen), opgeschaald naar een drukke piekdag.",
                     _pct_tone(tot_pct),
                 ),
                 (
@@ -851,52 +855,84 @@ def render_week5_view() -> None:
     # SUB-TAB 4 · KLOPT HET? (VALIDATIE NAAST DE EVENTLOG)
     # ==================================================================
     elif active_sub == "4 · Validatie (Twin vs. MES)":
-        v_top1, v_top2 = st.columns([3.2, 6.8], vertical_alignment="bottom")
+        c_stations = ["Afkortzaag", "Formaatzaag", "CNC-frees", "Ketel", "Afwerking", "Meetbank"]
+
+        def _reset_c_cb(defaults_map: Dict[str, float], stations_list: List[str]) -> None:
+            for st_nm in stations_list:
+                st.session_state[f"w5_c_override_{st_nm}"] = round(float(defaults_map.get(st_nm, 1.0)), 3)
+
+        def _optimize_c_cb(periode_val: str, stations_list: List[str]) -> None:
+            # Lineair optimaliseren per station: W_q(c) = c * W_q(c=1), minimaliseer |Twin_wacht_u - Eventlog_wacht_u|
+            base_res = _cached_w5_validation(periode_val, c_override=tuple((s, 1.0) for s in stations_list))
+            bt = base_res["table"].set_index("Station")
+            for st_nm in stations_list:
+                if st_nm not in bt.index:
+                    continue
+                ev_w = float(bt.loc[st_nm, "Eventlog_wacht_u"])
+                c1_w = float(bt.loc[st_nm, "Twin_wacht_u"])
+                if c1_w > 1e-4:
+                    opt_c = max(0.05, min(5.0, ev_w / c1_w))
+                else:
+                    opt_c = 0.20
+                st.session_state[f"w5_c_override_{st_nm}"] = round(opt_c, 2)
+
+        ui.render_paac_header(
+            "Onderdeel 4 · Validatie: Digital Twin naast de echte MES-fabriek",
+            "De Digital Twin berekent per station de bezetting uit het Week 4-rooster en bewerkingstijden, en bepaalt de wachttijd met de Kingman-formule (inclusief spreiding c) en de Wet van Little. In dit tabblad toetsen we die formules direct aan de gemeten werkelijkheid uit de MES-fabriek.",
+            "",
+            pill="MES sep–okt 2026",
+            tooltip="Wet van Little (voorgeschreven in Opdracht 5): gemiddeld aantal pallets in de wachtrij = (pallets per werkdag) × (gemiddelde wachttijd in werkdagen). Voorbeeld: komen er 8 pallets/dag aan en wachten ze gemiddeld 1,5 werkdag, dan staan er gemiddeld 12 pallets in de rij.",
+        )
+
+        v_top1, v_top2 = st.columns([3.0, 7.0], vertical_alignment="top")
         with v_top1:
             val_per = st.selectbox(
                 "Validatieperiode (MES-export)",
                 options=["2026-10", "2026-09", "Sep-Okt totaal"],
                 key="w5_val_periode",
             )
-        val_res = _cached_w5_validation(val_per)
+        with v_top2:
+            with st.expander("Spreidingsfactor c per station aanpassen (standaard = MES-kalibratie)", expanded=False):
+                st.caption(
+                    "ⓘ Kalibratie: c = gemeten wachttijd in eventlog.csv (sep–okt) ÷ standaard Kingman-wachttijd "
+                    "(ρ/(1−ρ) × bewerkingstijd). Bij de Ketel na aftrek van de batch-wachttijd."
+                )
+                c_cols = st.columns(len(c_stations))
+                custom_c: Dict[str, float] = {}
+                for idx, st_nm in enumerate(c_stations):
+                    def_c = round(float(params.spreidingsfactor.get(st_nm, 1.0)), 3)
+                    k_c = f"w5_c_override_{st_nm}"
+                    if k_c not in st.session_state:
+                        st.session_state[k_c] = def_c
+                    custom_c[st_nm] = float(
+                        c_cols[idx].number_input(
+                            st_nm,
+                            min_value=0.0,
+                            max_value=5.0,
+                            step=0.05,
+                            format="%.2f",
+                            key=k_c,
+                        )
+                    )
+                cb1, cb2 = st.columns(2)
+                cb1.button(
+                    "Herstel standaard c-waarden",
+                    key="w5_reset_c_btn",
+                    on_click=_reset_c_cb,
+                    args=(params.spreidingsfactor, c_stations),
+                    width="stretch",
+                )
+                cb2.button(
+                    "Zoek ideale c (lineair optimum)",
+                    key="w5_opt_c_btn",
+                    on_click=_optimize_c_cb,
+                    args=(val_per, c_stations),
+                    help="Lost per station lineair op welke c de wachttijd van de Twin exact op die van de MES-eventlog legt.",
+                    width="stretch",
+                )
+
+        val_res = _cached_w5_validation(val_per, c_override=tuple(sorted(custom_c.items())))
         vdf = val_res["table"]
-
-        avg_bez_diff = float(vdf["Verschil_bezetting_pt"].abs().mean())
-        max_diff_row = vdf.iloc[vdf["Verschil_bezetting_pt"].abs().argsort()[::-1]].iloc[0]
-        v_idx = vdf.set_index("Station")
-        afw_row = v_idx.loc["Afwerking"]
-
-        ui.render_paac_header(
-            f"Onderdeel 4 · Validatie: Digital Twin naast de echte MES-fabriek ({val_per})",
-            f"Bezetting wijkt gemiddeld {fmt_nl(avg_bez_diff, 1)}%-punt af · Doorlooptijd: {w5v.fmt_dagen_uren(val_res['twin_route_werkdagen'])} (Twin) vs. {w5v.fmt_dagen_uren(val_res['eventlog_route_werkdagen'])} (MES)",
-            "Vergelijking op de 4 verplichte punten: bezetting (%), wachttijd (uren), vloer/pallets in de rij en totale doorlooptijd — inclusief verklaring van de afwijkingen.",
-            pill=f"{val_res['n_voltooide_partijen']} voltooide partijen",
-        )
-
-        ui.render_stat_strip(
-            [
-                (
-                    "Gem. afwijking bezetting",
-                    f"{fmt_nl(avg_bez_diff, 1)}%-pt",
-                    f"Knelpunt Afwerking: {fmt_nl(afw_row['Twin_bezetting_pct'], 1)}% (Twin) vs. {fmt_nl(afw_row['Eventlog_bezetting_pct'], 1)}% (MES)",
-                ),
-                (
-                    "Partij-doorlooptijd (Twin vs. MES)",
-                    f"{w5v.fmt_dagen_uren(val_res['twin_route_werkdagen'])} vs. {w5v.fmt_dagen_uren(val_res['eventlog_route_werkdagen'])}",
-                    f"Gemeten over {val_res['n_voltooide_partijen']} voltooide productiepartijen (à 8u/werkdag)",
-                ),
-                (
-                    "Wachttijd L3 (Twin vs. MES)",
-                    f"{fmt_nl(afw_row['Twin_wacht_u'], 1)} vs. {fmt_nl(afw_row['Eventlog_wacht_u'], 1)} werk-u",
-                    "Verschil door maandgemiddelde vs. werkelijke dagspreiding",
-                ),
-                (
-                    "Grootste bezettingsverschil",
-                    f"{max_diff_row['Station']} ({fmt_nl_signed(max_diff_row['Verschil_bezetting_pt'], 1)}%-pt)",
-                    "Persoonsuren (Week 4) vs. machine-kloktijd (MES)",
-                ),
-            ]
-        )
 
         ui.render_plotly(w5v.build_validation_comparison_plotly(vdf, val_per), key="w5_val_plot")
 
@@ -923,17 +959,16 @@ def render_week5_view() -> None:
             ],
         )
 
-        ui.render_section_head(
-            "Verklaarde afwijkingen",
-            "Wat wijkt af tussen standaardformule en vloer, en waarom?",
-        )
-        for vk in val_res["verklaringen"]:
-            ui.render_pull_quote(
-                vk["Waar"],
-                vk["Wat wijkt af"],
-                f"Waarom (uit de data): {vk['Waarom (uit de data)']}",
-                border_color=ui.PASTEL_ROSE,
-            )
+        with st.expander("Verklaarde afwijkingen: waarom wijkt de Twin af van MES?", expanded=False):
+            vk_cols = st.columns(len(val_res["verklaringen"]))
+            for idx, vk in enumerate(val_res["verklaringen"]):
+                with vk_cols[idx]:
+                    ui.render_pull_quote(
+                        vk["Waar"],
+                        vk["Wat wijkt af"],
+                        f"Waarom (uit de data): {vk['Waarom (uit de data)']}",
+                        border_color=ui.PASTEL_ROSE,
+                    )
 
         with st.expander("Week 5 MES Data-opschoonlog (automatisch hersteld in week5/loader.py)"):
             ui.render_clean_table(

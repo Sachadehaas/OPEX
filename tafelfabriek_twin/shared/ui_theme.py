@@ -140,8 +140,48 @@ def inject_studio_css() -> None:
     background: {SURFACE};
     border: 1px solid {BORDER};
     border-radius: 6px;
-    overflow: hidden;
+    overflow: visible;
     margin-bottom: 0.85rem;
+  }}
+  .tf-tip {{
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: help;
+    color: {PASTEL_BLUE_DARK};
+    font-size: 0.92em;
+    font-weight: 700;
+    margin-left: 4px;
+    vertical-align: middle;
+  }}
+  .tf-tip .tf-tip-box {{
+    visibility: hidden;
+    opacity: 0;
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+    width: 280px;
+    max-width: 80vw;
+    padding: 0.55rem 0.7rem;
+    border-radius: 6px;
+    background: {INK};
+    color: #FFFFFF;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 0.74rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-transform: none;
+    letter-spacing: 0;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+    z-index: 9999;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+  }}
+  .tf-tip:hover .tf-tip-box {{
+    visibility: visible;
+    opacity: 1;
   }}
   .tf-stat-cell {{
     padding: 0.72rem 1rem;
@@ -573,7 +613,7 @@ def render_stat_strip(items: Iterable[tuple], compact: bool = False) -> None:
         tooltip = item[3] if len(item) > 3 else ""
         tone = item[4] if len(item) > 4 else ""
         tip_html = (
-            f' <span title="{_esc(tooltip)}" style="cursor:help; color:#64748B; font-size:0.95em; margin-left:3px;">&#9432;</span>'
+            f' <span class="tf-tip">&#9432;<span class="tf-tip-box">{_esc(tooltip)}</span></span>'
             if tooltip
             else ""
         )
@@ -620,15 +660,20 @@ def render_section_head(eyebrow: str, title: str, subtitle: str = "") -> None:
     )
 
 
-def render_paac_header(eyebrow: str, action_title: str, subtitle: str = "", pill: str = "") -> None:
-    """Render een PAAC (Presenting as a Consultant) conclusie-kop met optionele scope-badge."""
+def render_paac_header(eyebrow: str, action_title: str, subtitle: str = "", pill: str = "", tooltip: str = "") -> None:
+    """Render een PAAC (Presenting as a Consultant) conclusie-kop met optionele scope-badge en tooltip."""
     sub_html = f'<div class="tf-paac-sub">{_esc(subtitle)}</div>' if subtitle else ""
     pill_html = f'<div class="tf-paac-pill">{_esc(pill)}</div>' if pill else ""
+    tip_html = (
+        f' <span class="tf-tip">&#9432;<span class="tf-tip-box">{_esc(tooltip)}</span></span>'
+        if tooltip
+        else ""
+    )
     st.markdown(
         f'<div class="tf-paac-head">'
         f'<div>'
         f'<div class="tf-eyebrow" style="color:{PASTEL_BLUE_DARK};">{_esc(eyebrow)}</div>'
-        f'<h2 class="tf-paac-title">{_esc(action_title)}</h2>'
+        f'<h2 class="tf-paac-title">{_esc(action_title)}{tip_html}</h2>'
         f"{sub_html}"
         f"</div>"
         f"{pill_html}"
