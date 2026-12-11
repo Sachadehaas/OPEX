@@ -173,35 +173,21 @@ def inject_studio_css() -> None:
     margin-top: 0.18rem;
   }}
   .tf-stat-strip.tf-stat-compact .tf-stat-cell {{
-    padding: 0.52rem 0.8rem;
+    padding: 0.48rem 0.55rem;
   }}
   .tf-stat-strip.tf-stat-compact .tf-stat-label {{
-    font-size: 0.62rem;
+    font-size: 0.58rem;
   }}
   .tf-stat-strip.tf-stat-compact .tf-stat-val {{
-    font-size: 1.08rem;
+    font-size: 0.96rem;
   }}
   .tf-stat-strip.tf-stat-compact .tf-stat-note {{
-    font-size: 0.70rem;
+    font-size: 0.66rem;
   }}
-  .tf-stat-cell.tf-stat-danger {{
-    background: #FEF2F2;
-    border-top: 3px solid #DC2626;
-  }}
-  .tf-stat-cell.tf-stat-danger .tf-stat-label,
   .tf-stat-cell.tf-stat-danger .tf-stat-val,
   .tf-stat-cell.tf-stat-danger .tf-stat-note {{
     color: #B91C1C;
-  }}
-  .tf-andon-dot {{
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #DC2626;
-    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.22);
-    margin-right: 5px;
-    vertical-align: middle;
+    font-weight: 600;
   }}
 
   /* Pull-quote voor CEO-zin, conclusies en actieve uitleg */
@@ -582,7 +568,6 @@ def render_stat_strip(items: Iterable[tuple], compact: bool = False) -> None:
         tooltip = item[3] if len(item) > 3 else ""
         tone = item[4] if len(item) > 4 else ""
         is_danger = tone == "danger"
-        andon_html = '<span class="tf-andon-dot" title="Andon: > 100% capaciteit"></span>' if is_danger else ""
         tip_html = (
             f' <span title="{_esc(tooltip)}" style="cursor:help; color:#64748B; font-size:0.95em; margin-left:3px;">&#9432;</span>'
             if tooltip
@@ -592,7 +577,7 @@ def render_stat_strip(items: Iterable[tuple], compact: bool = False) -> None:
         cell_cls = "tf-stat-cell tf-stat-danger" if is_danger else "tf-stat-cell"
         cells.append(
             f'<div class="{cell_cls}">'
-            f'<div class="tf-stat-label">{andon_html}{_esc(label)}{tip_html}</div>'
+            f'<div class="tf-stat-label">{_esc(label)}{tip_html}</div>'
             f'<div class="tf-stat-val">{_esc(value)}</div>'
             f"{note_html}"
             f"</div>"

@@ -553,6 +553,7 @@ def render_week5_view() -> None:
         tot_nodig_m2 = float(vak_df["Piekdag_nodig_m2"].sum())
         tot_cap_m2 = float(vak_df["Vak_cap_m2"].sum())
         tot_pct = 100.0 * tot_nodig_m2 / max(1.0, tot_cap_m2)
+        ruimte_diff_m2 = tot_nodig_m2 - tot_cap_m2
 
         def _vak_kpi(vak_id: str) -> Tuple[str, str, str, str, str]:
             r = vak_by_id.loc[vak_id]
@@ -573,7 +574,7 @@ def render_week5_view() -> None:
             pill="Printbaar op 2× A3 (100% = 8 mm/m)",
         )
 
-        # Rij 1: Overzicht over de volledige breedte (route + totaal benodigde wachtruimte)
+        # Rij 1: Overzicht over de volledige breedte (route + totaal nodig + toename nodig)
         ui.render_stat_strip(
             [
                 (
@@ -588,23 +589,25 @@ def render_week5_view() -> None:
                     "",
                     "danger" if tot_pct > 100.0 else "",
                 ),
+                (
+                    f"Toename in ruimte nodig ({piek_periode})",
+                    f"{fmt_nl_signed(ruimte_diff_m2, 1)} m²",
+                    f"Nodig ({fmt_nl(tot_nodig_m2, 1)} m²) − ingetekend ({fmt_nl(tot_cap_m2, 0)} m²)",
+                    "",
+                    "danger" if ruimte_diff_m2 > 0.0 else "",
+                ),
             ]
         )
-        # Rij 2 & 3: De 8 vakken compacter weergegeven
-        ui.render_stat_strip(
-            [
-                _vak_kpi("rij_zagerij"),
-                _vak_kpi("rij_ketel"),
-                _vak_kpi("rij_afwerking"),
-                _vak_kpi("rij_meetbank"),
-            ],
-            compact=True,
-        )
+        # Rij 2: Alle 8 vakken samengevoegd en compacter weergegeven
         ui.render_stat_strip(
             [
                 _vak_kpi("houtopslag"),
+                _vak_kpi("rij_zagerij"),
                 _vak_kpi("lijm_vak"),
+                _vak_kpi("rij_ketel"),
+                _vak_kpi("rij_afwerking"),
                 _vak_kpi("droogvak_lak"),
+                _vak_kpi("rij_meetbank"),
                 _vak_kpi("verzendzone"),
             ],
             compact=True,
