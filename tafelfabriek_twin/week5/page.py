@@ -548,7 +548,15 @@ def render_week5_view() -> None:
     # SUB-TAB 3 · IN DE RUIMTE (OPZET 3 · VERSCHUIFBAAR)
     # ==================================================================
     elif active_sub == "3 · In de ruimte (Opzet 3)":
-        volste_v = spatial_now["vak_df"].sort_values("Piek_vulling_pct", ascending=False).iloc[0]
+        vak_by_id = spatial_now["vak_df"].set_index("id")
+
+        def _vak_kpi(vak_id: str) -> Tuple[str, str, str]:
+            r = vak_by_id.loc[vak_id]
+            return (
+                f"{r['Vak']} ({piek_periode})",
+                f"{fmt_nl(r['Piekdag_nodig_m2'], 1)} m² nodig",
+                f"{fmt_nl(r['Vak_cap_m2'], 0)} m² nu ingetekend ({r['Piek_vulling_pct']:.0f}%)",
+            )
 
         ui.render_paac_header(
             "Onderdeel 3 · De Ruimtelijke Twin op Werkblad Opzet 3 (88 × 33 m = 2.904 m² · 1 hokje = 1 m)",
@@ -560,10 +568,22 @@ def render_week5_view() -> None:
         ui.render_stat_strip(
             [
                 (
-                    f"Volste wachtrijvak (piekmaand {piek_periode} · {growth_pct:+.1f}% groei)",
-                    f"{fmt_nl(volste_v['Piekdag_nodig_m2'], 1)} m² nodig",
-                    f"{fmt_nl(volste_v['Vak_cap_m2'], 0)} m² nu ingetekend ({volste_v['Piek_vulling_pct']:.0f}%) · Vak: {volste_v['Vak']}",
+                    "Afgelegde route (totaal)",
+                    f"{spatial_now['tot_partij_meters']:.0f} m",
+                    "Totale route van 1 partij (Laaddock IN t/m UIT)",
                 ),
+                _vak_kpi("rij_zagerij"),
+                _vak_kpi("rij_ketel"),
+                _vak_kpi("rij_afwerking"),
+                _vak_kpi("rij_meetbank"),
+            ]
+        )
+        ui.render_stat_strip(
+            [
+                _vak_kpi("houtopslag"),
+                _vak_kpi("lijm_vak"),
+                _vak_kpi("droogvak_lak"),
+                _vak_kpi("verzendzone"),
             ]
         )
 
