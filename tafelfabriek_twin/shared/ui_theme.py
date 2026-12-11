@@ -184,6 +184,11 @@ def inject_studio_css() -> None:
   .tf-stat-strip.tf-stat-compact .tf-stat-note {{
     font-size: 0.66rem;
   }}
+  .tf-stat-cell.tf-stat-warn .tf-stat-val,
+  .tf-stat-cell.tf-stat-warn .tf-stat-note {{
+    color: #B45309;
+    font-weight: 600;
+  }}
   .tf-stat-cell.tf-stat-danger .tf-stat-val,
   .tf-stat-cell.tf-stat-danger .tf-stat-note {{
     color: #B91C1C;
@@ -567,14 +572,18 @@ def render_stat_strip(items: Iterable[tuple], compact: bool = False) -> None:
         label, value, note = item[0], item[1], item[2]
         tooltip = item[3] if len(item) > 3 else ""
         tone = item[4] if len(item) > 4 else ""
-        is_danger = tone == "danger"
         tip_html = (
             f' <span title="{_esc(tooltip)}" style="cursor:help; color:#64748B; font-size:0.95em; margin-left:3px;">&#9432;</span>'
             if tooltip
             else ""
         )
         note_html = f'<div class="tf-stat-note">{_esc(note)}</div>' if note else ""
-        cell_cls = "tf-stat-cell tf-stat-danger" if is_danger else "tf-stat-cell"
+        if tone == "danger":
+            cell_cls = "tf-stat-cell tf-stat-danger"
+        elif tone == "warn":
+            cell_cls = "tf-stat-cell tf-stat-warn"
+        else:
+            cell_cls = "tf-stat-cell"
         cells.append(
             f'<div class="{cell_cls}">'
             f'<div class="tf-stat-label">{_esc(label)}{tip_html}</div>'

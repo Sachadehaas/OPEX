@@ -555,16 +555,22 @@ def render_week5_view() -> None:
         tot_pct = 100.0 * tot_nodig_m2 / max(1.0, tot_cap_m2)
         ruimte_diff_m2 = tot_nodig_m2 - tot_cap_m2
 
+        def _pct_tone(pct: float) -> str:
+            if pct > 110.0:
+                return "danger"
+            if pct >= 80.0:
+                return "warn"
+            return ""
+
         def _vak_kpi(vak_id: str) -> Tuple[str, str, str, str, str]:
             r = vak_by_id.loc[vak_id]
             pct = float(r["Piek_vulling_pct"])
-            tone = "danger" if pct > 100.0 else ""
             return (
                 f"{r['Vak']} ({piek_periode})",
                 f"{fmt_nl(r['Piekdag_nodig_m2'], 1)} m² nodig",
                 f"{fmt_nl(r['Vak_cap_m2'], 0)} m² nu ingetekend ({pct:.0f}%)",
                 "",
-                tone,
+                _pct_tone(pct),
             )
 
         ui.render_paac_header(
@@ -587,14 +593,14 @@ def render_week5_view() -> None:
                     f"{fmt_nl(tot_nodig_m2, 1)} m² nodig",
                     f"{fmt_nl(tot_cap_m2, 0)} m² nu ingetekend ({tot_pct:.0f}%)",
                     "",
-                    "danger" if tot_pct > 100.0 else "",
+                    _pct_tone(tot_pct),
                 ),
                 (
                     f"Toename in ruimte nodig ({piek_periode})",
                     f"{fmt_nl_signed(ruimte_diff_m2, 1)} m²",
                     f"Nodig ({fmt_nl(tot_nodig_m2, 1)} m²) − ingetekend ({fmt_nl(tot_cap_m2, 0)} m²)",
                     "",
-                    "danger" if ruimte_diff_m2 > 0.0 else "",
+                    _pct_tone(tot_pct),
                 ),
             ]
         )
