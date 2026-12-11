@@ -540,7 +540,12 @@ def build_route_leadtime_plotly(route_summary: Dict[str, object], log_scale: boo
     fig.update_layout(legend=dict(y=-0.34))
     fig.update_xaxes(tickangle=-25)
     if log_scale:
-        fig.update_yaxes(type="log", title_text="Werkdagen in proces (log-schaal)")
+        fig.update_yaxes(
+            type="log",
+            dtick=1,
+            minor=dict(ticks="", showgrid=False),
+            title_text="Werkdagen in proces (log-schaal)",
+        )
     else:
         fig.update_yaxes(type="linear", title_text="Werkdagen in proces")
     return fig

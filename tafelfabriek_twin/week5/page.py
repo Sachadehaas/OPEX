@@ -451,15 +451,18 @@ def render_week5_view() -> None:
             ]
         )
 
-        c1, c2 = st.columns([5.6, 4.4], gap="medium")
-        with c1:
-            ui.render_plotly(w5v.build_jaarkaart_bezetting_plotly(monthly_df, growth_pct=growth_pct), key="w5_jk_plot")
-        with c2:
+        ctrl_c1, ctrl_c2 = st.columns([5.6, 4.4], gap="medium", vertical_alignment="bottom")
+        with ctrl_c2:
             use_log_rt = st.toggle(
                 "Logaritmische schaal (y-as)",
                 value=True,
                 key="w5_rt_log_scale",
             )
+
+        c1, c2 = st.columns([5.6, 4.4], gap="medium")
+        with c1:
+            ui.render_plotly(w5v.build_jaarkaart_bezetting_plotly(monthly_df, growth_pct=growth_pct), key="w5_jk_plot")
+        with c2:
             ui.render_plotly(w5v.build_route_leadtime_plotly(route_piek, log_scale=use_log_rt), key="w5_rt_plot")
 
         piek_filter_label = f"Piekmaand ({piek_periode})"
