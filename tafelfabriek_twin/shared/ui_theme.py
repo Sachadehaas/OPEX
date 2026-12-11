@@ -172,6 +172,37 @@ def inject_studio_css() -> None:
     color: {MUTED};
     margin-top: 0.18rem;
   }}
+  .tf-stat-strip.tf-stat-compact .tf-stat-cell {{
+    padding: 0.52rem 0.8rem;
+  }}
+  .tf-stat-strip.tf-stat-compact .tf-stat-label {{
+    font-size: 0.62rem;
+  }}
+  .tf-stat-strip.tf-stat-compact .tf-stat-val {{
+    font-size: 1.08rem;
+  }}
+  .tf-stat-strip.tf-stat-compact .tf-stat-note {{
+    font-size: 0.70rem;
+  }}
+  .tf-stat-cell.tf-stat-danger {{
+    background: #FEF2F2;
+    border-top: 3px solid #DC2626;
+  }}
+  .tf-stat-cell.tf-stat-danger .tf-stat-label,
+  .tf-stat-cell.tf-stat-danger .tf-stat-val,
+  .tf-stat-cell.tf-stat-danger .tf-stat-note {{
+    color: #B91C1C;
+  }}
+  .tf-andon-dot {{
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #DC2626;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.22);
+    margin-right: 5px;
+    vertical-align: middle;
+  }}
 
   /* Pull-quote voor CEO-zin, conclusies en actieve uitleg */
   .tf-pull-quote {{
@@ -543,26 +574,31 @@ def inject_studio_css() -> None:
     )
 
 
-def render_stat_strip(items: Iterable[tuple]) -> None:
-    """Render een strakke horizontale stat-strook: [(label, waarde, subtekst[, tooltip]), ...]."""
+def render_stat_strip(items: Iterable[tuple], compact: bool = False) -> None:
+    """Render een strakke horizontale stat-strook: [(label, waarde, subtekst[, tooltip[, tone]]), ...]."""
     cells = []
     for item in items:
         label, value, note = item[0], item[1], item[2]
         tooltip = item[3] if len(item) > 3 else ""
+        tone = item[4] if len(item) > 4 else ""
+        is_danger = tone == "danger"
+        andon_html = '<span class="tf-andon-dot" title="Andon: > 100% capaciteit"></span>' if is_danger else ""
         tip_html = (
             f' <span title="{_esc(tooltip)}" style="cursor:help; color:#64748B; font-size:0.95em; margin-left:3px;">&#9432;</span>'
             if tooltip
             else ""
         )
         note_html = f'<div class="tf-stat-note">{_esc(note)}</div>' if note else ""
+        cell_cls = "tf-stat-cell tf-stat-danger" if is_danger else "tf-stat-cell"
         cells.append(
-            f'<div class="tf-stat-cell">'
-            f'<div class="tf-stat-label">{_esc(label)}{tip_html}</div>'
+            f'<div class="{cell_cls}">'
+            f'<div class="tf-stat-label">{andon_html}{_esc(label)}{tip_html}</div>'
             f'<div class="tf-stat-val">{_esc(value)}</div>'
             f"{note_html}"
             f"</div>"
         )
-    st.markdown(f'<div class="tf-stat-strip">{"".join(cells)}</div>', unsafe_allow_html=True)
+    strip_cls = "tf-stat-strip tf-stat-compact" if compact else "tf-stat-strip"
+    st.markdown(f'<div class="{strip_cls}">{"".join(cells)}</div>', unsafe_allow_html=True)
 
 
 def render_pull_quote(eyebrow: str, text: str, sub: str = "", border_color: str = ACCENT) -> None:

@@ -548,23 +548,32 @@ def render_week5_view() -> None:
     # SUB-TAB 3 · IN DE RUIMTE (OPZET 3 · VERSCHUIFBAAR)
     # ==================================================================
     elif active_sub == "3 · In de ruimte (Opzet 3)":
-        vak_by_id = spatial_now["vak_df"].set_index("id")
+        vak_df = spatial_now["vak_df"]
+        vak_by_id = vak_df.set_index("id")
+        tot_nodig_m2 = float(vak_df["Piekdag_nodig_m2"].sum())
+        tot_cap_m2 = float(vak_df["Vak_cap_m2"].sum())
+        tot_pct = 100.0 * tot_nodig_m2 / max(1.0, tot_cap_m2)
 
-        def _vak_kpi(vak_id: str) -> Tuple[str, str, str]:
+        def _vak_kpi(vak_id: str) -> Tuple[str, str, str, str, str]:
             r = vak_by_id.loc[vak_id]
+            pct = float(r["Piek_vulling_pct"])
+            tone = "danger" if pct > 100.0 else ""
             return (
                 f"{r['Vak']} ({piek_periode})",
                 f"{fmt_nl(r['Piekdag_nodig_m2'], 1)} m² nodig",
-                f"{fmt_nl(r['Vak_cap_m2'], 0)} m² nu ingetekend ({r['Piek_vulling_pct']:.0f}%)",
+                f"{fmt_nl(r['Vak_cap_m2'], 0)} m² nu ingetekend ({pct:.0f}%)",
+                "",
+                tone,
             )
 
         ui.render_paac_header(
             "Onderdeel 3 · De Ruimtelijke Twin op Werkblad Opzet 3 (88 × 33 m = 2.904 m² · 1 hokje = 1 m)",
             "Indeling: U-vorm vanwege het laaddock IN en UIT, veel ruimte voor opschaling",
-            "Startopstelling v1 is expres suboptimaal (0 rollerbanen, lange zig-zag lijnen, krappe groeivakken). Schuif hieronder zelf machines en vakken om hem te verbeteren!",
+            "",
             pill="Printbaar op 2× A3 (100% = 8 mm/m)",
         )
 
+        # Rij 1: Overzicht over de volledige breedte (route + totaal benodigde wachtruimte)
         ui.render_stat_strip(
             [
                 (
@@ -572,11 +581,24 @@ def render_week5_view() -> None:
                     f"{spatial_now['tot_partij_meters']:.0f} m",
                     "Totale route van 1 partij (Laaddock IN t/m UIT)",
                 ),
+                (
+                    f"Totaal benodigde wachtruimte ({piek_periode})",
+                    f"{fmt_nl(tot_nodig_m2, 1)} m² nodig",
+                    f"{fmt_nl(tot_cap_m2, 0)} m² nu ingetekend ({tot_pct:.0f}%)",
+                    "",
+                    "danger" if tot_pct > 100.0 else "",
+                ),
+            ]
+        )
+        # Rij 2 & 3: De 8 vakken compacter weergegeven
+        ui.render_stat_strip(
+            [
                 _vak_kpi("rij_zagerij"),
                 _vak_kpi("rij_ketel"),
                 _vak_kpi("rij_afwerking"),
                 _vak_kpi("rij_meetbank"),
-            ]
+            ],
+            compact=True,
         )
         ui.render_stat_strip(
             [
@@ -584,7 +606,8 @@ def render_week5_view() -> None:
                 _vak_kpi("lijm_vak"),
                 _vak_kpi("droogvak_lak"),
                 _vak_kpi("verzendzone"),
-            ]
+            ],
+            compact=True,
         )
 
         if spatial_now["warnings"]:
