@@ -545,12 +545,7 @@ def render_week5_view() -> None:
     # SUB-TAB 3 · IN DE RUIMTE (OPZET 3 · VERSCHUIFBAAR)
     # ==================================================================
     elif active_sub == "3 · In de ruimte (Opzet 3)":
-        # Vergelijk altijd met Startopstelling v1 zodat jullie verbetering direct zichtbaar is!
-        v1_eval = w5ly.evaluate_spatial_twin(ds5, params, w5ly.build_initial_layout_v1(), growth_pct=growth_pct, ref_periode="2026-10")
-        delta_m = spatial_now["tot_partij_meters"] - v1_eval["tot_partij_meters"]
-        delta_ht_u = spatial_now["heftruck_uren_mnd"] - v1_eval["heftruck_uren_mnd"]
         volste_v = spatial_now["vak_df"].sort_values("Piek_vulling_pct", ascending=False).iloc[0]
-        n_warns = len(spatial_now["warnings"])
 
         ui.render_paac_header(
             "Onderdeel 3 · De Ruimtelijke Twin op Werkblad Opzet 3 (88 × 33 m = 2.904 m² · 1 hokje = 1 m)",
@@ -562,24 +557,9 @@ def render_week5_view() -> None:
         ui.render_stat_strip(
             [
                 (
-                    "Rollerbanen actief (≤ 3 m)",
-                    f"{spatial_now['n_rollerbanen']} stuks",
-                    f"Bron: transport_params.csv · bespaart {spatial_now['n_rollerbanen']} heftruck-schakels (1 min, 0 ritten)",
-                ),
-                (
-                    "Heftrucktijd (1 heftruck · 198 u)",
-                    f"{fmt_nl(spatial_now['heftruck_uren_mnd'], 1)} u/mnd",
-                    f"{fmt_nl(spatial_now['heftruck_bezetting_pct'], 1)}% bezet ({fmt_nl_signed(delta_ht_u, 1)} u vs v1) · transport_params.csv + afstand",
-                ),
-                (
-                    "Volste wachtrijvak (piekdag)",
+                    f"Volste wachtrijvak (piekdag 2026-10 · {growth_pct:+.1f}% groei)",
                     f"{fmt_nl(volste_v['Piekdag_nodig_m2'], 1)} m² nodig",
-                    f"{fmt_nl(volste_v['Vak_cap_m2'], 0)} m² nu ingetekend ({volste_v['Piek_vulling_pct']:.0f}%) · {volste_v['Vak']}",
-                ),
-                (
-                    "Opstelling-controle",
-                    "Geldig (0 botsingen)" if n_warns == 0 else f"Let op: {n_warns} botsing(en)",
-                    "Opzet 3-regels: halmuren, kantoor (10×10) & 6m Ketel-laadspoor",
+                    f"{fmt_nl(volste_v['Vak_cap_m2'], 0)} m² nu ingetekend ({volste_v['Piek_vulling_pct']:.0f}%) · Vak: {volste_v['Vak']} (piekdag in oktober 2026)",
                 ),
             ]
         )
