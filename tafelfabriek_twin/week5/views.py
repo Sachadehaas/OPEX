@@ -602,8 +602,12 @@ def build_vak_capacity_plotly(vak_df: pd.DataFrame, growth_pct: float = 0.0) -> 
         fig,
         f"Wachtrij- en opslagvakken op de vloer ({g_txt}): past één drukke dag binnen jullie vakken?",
         "Zodra de roze/rode staaf boven het zwarte streepje uitkomt, staan er pallets op het gangpad of stopt de machine ervoor",
-        height=385,
+        height=445,
+        margin_t=82,
+        margin_b=115,
     )
+    fig.update_layout(legend=dict(y=-0.30))
+    fig.update_xaxes(tickangle=-25)
     fig.update_yaxes(title_text="Vloeroppervlak (m²)")
     return fig
 

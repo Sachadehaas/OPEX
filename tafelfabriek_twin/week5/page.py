@@ -554,8 +554,7 @@ def render_week5_view() -> None:
 
         ui.render_paac_header(
             "Onderdeel 3 · De Ruimtelijke Twin op Werkblad Opzet 3 (88 × 33 m = 2.904 m² · 1 hokje = 1 m)",
-            f"Partijroute: {spatial_now['tot_partij_meters']:.0f} m ({spatial_now['n_rollerbanen']} rollerbanen ≤ 3 m) · "
-            f"Volste vak: {volste_v['Vak']} ({volste_v['Piek_vulling_pct']:.0f}% bij {growth_pct:+.1f}% groei)",
+            "Indeling: U-vorm vanwege het laaddock IN en UIT, veel ruimte voor opschaling",
             "Startopstelling v1 is expres suboptimaal (0 rollerbanen, lange zig-zag lijnen, krappe groeivakken). Schuif hieronder zelf machines en vakken om hem te verbeteren!",
             pill="Printbaar op 2× A3 (100% = 8 mm/m)",
         )
@@ -563,29 +562,24 @@ def render_week5_view() -> None:
         ui.render_stat_strip(
             [
                 (
-                    "Meters van 1 partij (UIT->IN)",
-                    f"{spatial_now['tot_partij_meters']:.0f} m",
-                    f"{fmt_nl_signed(delta_m, 0)} m t.o.v. Startopstelling v1 ({v1_eval['tot_partij_meters']:.0f} m)",
-                ),
-                (
                     "Rollerbanen actief (≤ 3 m)",
                     f"{spatial_now['n_rollerbanen']} stuks",
-                    f"Bespaart {spatial_now['n_rollerbanen']} heftruck-schakels (1 min, 0 ritten)",
+                    f"Bron: transport_params.csv · bespaart {spatial_now['n_rollerbanen']} heftruck-schakels (1 min, 0 ritten)",
                 ),
                 (
                     "Heftrucktijd (1 heftruck · 198 u)",
                     f"{fmt_nl(spatial_now['heftruck_uren_mnd'], 1)} u/mnd",
-                    f"{fmt_nl(spatial_now['heftruck_bezetting_pct'], 1)}% bezet ({fmt_nl_signed(delta_ht_u, 1)} u vs v1)",
+                    f"{fmt_nl(spatial_now['heftruck_bezetting_pct'], 1)}% bezet ({fmt_nl_signed(delta_ht_u, 1)} u vs v1) · transport_params.csv + afstand",
                 ),
                 (
                     "Volste wachtrijvak (piekdag)",
-                    f"{volste_v['Vak']} ({volste_v['Piek_vulling_pct']:.0f}%)",
-                    f"{fmt_nl(volste_v['Piekdag_nodig_m2'], 1)} / {fmt_nl(volste_v['Vak_cap_m2'], 0)} m²",
+                    f"{fmt_nl(volste_v['Piekdag_nodig_m2'], 1)} m² nodig",
+                    f"{fmt_nl(volste_v['Vak_cap_m2'], 0)} m² nu ingetekend ({volste_v['Piek_vulling_pct']:.0f}%) · {volste_v['Vak']}",
                 ),
                 (
                     "Opstelling-controle",
                     "Geldig (0 botsingen)" if n_warns == 0 else f"Let op: {n_warns} botsing(en)",
-                    "Halmuren, Kantoor (10×10) & 6m Ketel-laadspoor",
+                    "Opzet 3-regels: halmuren, kantoor (10×10) & 6m Ketel-laadspoor",
                 ),
             ]
         )
