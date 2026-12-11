@@ -315,13 +315,16 @@ def render_week5_view() -> None:
     active_sub = st.session_state["w5_sub_last"]
 
     # Gedeelde doorrekening bij huidige groeiknop (volledig gecached + alleen nodige maanden)
-    if active_sub == "2 · In cijfers":
+    if active_sub in ("2 · In cijfers", "3 · In de ruimte (Opzet 3)"):
         monthly_df = _cached_w5_monthly(growth_pct, target_periode=None)
+        l3_rows_all = monthly_df[monthly_df["Station"] == "Afwerking"]
+        piek_periode = str(l3_rows_all.loc[l3_rows_all["Bezetting_pct"].astype(float).idxmax(), "Periode"])
         okt_df = monthly_df[(monthly_df["Periode"] == "2026-10") & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")]
     else:
         monthly_df = _cached_w5_monthly(growth_pct, target_periode="2026-10")
+        piek_periode = "2026-10"
         okt_df = monthly_df[monthly_df["Station"] != "Zagerij L1 (personeel totaal)"]
-    spatial_now = _cached_w5_spatial(items_json, growth_pct, ref_periode="2026-10")
+    spatial_now = _cached_w5_spatial(items_json, growth_pct, ref_periode=piek_periode)
     route_okt = w5m.compute_partij_route_summary(okt_df, params, periode="2026-10")
 
     # ==================================================================
@@ -557,9 +560,9 @@ def render_week5_view() -> None:
         ui.render_stat_strip(
             [
                 (
-                    f"Volste wachtrijvak (piekdag 2026-10 · {growth_pct:+.1f}% groei)",
+                    f"Volste wachtrijvak (piekmaand {piek_periode} · {growth_pct:+.1f}% groei)",
                     f"{fmt_nl(volste_v['Piekdag_nodig_m2'], 1)} m² nodig",
-                    f"{fmt_nl(volste_v['Vak_cap_m2'], 0)} m² nu ingetekend ({volste_v['Piek_vulling_pct']:.0f}%) · Vak: {volste_v['Vak']} (piekdag in oktober 2026)",
+                    f"{fmt_nl(volste_v['Vak_cap_m2'], 0)} m² nu ingetekend ({volste_v['Piek_vulling_pct']:.0f}%) · Vak: {volste_v['Vak']}",
                 ),
             ]
         )
