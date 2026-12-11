@@ -305,7 +305,7 @@ def render_week5_view() -> None:
             "1 · Flowchart (op data)",
             "2 · In cijfers",
             "3 · In de ruimte (Opzet 3)",
-            "4 · Klopt het?",
+            "4 · Validatie (Twin vs. MES)",
             "5 · Eén knop & Ideaalpunt",
         ],
         label_visibility="collapsed",
@@ -850,7 +850,7 @@ def render_week5_view() -> None:
     # ==================================================================
     # SUB-TAB 4 · KLOPT HET? (VALIDATIE NAAST DE EVENTLOG)
     # ==================================================================
-    elif active_sub == "4 · Klopt het?":
+    elif active_sub == "4 · Validatie (Twin vs. MES)":
         v_top1, v_top2 = st.columns([3.2, 6.8], vertical_alignment="bottom")
         with v_top1:
             val_per = st.selectbox(
@@ -861,34 +861,38 @@ def render_week5_view() -> None:
         val_res = _cached_w5_validation(val_per)
         vdf = val_res["table"]
 
+        avg_bez_diff = float(vdf["Verschil_bezetting_pt"].abs().mean())
+        max_diff_row = vdf.iloc[vdf["Verschil_bezetting_pt"].abs().argsort()[::-1]].iloc[0]
+        v_idx = vdf.set_index("Station")
+        afw_row = v_idx.loc["Afwerking"]
+
         ui.render_paac_header(
-            f"Onderdeel 4 · Klopt de Twin? Validatie naast de MES-Eventlog ({val_per})",
-            f"Partij-doorlooptijd Twin ({fmt_nl(val_res['twin_route_kalenderdagen'],1)} kal.dgn) sluit scherp aan op Eventlog ({fmt_nl(val_res['eventlog_route_kalenderdagen'],1)} kal.dgn)",
-            "Vergelijking op bezetting, wachten, spreidingsfactor c, pallets/m² in de rij en doorlooptijd — inclusief verklaring van de grootste afwijkingen.",
+            f"Onderdeel 4 · Validatie: Digital Twin naast de echte MES-fabriek ({val_per})",
+            f"Bezetting wijkt gemiddeld {fmt_nl(avg_bez_diff, 1)}%-punt af · Doorlooptijd: {w5v.fmt_dagen_uren(val_res['twin_route_werkdagen'])} (Twin) vs. {w5v.fmt_dagen_uren(val_res['eventlog_route_werkdagen'])} (MES)",
+            "Vergelijking op de 4 verplichte punten: bezetting (%), wachttijd (uren), vloer/pallets in de rij en totale doorlooptijd — inclusief verklaring van de afwijkingen.",
             pill=f"{val_res['n_voltooide_partijen']} voltooide partijen",
         )
 
-        max_diff_row = vdf.iloc[vdf["Verschil_bezetting_pt"].abs().argsort()[::-1]].iloc[0]
         ui.render_stat_strip(
             [
                 (
-                    "Doorlooptijd Twin vs. MES",
-                    f"{fmt_nl(val_res['twin_route_kalenderdagen'], 1)} vs {fmt_nl(val_res['eventlog_route_kalenderdagen'], 1)} d",
-                    f"Werkdagen-eq: {fmt_nl(val_res['twin_route_werkdagen'], 1)} vs {fmt_nl(val_res['eventlog_route_werkdagen'], 1)} d",
+                    "Gem. afwijking bezetting",
+                    f"{fmt_nl(avg_bez_diff, 1)}%-pt",
+                    f"Knelpunt Afwerking: {fmt_nl(afw_row['Twin_bezetting_pct'], 1)}% (Twin) vs. {fmt_nl(afw_row['Eventlog_bezetting_pct'], 1)}% (MES)",
                 ),
                 (
-                    "Spreidingsfactor Afwerking",
-                    f"c = {fmt_nl(params.spreidingsfactor.get('Afwerking', 0.68), 2)}",
-                    "Gedempt door vaste 48-uurs droogkamer-uitstroom",
+                    "Partij-doorlooptijd (Twin vs. MES)",
+                    f"{w5v.fmt_dagen_uren(val_res['twin_route_werkdagen'])} vs. {w5v.fmt_dagen_uren(val_res['eventlog_route_werkdagen'])}",
+                    f"Gemeten over {val_res['n_voltooide_partijen']} voltooide productiepartijen (à 8u/werkdag)",
                 ),
                 (
-                    "Spreidingsfactor CNC-frees",
-                    f"c = {fmt_nl(params.spreidingsfactor.get('CNC-frees', 1.0), 2)}",
-                    "Wisselende partijgroottes & 4 tafelsoorten",
+                    "Wachttijd L3 (Twin vs. MES)",
+                    f"{fmt_nl(afw_row['Twin_wacht_u'], 1)} vs. {fmt_nl(afw_row['Eventlog_wacht_u'], 1)} werk-u",
+                    "Verschil door maandgemiddelde vs. werkelijke dagspreiding",
                 ),
                 (
                     "Grootste bezettingsverschil",
-                    f"{max_diff_row['Station']} ({fmt_nl_signed(max_diff_row['Verschil_bezetting_pt'], 1)} pt)",
+                    f"{max_diff_row['Station']} ({fmt_nl_signed(max_diff_row['Verschil_bezetting_pt'], 1)}%-pt)",
                     "Persoonsuren (Week 4) vs. machine-kloktijd (MES)",
                 ),
             ]
@@ -899,16 +903,11 @@ def render_week5_view() -> None:
         val_disp = [
             {
                 "Station": str(r["Station"]),
-                "Twin bez.": f"{fmt_nl(r['Twin_bezetting_pct'], 1)}%",
-                "Eventlog bez.": f"{fmt_nl(r['Eventlog_bezetting_pct'], 1)}%",
-                "Δ Bez.": f"{fmt_nl_signed(r['Verschil_bezetting_pt'], 1)} pt",
-                "Formule (c=1)": f"{fmt_nl(r['Formule_c1_wacht_u'], 2)} u",
-                "Twin wacht": f"{fmt_nl(r['Twin_wacht_u'], 2)} u",
-                "Eventlog wacht": f"{fmt_nl(r['Eventlog_wacht_u'], 2)} u",
-                "Spreiding c": f"{fmt_nl(r['Spreidingsfactor_c'], 2)}",
-                "Pallets rij (Twin / MES)": f"{fmt_nl(r['Twin_pallets_rij'], 1)} / {fmt_nl(r['Eventlog_pallets_rij'], 1)}",
-                "Vloer 23:00 (gem / piek)": f"{fmt_nl(r['Vloer_23u_gem_m2'], 1)} / {fmt_nl(r['Vloer_23u_piek_m2'], 1)} m²",
-                "Doorloop (Twin / MES)": f"{fmt_nl(r['Twin_doorloop_d'], 2)} / {fmt_nl(r['Eventlog_doorloop_d'], 2)} d",
+                "Bezetting": f"{fmt_nl(r['Twin_bezetting_pct'], 1)}% vs. {fmt_nl(r['Eventlog_bezetting_pct'], 1)}% ({fmt_nl_signed(r['Verschil_bezetting_pt'], 1)} pt)",
+                "Wachttijd": f"{fmt_nl(r['Twin_wacht_u'], 1)} vs. {fmt_nl(r['Eventlog_wacht_u'], 1)} u",
+                "Pallets rij": f"{fmt_nl(r['Twin_pallets_rij'], 1)} vs. {fmt_nl(r['Eventlog_pallets_rij'], 1)}",
+                "Vloer 23u": f"{fmt_nl(r['Vloer_23u_gem_m2'], 1)} / {fmt_nl(r['Vloer_23u_piek_m2'], 1)} m²",
+                "Doorlooptijd": f"{fmt_nl(r['Twin_doorloop_d'], 2)} vs. {fmt_nl(r['Eventlog_doorloop_d'], 2)} werkdgn",
             }
             for _, r in vdf.iterrows()
         ]
@@ -916,16 +915,11 @@ def render_week5_view() -> None:
             val_disp,
             [
                 ("Station", "Station"),
-                ("Twin bez.", "Twin Bez."),
-                ("Eventlog bez.", "Eventlog Bez."),
-                ("Δ Bez.", "Verschil"),
-                ("Formule (c=1)", "Basis (c=1)"),
-                ("Twin wacht", "Twin Wacht"),
-                ("Eventlog wacht", "MES Wacht"),
-                ("Spreiding c", "Factor c"),
-                ("Pallets rij (Twin / MES)", "Pallets rij (Tw/MES)"),
-                ("Vloer 23:00 (gem / piek)", "Vloer 23:00 (gem/piek)"),
-                ("Doorloop (Twin / MES)", "Doorloop (Tw/MES)"),
+                ("Bezetting", "Bezetting (Twin vs. MES)"),
+                ("Wachttijd", "Wachttijd (Twin vs. MES)"),
+                ("Pallets rij", "Pallets in rij (Twin vs. MES)"),
+                ("Vloer 23u", "Vloer 23:00 (gem / piek)"),
+                ("Doorlooptijd", "Doorlooptijd (Twin vs. MES)"),
             ],
         )
 
