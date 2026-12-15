@@ -198,7 +198,10 @@ def render_week5_view() -> None:
     growth_pct = float(st.session_state["w5_groei"])
 
     vak_caps_key = tuple(sorted((it.naam.replace(" (24/7)", ""), float(it.w * it.h)) for it in items if it.kind == "vak"))
-    gr_res = _cached_w5_growth_curve(vak_caps_key, ref_periode="2026-10")
+    _m_base = _cached_w5_monthly(growth_pct, target_periode=None)
+    _l3_base = _m_base[(_m_base["Station"] == "Afwerking")]
+    piek_periode = str(_l3_base.loc[_l3_base["Bezetting_pct"].astype(float).idxmax(), "Periode"])
+    gr_res = _cached_w5_growth_curve(vak_caps_key, ref_periode=piek_periode)
     g100 = float(gr_res["groei_100_pct"])
     gvak = gr_res["groei_vak_vol_pct"]
     g_ideaal_kost = float(gr_res["ideaal_min_kost_groei_pct"])
@@ -304,6 +307,7 @@ def render_week5_view() -> None:
         "2 · In cijfers",
         "3 · In de ruimte (Opzet 3)",
         "4 · Validatie (Twin vs. MES)",
+        "5 · Eén knop & Ideaalpunt",
     ]
     if st.session_state.get("w5_sub_last") not in sub_options:
         st.session_state["w5_sub_last"] = sub_options[0]
@@ -319,15 +323,8 @@ def render_week5_view() -> None:
     active_sub = st.session_state["w5_sub_last"]
 
     # Gedeelde doorrekening bij huidige groeiknop (volledig gecached + alleen nodige maanden)
-    if active_sub in ("2 · In cijfers", "3 · In de ruimte (Opzet 3)"):
-        monthly_df = _cached_w5_monthly(growth_pct, target_periode=None)
-        l3_rows_all = monthly_df[monthly_df["Station"] == "Afwerking"]
-        piek_periode = str(l3_rows_all.loc[l3_rows_all["Bezetting_pct"].astype(float).idxmax(), "Periode"])
-        okt_df = monthly_df[(monthly_df["Periode"] == "2026-10") & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")]
-    else:
-        monthly_df = _cached_w5_monthly(growth_pct, target_periode="2026-10")
-        piek_periode = "2026-10"
-        okt_df = monthly_df[monthly_df["Station"] != "Zagerij L1 (personeel totaal)"]
+    monthly_df = _m_base
+    okt_df = monthly_df[(monthly_df["Periode"] == "2026-10") & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")]
     spatial_now = _cached_w5_spatial(items_json, growth_pct, ref_periode=piek_periode)
     route_okt = w5m.compute_partij_route_summary(okt_df, params, periode="2026-10")
 
@@ -985,11 +982,22 @@ def render_week5_view() -> None:
     # SUB-TAB 5 · EÉN KNOP (GROEI, KANTELPUNTEN & IDEAALPUNT-ZOEKER)
     # ==================================================================
     else:
+        m0 = _cached_w5_monthly(0.0, target_periode=piek_periode)
+        mk = _cached_w5_monthly(g100, target_periode=piek_periode)
+        sp0 = _cached_w5_spatial(items_json, 0.0, ref_periode=piek_periode)
+        spk = _cached_w5_spatial(items_json, g100, ref_periode=piek_periode)
+
+        s0 = m0[(m0["Periode"] == piek_periode) & (m0["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+        sg = monthly_df[(monthly_df["Periode"] == piek_periode) & (monthly_df["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+        sk = mk[(mk["Periode"] == piek_periode) & (mk["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+        l3_0_bez = float(s0.loc["Afwerking", "Bezetting_pct"])
+        l3_now_bez = float(sg.loc["Afwerking", "Bezetting_pct"])
+
         gvak_lbl = f"{gvak:+.1f}% ({gr_res['vak_vol_naam']})" if gvak is not None else "> +40% (alle vakken ruim)"
         ui.render_paac_header(
-            "Onderdeel 5 · Eén Knop: Groeiscenario's, Kantelpunten & Model-Ideaallijn (Piekmaand Oktober)",
-            f"Vloer loopt eerst vol bij {gvak_lbl}; Station {gr_res['station_100']} loopt bij {g100:+.1f}% tegen 100% capaciteit",
-            "Bij 0% groei zit Afwerking L3 in oktober al op 91,0% (boven de 85%-waarschuwingsgrens). Het kostenmodel zoekt automatisch het economisch ideale punt.",
+            f"Onderdeel 5 · Eén Knop: Groeiscenario's, Kantelpunten & Ideaalpunt (Piekmaand {piek_periode})",
+            f"Vloer loopt eerst vol bij {gvak_lbl}; Station {gr_res['station_100']} bereikt 100% capaciteit bij {g100:+.1f}%",
+            f"Bij 0,0% groei zit Afwerking (L3) in piekmaand {piek_periode} al op {fmt_nl(l3_0_bez, 1)}%. Het kostenmodel zoekt automatisch het economisch ideale groeipunt vóór wacht- en overloopkosten exploderen.",
             pill=f"Actieve knop: {growth_pct:+.1f}%".replace(".", ","),
         )
 
@@ -998,12 +1006,12 @@ def render_week5_view() -> None:
                 (
                     "85%-grens (wacht-explosie)",
                     f"{gr_res['groei_85_pct']:+.1f}% ({gr_res['station_85']})",
-                    "Bij 0% groei zit L3 in okt al op 91,0%!",
+                    f"In {piek_periode} bij 0% groei zit L3 al op {fmt_nl(l3_0_bez, 1)}%",
                 ),
                 (
                     "Vast in de Ruimte (vak >100%)",
                     gvak_lbl,
-                    "Pallets komen op het gangpad te staan",
+                    "Eerste vak waar pallets op het gangpad komen",
                 ),
                 (
                     "Vast in de Tijd (station 100%)",
@@ -1032,16 +1040,8 @@ def render_week5_view() -> None:
         # Vergelijkingstabel Vóór (0%) vs. Huidige Knop (growth_pct) vs. 100%-Kantelpunt (g100)
         ui.render_section_head(
             "Twin Vóór en Na de Knop",
-            f"Vergelijking in piekmaand oktober 2026: 0,0% (Huidig) vs. {growth_pct:+.1f}% (Jouw Groeiknop) vs. {g100:+.1f}% (100% Capaciteitsgrens)",
+            f"Vergelijking in piekmaand {piek_periode}: 0,0% (Huidig) vs. {growth_pct:+.1f}% (Jouw Groeiknop) vs. {g100:+.1f}% (100% Capaciteitsgrens)",
         )
-        m0 = _cached_w5_monthly(0.0, target_periode="2026-10")
-        mk = _cached_w5_monthly(g100, target_periode="2026-10")
-        sp0 = _cached_w5_spatial(items_json, 0.0, ref_periode="2026-10")
-        spk = _cached_w5_spatial(items_json, g100, ref_periode="2026-10")
-
-        s0 = m0[(m0["Periode"] == "2026-10") & (m0["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
-        sg = okt_df.set_index("Station")
-        sk = mk[(mk["Periode"] == "2026-10") & (mk["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
 
         cmp_tbl = []
         for st_nm in ("Afkortzaag", "Formaatzaag", "CNC-frees", "Ketel", "Afwerking", "Meetbank"):
@@ -1054,7 +1054,12 @@ def render_week5_view() -> None:
                     "Status": "KNELPUNT" if st_nm == "Afwerking" else ("Langzaamste zaag" if st_nm == "CNC-frees" else "Speelruimte"),
                 }
             )
-        for vid, vlbl in [("rij_afwerking", "Vak · Rij afwerking"), ("droogvak_lak", "Vak · Droogvak lak"), ("verzendzone", "Vak · Verzendzone")]:
+        for vid, vlbl in [
+            ("rij_ketel", "Vak · Rij ketel"),
+            ("rij_afwerking", "Vak · Rij afwerking"),
+            ("droogvak_lak", "Vak · Droogvak lak"),
+            ("verzendzone", "Vak · Verzendzone"),
+        ]:
             v0_i = sp0["vak_status_map"][vid]
             vg_i = spatial_now["vak_status_map"][vid]
             vk_i = spk["vak_status_map"][vid]
@@ -1088,16 +1093,16 @@ def render_week5_view() -> None:
                 key="w5_ai_note",
             )
         with c_vrij:
-            st.markdown("**Spiekbriefje voor Vrijdag in de Les (de 3 vragen van de docent)**")
+            st.markdown("**Conclusie & Actiepunten voor Week 6 (CEO-advies)**")
             ui.render_pull_quote(
-                "Vraag 1 · Klopt hij?",
-                f"Ja: onze Twin zit op {fmt_nl(route_okt['totaal_werkdagen'],1)} werkdagen (~10,9 kalenderdagen bij 0% groei) tegenover 10,8 kalenderdagen in de eventlog.",
-                "Grootste verklaarde verschil: ketel wacht per houtsoort-batch (52% vol) en september had 188u ziekte op L3 zonder invallers.",
+                "1 · Knelpunt in de tijd",
+                f"Afwerking (L3) zit in piekmaand {piek_periode} bij 0% groei op {fmt_nl(l3_0_bez, 1)}% en bij {growth_pct:+.1f}% op {fmt_nl(l3_now_bez, 1)}%.",
+                "Om groei zonder wacht-explosie op te vangen is extra capaciteit/cross-training op L3 nodig.",
                 border_color=ui.PASTEL_BLUE,
             )
             ui.render_pull_quote(
-                "Vraag 2 & 3 · Waar zit het vast & Draai de groeiknop",
-                f"Station Afwerking L3 zit in oktober al op 91,0% en loopt bij {g100:+.1f}% tegen 100%. Op de vloer stroomt {gvak_lbl} als eerste over op het gangpad.",
-                "In Week 6 lossen we dit op door cross-training/extra capaciteit op L3 én het verruimen/verschuiven van de vakken op Opzet 3.",
+                "2 · Knelpunt in de ruimte",
+                f"Op de vloer loopt {gvak_lbl} als eerste over het vak heen; de U-indeling biedt genoeg haloppervlak om vakken te vergroten.",
+                "In Week 6 passen we L3-uren én vakgroottes aan om de groei winstgevend te maken.",
                 border_color=ui.PASTEL_ROSE,
             )

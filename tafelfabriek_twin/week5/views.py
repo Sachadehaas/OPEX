@@ -767,8 +767,11 @@ def build_growth_thresholds_plotly(
         fig,
         f"Effect van de Groeiknop in piekmaand {growth_res['ref_periode']} (zwarte lijn = huidige knop {current_growth:+.1f}%)",
         sub_txt.replace(".", ","),
-        height=405,
+        height=445,
+        margin_t=82,
+        margin_b=105,
     )
+    fig.update_layout(legend=dict(y=-0.28))
     fig.update_xaxes(title_text="Vraaggroei (%)", ticksuffix="%")
     fig.update_yaxes(title_text="Bezetting / Vakvulling (%)", ticksuffix="%", range=[40, 165], secondary_y=False)
     fig.update_yaxes(title_text="Doorlooptijd (werkdagen)", secondary_y=True, showgrid=False)
@@ -833,11 +836,14 @@ def build_ideal_growth_model_plotly(
     fig.add_vline(x=current_growth, line_dash="solid", line_color=ui.INK, line_width=1.8)
     _apply_paac_chrome(
         fig,
-        "Model-zoeker Ideaal Punt (Slide 18): afweging tussen stilstandskosten en wacht-/overloopkosten",
+        "Model-zoeker Ideaal Punt: afweging tussen stilstandskosten en wacht-/overloopkosten",
         f"Laagste ketenkost/tafel bij {g_min:+.1f}% ({growth_res['ideaal_min_kost_bezetting_pct']:.1f}% bezetting op L3); "
         f"maximaal netto maandresultaat bij {growth_res['ideaal_max_winst_groei_pct']:+.1f}%".replace(".", ","),
-        height=390,
+        height=445,
+        margin_t=82,
+        margin_b=105,
     )
-    fig.update_xaxes(title_text="Vraaggroei t.o.v. oktober-piek (%)", ticksuffix="%")
+    fig.update_layout(legend=dict(y=-0.28))
+    fig.update_xaxes(title_text=f"Vraaggroei t.o.v. piekmaand {growth_res['ref_periode']} (%)", ticksuffix="%")
     fig.update_yaxes(title_text="Kosten per tafel (€)", tickprefix="€ ")
     return fig
