@@ -1225,7 +1225,11 @@ def _view_week4() -> None:
         with c2:
             ui.render_plotly(w4v.build_absence_vs_temps_plotly(st_df))
 
-        ui.render_plotly(w4v.build_l3_bottleneck_over_time_plotly(ts_df))
+        r2_c1, r2_c2 = st.columns([5.8, 4.2], gap="medium")
+        with r2_c1:
+            ui.render_plotly(w4v.build_l3_bottleneck_over_time_plotly(ts_df))
+        with r2_c2:
+            ui.render_plotly(w4v.build_sickness_vs_vacation_ratio_plotly(st_df))
 
         ui.render_paac_action(
             f"Leid 2 medewerkers van L1/L2 cross-functioneel op voor {top_st['ProductielijnID']} {top_st['Productielijn']} en bouw in rustige zomermaanden gericht A-voorraad op.",

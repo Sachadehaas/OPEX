@@ -499,7 +499,14 @@ def compute_capaciteit_analysis(
         Arbeidsuren=("Arbeidsuren", "sum"),
     )
     u_grp = uit.groupby("ProductielijnID", as_index=False).agg(Aantal_afgekeurd=("Aantal_afgekeurd", "sum"))
-    a_grp = afw.groupby("ProductielijnID", as_index=False).agg(Afwezig_uren=("Uren", "sum"))
+    afw["Soort_norm"] = afw["Soort"].astype(str).str.strip().str.lower()
+    afw["Ziek_u"] = afw["Uren"].where(afw["Soort_norm"] == "ziek", 0.0)
+    afw["Vakantie_u"] = afw["Uren"].where(afw["Soort_norm"] == "vakantie", 0.0)
+    a_grp = afw.groupby("ProductielijnID", as_index=False).agg(
+        Afwezig_uren=("Uren", "sum"),
+        Ziek_uren=("Ziek_u", "sum"),
+        Vakantie_uren=("Vakantie_u", "sum"),
+    )
     i_grp = inv.groupby("ProductielijnID", as_index=False).agg(Invaller_uren=("Uren", "sum"))
 
     st_df = (
@@ -510,6 +517,9 @@ def compute_capaciteit_analysis(
         .merge(i_grp, on="ProductielijnID", how="left")
         .fillna(0)
     )
+    afw_tot_safe = st_df["Afwezig_uren"].clip(lower=1.0)
+    st_df["Ziek_pct"] = 100.0 * st_df["Ziek_uren"] / afw_tot_safe
+    st_df["Vakantie_pct"] = 100.0 * st_df["Vakantie_uren"] / afw_tot_safe
     st_df["Bruto_rooster_uren"] = st_df["Contracturen_week"] * (n_months * 4.33)
     st_df["Netto_beschikbare_uren"] = (st_df["Bruto_rooster_uren"] - st_df["Afwezig_uren"] + st_df["Invaller_uren"]).clip(lower=1.0)
     st_df["Invaller_kosten_EUR"] = st_df["Invaller_uren"] * 28.0

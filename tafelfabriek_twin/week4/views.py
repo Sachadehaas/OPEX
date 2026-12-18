@@ -970,6 +970,59 @@ def build_absence_vs_temps_plotly(st_df: pd.DataFrame) -> go.Figure:
     return fig
 
 
+def build_sickness_vs_vacation_ratio_plotly(st_df: pd.DataFrame) -> go.Figure:
+    """100%-verhoudingshistogram: Ziekte (%) vs. Vakantie (%) per productielijn."""
+    if st_df.empty:
+        return _apply_paac_chrome(go.Figure(), "Verhouding Ziekte vs. Vakantie")
+
+    df = st_df.sort_values("ProductielijnID").reset_index(drop=True)
+    lbls = [f"<b>{r['ProductielijnID']}</b> · {r['Productielijn']}" for _, r in df.iterrows()]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            name="Ziekte (ongepland %)",
+            x=lbls,
+            y=df["Ziek_pct"],
+            marker_color=ui.PASTEL_ROSE,
+            text=[f"{pct:.0f}% ({u:.0f}u)" for pct, u in zip(df["Ziek_pct"], df["Ziek_uren"])],
+            textposition="inside",
+            insidetextanchor="middle",
+            textfont=dict(size=11, color=ui.INK),
+            hovertemplate="%{x}<br>Ziekte: <b>%{y:.1f}%</b> (%{customdata:,.0f} u)<extra></extra>",
+            customdata=df["Ziek_uren"],
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            name="Vakantie (gepland %)",
+            x=lbls,
+            y=df["Vakantie_pct"],
+            marker_color=ui.PASTEL_BLUE,
+            text=[f"{pct:.0f}% ({u:.0f}u)" for pct, u in zip(df["Vakantie_pct"], df["Vakantie_uren"])],
+            textposition="inside",
+            insidetextanchor="middle",
+            textfont=dict(size=11, color=ui.INK),
+            hovertemplate="%{x}<br>Vakantie: <b>%{y:.1f}%</b> (%{customdata:,.0f} u)<extra></extra>",
+            customdata=df["Vakantie_uren"],
+        )
+    )
+    _apply_paac_chrome(
+        fig,
+        "4 · Verhouding Ziekte vs. Vakantie: alleen bij L3 is ruim de helft (59%) ziekte",
+        "100%-verhouding van de afwezigheidsuren per lijn (roos = ongeplande ziekte · blauw = geplande vakantie)",
+        height=315,
+        margin_l=54,
+        margin_r=24,
+        margin_t=60,
+        margin_b=72,
+    )
+    fig.update_layout(barmode="stack", bargap=0.28, legend=dict(y=-0.27))
+    fig.update_xaxes(tickfont=dict(size=11.0, color=ui.INK))
+    fig.update_yaxes(title_text="Aandeel (%)", ticksuffix="%", range=[0, 105])
+    return fig
+
+
 def build_l3_bottleneck_over_time_plotly(ts_df: pd.DataFrame) -> go.Figure:
     """Pagina 4 onder (volle breedte OVER DE TIJD):
     Verzuimpieken op knelpunt L3 (zonder invallers) duwen bezetting >100% en trekken direct de voorraad leeg.
@@ -1039,13 +1092,13 @@ def build_l3_bottleneck_over_time_plotly(ts_df: pd.DataFrame) -> go.Figure:
         fig,
         "3 · Over de tijd: afwezigheidspieken op L3 duwen bezetting >100% en trekken voorraad leeg",
         "Mrt–apr (384u verzuim) en sep (188u verzuim) op L3 zonder invallers halveren direct de eindvoorraad (rode ruit = stockout)",
-        height=295,
+        height=315,
         margin_l=58,
         margin_r=58,
         margin_t=60,
         margin_b=72,
     )
-    fig.update_layout(legend=dict(y=-0.28))
+    fig.update_layout(legend=dict(y=-0.27))
     _apply_periode_ticks(fig, periodes)
     fig.update_yaxes(title_text="Bezetting L3 (%)", range=[0, 135], dtick=25, tickformat=".0f", ticksuffix="%", secondary_y=False)
     fig.update_yaxes(title_text="Verzuimuren / Voorraad (st)", range=[0, max_right * 1.18], showgrid=False, secondary_y=True)
