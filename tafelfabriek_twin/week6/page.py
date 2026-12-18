@@ -425,7 +425,7 @@ def render_week6_view() -> None:
                 (
                     "Extra personeelskosten (L3 + L1)",
                     f"−€ {fmt_nl(res['extra_personeelskosten_jaar']/1000, 1)}k / jr",
-                    f"L3: +{extra_fte:.1f} FTE (€{fmt_nl(res['l3_wg_fte_eur'],0)}/mnd · vaste/afschr. L0 in OF-2611-29)",
+                    f"L3: +{extra_fte:.1f} FTE (€{fmt_nl(res['l3_wg_fte_eur'],0)}/mnd) · Advies om onderzoek te doen naar ziekteverzuim",
                 ),
                 (
                     "Netto marge-effect SOLL",
