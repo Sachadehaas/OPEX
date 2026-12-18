@@ -84,8 +84,7 @@ def _init_w6_state() -> None:
     defaults = {
         "w6_sub_last": "1 · Flowchart (SOLL · incl. L0)",
         "w6_growth_pct": 10.0,
-        "w6_cross_u": 48.0,
-        "w6_extra_fte": 1.0,
+        "w6_l3_compensate": True,
         "w6_zelf_teak": True,
         "w6_extra_fte_l0": 1.0,
         "w6_l0_capex": 50000.0,
@@ -112,15 +111,13 @@ def _sync_w6_sub() -> None:
 
 def _apply_preset(preset: str) -> None:
     if preset == "IST":
-        st.session_state["w6_cross_u"] = 0.0
-        st.session_state["w6_extra_fte"] = 0.0
+        st.session_state["w6_l3_compensate"] = False
         st.session_state["w6_zelf_teak"] = False
         st.session_state["w6_zagerij_ext"] = False
         st.session_state["w6_vooruit"] = False
         st.session_state["w6_soll_layout"] = False
     else:
-        st.session_state["w6_cross_u"] = 48.0
-        st.session_state["w6_extra_fte"] = 1.0
+        st.session_state["w6_l3_compensate"] = True
         st.session_state["w6_zelf_teak"] = True
         st.session_state["w6_extra_fte_l0"] = 1.0
         st.session_state["w6_l0_capex"] = 50000.0
@@ -237,9 +234,11 @@ def render_week6_view() -> None:
             p1, p2, p3, p4 = st.columns(4, gap="medium")
             with p1:
                 st.markdown("**1 · Personeel & Ziekte (L3)**")
-                cross_u = float(st.number_input("Cross-training L3 (u/mnd)", min_value=0.0, max_value=200.0, step=8.0, key="w6_cross_u"))
-                extra_fte = float(st.number_input("Extra FTE op L3 (vast)", min_value=0.0, max_value=4.0, step=0.5, key="w6_extra_fte"))
-                st.caption("Advies: medewerkersonderzoek op L3 (geen aanname over % ziektereductie; uitval volledig opgevangen via extra FTE / cross-training).")
+                l3_comp = st.toggle("L3-personeel aanvullen (+1,0 FTE via 1/(1−u))", key="w6_l3_compensate")
+                st.caption(
+                    "Vast berekend (niet handmatig aanpasbaar): 20,0% afwezigheid op L3 vraagt +25,0% capaciteit (+1,0 FTE). "
+                    "Daarnaast advies: voer medewerkersonderzoek op L3 uit."
+                )
             with p2:
                 st.markdown("**2 · Eigen Plankenzagerij (`L0`)**")
                 zelf_teak = st.toggle("Eigen afdeling L0 (zelf Teak zagen)", key="w6_zelf_teak")
@@ -258,8 +257,8 @@ def render_week6_view() -> None:
                 st.caption("Plankmaat L0: 200 × 20 × 26 cm · L0 oppervlak = 1,5× L1 Zagerij.")
 
         ziekte_red = 0.0
-        cross_u = float(st.session_state["w6_cross_u"])
-        extra_fte = float(st.session_state["w6_extra_fte"])
+        cross_u = 0.0
+        extra_fte = 1.0 if bool(st.session_state["w6_l3_compensate"]) else 0.0
         zelf_teak = bool(st.session_state["w6_zelf_teak"])
         extra_fte_l0 = float(st.session_state["w6_extra_fte_l0"])
         l0_capex = float(st.session_state["w6_l0_capex"])
@@ -442,7 +441,7 @@ def render_week6_view() -> None:
             ui.render_pull_quote(
                 "Advies L3 · Medewerkersonderzoek (geen aangenomen % reductie)",
                 f"Alleen Afwerking (L3) zit met {fmt_nl(res['l3_ziek_pct'] / max(0.1, res['l3_uitval_pct']) * 100.0, 0)}% ziekte-aandeel (860 u) ruim boven het CBS-industriegemiddelde van 37%.",
-                "We doen géén ongefundeerde aanname voor ziektedaling: eerst vangen we het uitvaltekort direct op met extra FTE + cross-training, en tegelijk adviseren we een gericht medewerkersonderzoek op L3 naar werkdruk, ergonomie en werkomgeving.",
+                "We doen géén ongefundeerde aanname voor ziektedaling: eerst vangen we het uitvaltekort vast op met +1,0 FTE (via 1/(1−u)), en tegelijk adviseren we een gericht medewerkersonderzoek op L3 naar werkdruk, ergonomie en werkomgeving.",
                 border_color=ui.PASTEL_ROSE,
             )
 

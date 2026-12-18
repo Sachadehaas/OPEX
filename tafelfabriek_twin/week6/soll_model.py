@@ -63,8 +63,8 @@ class SollScenario:
 
     growth_pct: float = 0.0
     ziekte_reductie_l3_pct: float = 0.0
-    cross_train_u_mnd: float = 48.0
-    extra_fte_l3: float = 0.5
+    cross_train_u_mnd: float = 0.0
+    extra_fte_l3: float = 1.0
     zelf_teak_zagen: bool = True
     extra_fte_l0: float = 1.0
     l0_investering_eur: float = 50000.0
