@@ -70,6 +70,7 @@ class SollScenario:
     zagerij_uitbreiden: bool = False
     vooruit_plannen: bool = True
     target_level_pct: float = 85.0
+    parallel_l3: bool = True
     use_soll_layout: bool = True
 
 
@@ -96,9 +97,9 @@ def get_teak_table_share(ds: Week5Dataset) -> float:
     return (teak / tot) if tot > 0 else 0.2107
 
 
-def build_soll_layout_v2(include_l0: bool = True) -> List[FloorItem]:
+def build_soll_layout_v2(include_l0: bool = True, parallel_l3: bool = True) -> List[FloorItem]:
     """SOLL U-indeling op Opzet 3 (88x33 m) met gearceerde L0 Plankenzagerij (1,5x L1 = 120 m²),
-    actieve rollerbanen (<= 3 m) en verruimde wachtrijvakken.
+    optionele parallelle Schuur- & Lakstraat (L3), actieve rollerbanen (<= 3 m) en verruimde vakken.
     """
     items: List[FloorItem] = []
     if include_l0:
@@ -150,6 +151,13 @@ def build_soll_layout_v2(include_l0: bool = True) -> List[FloorItem]:
             FloorItem("verzendzone", "Verzendzone", "vak", 2.0, 3.0, 8.0, 7.0, "RL"),
         ]
     )
+    if parallel_l3:
+        items.extend(
+            [
+                FloorItem("schuurstraat_2", "Schuurstraat 2 (parallel)", "machine", 48.0, 9.0, 12.0, 4.0, "RL"),
+                FloorItem("lakstraat_2", "Lakstraat 2 (parallel)", "machine", 34.0, 9.0, 12.0, 4.0, "RL"),
+            ]
+        )
     return items
 
 
@@ -195,7 +203,7 @@ def apply_proportional_resize(items: List[FloorItem], spatial_eval: Dict[str, ob
     return out
 
 
-def _recompute_station_waits(df: pd.DataFrame, params: TwinParameters) -> pd.DataFrame:
+def _recompute_station_waits(df: pd.DataFrame, params: TwinParameters, parallel_l3: bool = False) -> pd.DataFrame:
     """Herbereken Bezetting_pct, Wachten_werk_u, Pallets_in_rij, Vloer_m2_little en Doorlooptijd_dagen."""
     out = df.copy()
     for idx, row in out.iterrows():
@@ -229,6 +237,13 @@ def _recompute_station_waits(df: pd.DataFrame, params: TwinParameters) -> pd.Dat
             proc_h = float(row["Bewerken_werk_u"])
             c_fac = params.spreidingsfactor.get(st_name, 0.8)
             wait_h, _ = _queue_wait_work_hours(rho, proc_h, c_fac, avail, wd)
+            if st_name == "Afwerking" and parallel_l3:
+                # Sakasegawa M/G/2 parallelle-baan factor (m=2 parallelle Schuur-/Lakstraten uit dezelfde wachtrij)
+                if rho < 0.99:
+                    rho_c = min(0.97, max(0.01, rho))
+                    wait_h = c_fac * ((rho_c ** (6.0 ** 0.5 - 1.0)) / (2.0 * max(0.03, 1.0 - rho_c))) * proc_h
+                else:
+                    wait_h = wait_h / 2.0
             lead_d = (wait_h + proc_h) / 8.0
 
         partijen_dag = (tafels / max(1.0, params.avg_tafels_per_partij)) / max(1, wd)
@@ -328,7 +343,7 @@ def evaluate_soll_scenario(
     if soll_items_override is not None:
         soll_items = list(soll_items_override)
     else:
-        soll_items = build_soll_layout_v2(include_l0=sc.zelf_teak_zagen) if sc.use_soll_layout else list(ist_items)
+        soll_items = build_soll_layout_v2(include_l0=sc.zelf_teak_zagen, parallel_l3=sc.parallel_l3) if sc.use_soll_layout else list(ist_items)
 
     # 1. IST-doorrekening
     ist_monthly = compute_monthly_twin_table(ds, params, growth_pct=sc.growth_pct, demand_source="MES_en_ERP")
@@ -400,9 +415,12 @@ def evaluate_soll_scenario(
     if sc.vooruit_plannen:
         soll_df, level_info = _apply_level_scheduling(soll_df, target_pct=sc.target_level_pct)
 
-    soll_df = _recompute_station_waits(soll_df, params)
+    # Bereken ter vergelijking L3-wachttijd zonder parallelle baan (m=1) vs met parallelle baan (m=2)
+    soll_1baan_df = _recompute_station_waits(soll_df, params, parallel_l3=False)
+    soll_df = _recompute_station_waits(soll_df, params, parallel_l3=sc.parallel_l3)
     soll_l3 = soll_df[soll_df["Station"] == "Afwerking"]
     soll_piek_periode = str(soll_l3.loc[soll_l3["Bezetting_pct"].astype(float).idxmax(), "Periode"])
+    l3_wacht_1baan_u = float(soll_1baan_df[(soll_1baan_df["Periode"] == soll_piek_periode) & (soll_1baan_df["Station"] == "Afwerking")]["Wachten_werk_u"].iloc[0])
     soll_route_piek = compute_partij_route_summary(soll_df, params, periode=soll_piek_periode)
 
     soll_spatial = evaluate_spatial_twin(ds, params, soll_items, growth_pct=sc.growth_pct, ref_periode=ist_piek_periode)
@@ -476,6 +494,7 @@ def evaluate_soll_scenario(
         "soll_piek_periode": soll_piek_periode,
         "ist_route_piek": ist_route_piek,
         "soll_route_piek": soll_route_piek,
+        "l3_wacht_1baan_u": l3_wacht_1baan_u,
         "ist_spatial": ist_spatial,
         "soll_spatial": soll_spatial,
         "soll_items": soll_items,

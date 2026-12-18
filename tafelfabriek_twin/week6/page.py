@@ -34,10 +34,11 @@ def _cached_w6_soll(
     zagerij_uitbreiden: bool,
     vooruit_plannen: bool,
     target_level_pct: float,
+    parallel_l3: bool,
     use_soll_layout: bool,
     ist_items_json: str,
     soll_items_json: str,
-    cache_v: str = "v5_w6_of2611_29",
+    cache_v: str = "v6_w6_parallel_l3",
 ) -> Dict[str, object]:
     ds5, params = _cached_w6_bundle()
     ist_items = [w5ly.FloorItem(**d) for d in json.loads(ist_items_json)]
@@ -52,6 +53,7 @@ def _cached_w6_soll(
         zagerij_uitbreiden=bool(zagerij_uitbreiden),
         vooruit_plannen=bool(vooruit_plannen),
         target_level_pct=float(target_level_pct),
+        parallel_l3=bool(parallel_l3),
         use_soll_layout=bool(use_soll_layout),
     )
     return w6m.evaluate_soll_scenario(
@@ -92,10 +94,11 @@ def _init_w6_state() -> None:
         "w6_zagerij_ext": False,
         "w6_vooruit": True,
         "w6_level_target": 85.0,
+        "w6_parallel_l3": True,
         "w6_soll_layout": True,
         "w6_sel_item": "l0_ontschorsen",
-        "w6_soll_items_l0": [asdict(it) for it in w6m.build_soll_layout_v2(include_l0=True)],
-        "w6_soll_items_nol0": [asdict(it) for it in w6m.build_soll_layout_v2(include_l0=False)],
+        "w6_soll_items_l0": [asdict(it) for it in w6m.build_soll_layout_v2(include_l0=True, parallel_l3=True)],
+        "w6_soll_items_nol0": [asdict(it) for it in w6m.build_soll_layout_v2(include_l0=False, parallel_l3=True)],
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -114,6 +117,7 @@ def _apply_preset(preset: str) -> None:
         st.session_state["w6_zelf_teak"] = False
         st.session_state["w6_zagerij_ext"] = False
         st.session_state["w6_vooruit"] = False
+        st.session_state["w6_parallel_l3"] = False
         st.session_state["w6_soll_layout"] = False
     else:
         st.session_state["w6_l3_compensate"] = True
@@ -122,8 +126,9 @@ def _apply_preset(preset: str) -> None:
         st.session_state["w6_zagerij_ext"] = False
         st.session_state["w6_vooruit"] = True
         st.session_state["w6_level_target"] = 85.0
+        st.session_state["w6_parallel_l3"] = True
         st.session_state["w6_soll_layout"] = True
-        st.session_state["w6_soll_items_l0"] = [asdict(it) for it in w6m.build_soll_layout_v2(include_l0=True)]
+        st.session_state["w6_soll_items_l0"] = [asdict(it) for it in w6m.build_soll_layout_v2(include_l0=True, parallel_l3=True)]
 
 
 def _get_soll_items(include_l0: bool) -> List[w5ly.FloorItem]:
@@ -196,114 +201,30 @@ def render_week6_view() -> None:
     )
     active_sub = st.session_state["w6_sub_last"]
 
-    # Gedeelde groei- & scenario-sturing voor Tabs 1 & 2
-    if active_sub != "3 · Verkoopkaart & Levertijd (Regio)":
-        raw_ist = st.session_state.get("w5_layout_items")
-        if raw_ist:
-            ist_dicts = [it if isinstance(it, dict) else asdict(it) for it in raw_ist]
-        else:
-            ist_dicts = [asdict(it) for it in w5ly.build_initial_layout_v1()]
-        ist_items_json = json.dumps(ist_dicts, sort_keys=True)
-
-        g1, g2, g3, g4 = st.columns([2.2, 4.2, 1.8, 1.8], vertical_alignment="bottom")
-        with g1:
-            growth_pct = float(
-                st.number_input(
-                    "Vraaggroei (%) · vrij invoerveld",
-                    min_value=-20.0,
-                    max_value=60.0,
-                    step=1.0,
-                    format="%.1f",
-                    key="w6_growth_pct",
-                )
-            )
-        with g2:
-            st.caption("Typ hier live een groeipercentage; zowel de knelpunten (IST) als de oplossingen (SOLL) rekenen direct mee.")
-        with g3:
-            st.button("Reset naar IST", on_click=_apply_preset, args=("IST",), width="stretch", key="w6_pre_ist")
-        with g4:
-            st.button("Aanbevolen SOLL", on_click=_apply_preset, args=("SOLL",), width="stretch", key="w6_pre_soll")
-
-        with st.expander("SOLL-adviezen instellen (1. L3 Personeel · 2. Eigen L0 Plankenzagerij · 3. Vooruit plannen & Ruimte)", expanded=False):
-            p1, p2, p3, p4 = st.columns(4, gap="medium")
-            with p1:
-                st.markdown("**1 · Personeel & Ziekte (L3)**")
-                st.toggle("L3-personeel aanvullen (+1,0 FTE via 1/(1−u))", key="w6_l3_compensate")
-                st.caption(
-                    "Vast berekend: 20,0% afwezigheid op L3 vraagt +25,0% capaciteit (+1,0 FTE). "
-                    "Advies: medewerkersonderzoek op L3."
-                )
-            with p2:
-                st.markdown("**2 · Eigen Plankenzagerij (`L0`)**")
-                st.toggle("Eigen afdeling L0 (zelf Teak zagen · W4 OF-2611-29)", key="w6_zelf_teak")
-                st.number_input("Extra op-maat min / Teak-tafel (L1)", min_value=0.0, max_value=40.0, step=2.0, key="w6_teak_min")
-                st.toggle("L1 Zagerij uitbreiden (+50%)", key="w6_zagerij_ext")
-                st.caption("Vaste & afschrijvingskosten uit W4 OF-2611-29 (€ 87.300/jr bij 3.200 planken) schalen automatisch mee met groei.")
-            with p3:
-                st.markdown("**3 · Vooruit plannen (Leveling)**")
-                st.toggle("Vooruit produceren voor piek", key="w6_vooruit")
-                st.slider("Piek-plafond L3 (%)", 70.0, 100.0, step=5.0, format="%.0f%%", key="w6_level_target")
-            with p4:
-                st.markdown("**4 · Ruimte & Rollerbanen**")
-                st.toggle("Gebruik SOLL-plattegrond (incl. L0)", key="w6_soll_layout")
-                st.caption("Plankmaat L0: 200 × 20 × 26 cm · L0 oppervlak = 1,5× L1 Zagerij.")
-
-        ziekte_red = 0.0
-        cross_u = 0.0
-        extra_fte = 1.0 if bool(st.session_state["w6_l3_compensate"]) else 0.0
-        zelf_teak = bool(st.session_state["w6_zelf_teak"])
-        teak_min = float(st.session_state["w6_teak_min"])
-        zag_ext = bool(st.session_state["w6_zagerij_ext"])
-        vooruit = bool(st.session_state["w6_vooruit"])
-        lvl_target = float(st.session_state["w6_level_target"])
-        use_soll_ly = bool(st.session_state["w6_soll_layout"])
-
-        soll_items_cur = _get_soll_items(include_l0=zelf_teak) if use_soll_ly else [w5ly.FloorItem(**d) for d in ist_dicts]
-        soll_items_json = json.dumps([asdict(it) for it in soll_items_cur], sort_keys=True)
-
-        sc = w6m.SollScenario(
-            growth_pct=growth_pct,
-            ziekte_reductie_l3_pct=ziekte_red,
-            cross_train_u_mnd=cross_u,
-            extra_fte_l3=extra_fte,
-            zelf_teak_zagen=zelf_teak,
-            teak_extra_min_per_tafel=teak_min,
-            zagerij_uitbreiden=zag_ext,
-            vooruit_plannen=vooruit,
-            target_level_pct=lvl_target,
-            use_soll_layout=use_soll_ly,
-        )
-        res = _cached_w6_soll(
-            growth_pct,
-            ziekte_red,
-            cross_u,
-            extra_fte,
-            zelf_teak,
-            teak_min,
-            zag_ext,
-            vooruit,
-            lvl_target,
-            use_soll_ly,
-            ist_items_json,
-            soll_items_json,
-        )
-        ist_m = res["ist_monthly"]
-        soll_m = res["soll_monthly"]
-        ist_p = res["ist_piek_periode"]
-        soll_p = res["soll_piek_periode"]
-
     # ==================================================================
     # SUB-TAB 1 · KNELPUNTEN & PROBLEMEN
     # ==================================================================
     if active_sub == "1 · Knelpunten & Problemen":
-        ds5_cur, _ = _cached_w6_bundle()
+        ds5_cur, params_cur = _cached_w6_bundle()
+        growth_pct = 0.0
+        ist_m = w5m.compute_monthly_twin_table(ds5_cur, params_cur, growth_pct=0.0, demand_source="MES_en_ERP")
+        _l3_ist = ist_m[ist_m["Station"] == "Afwerking"]
+        ist_p = str(_l3_ist.loc[_l3_ist["Bezetting_pct"].astype(float).idxmax(), "Periode"])
+        route_i = w5m.compute_partij_route_summary(ist_m, params_cur, periode=ist_p)
+
         cap_w4 = w4a.compute_capaciteit_analysis(ds5_cur.w4)
         ink_w4 = w4a.compute_inkoop_analysis(ds5_cur.w4)
 
         st_ist = ist_m[(ist_m["Periode"] == ist_p) & (ist_m["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
         afw_bez_i = float(st_ist.loc["Afwerking", "Bezetting_pct"])
         afw_wacht_i = float(st_ist.loc["Afwerking", "Wachten_werk_u"])
-        route_i = res["ist_route_piek"]
+
+        mh_t = ink_w4["marge_hout_maand"]
+        mh_teak = mh_t[mh_t["Materiaal"] == "Teak"]
+        mh_t25 = mh_teak[mh_teak["Periode"].astype(str).str.startswith("2025")]
+        mh_t26 = mh_teak[mh_teak["Periode"].astype(str).str.startswith("2026")]
+        teak_m25 = 100.0 * float(mh_t25["Werk_marge"].sum()) / max(1.0, float(mh_t25["Omzet"].sum()))
+        teak_m26 = 100.0 * float(mh_t26["Werk_marge"].sum()) / max(1.0, float(mh_t26["Omzet"].sum()))
 
         ui.render_paac_header(
             f"Week 6 · Knelpunten & Problemen in de huidige fabriek (IST · {growth_pct:+.1f}% groei)",
@@ -322,11 +243,11 @@ def render_week6_view() -> None:
                     "danger",
                 ),
                 (
-                    "Teak-inkoopprijs te hoog",
-                    "€ 81,66 / plank (+42%)",
-                    "Huidige leverancier € 261,3k/jr vs. € 203,8k/jr (OF-2611-29) → € 57,5k/jr lek",
+                    "Teak-margedaling (2025 → 2026)",
+                    f"{fmt_nl(teak_m25, 1)}% → {fmt_nl(teak_m26, 1)}%",
+                    f"Daling van {fmt_nl_signed(teak_m26 - teak_m25, 1)}%-pt (halvering; Eiken & Noten blijven >31%)",
                     "",
-                    "warn",
+                    "danger",
                 ),
                 (
                     f"Ondercapaciteit: overbezetting machines ({ist_p})",
@@ -376,6 +297,116 @@ def render_week6_view() -> None:
     # SUB-TAB 2 · UITBREIDING PRODUCTIECAPACITEIT + OPSTARTEN EIGEN HOUTZAGERIJ
     # ==================================================================
     elif active_sub == "2 · Uitbreiding productiecapaciteit + eigen houtzagerij":
+        raw_ist = st.session_state.get("w5_layout_items")
+        if raw_ist:
+            ist_dicts = [it if isinstance(it, dict) else asdict(it) for it in raw_ist]
+        else:
+            ist_dicts = [asdict(it) for it in w5ly.build_initial_layout_v1()]
+        ist_items_json = json.dumps(ist_dicts, sort_keys=True)
+
+        g1, g2, g3, g4 = st.columns([2.2, 4.2, 1.8, 1.8], vertical_alignment="bottom")
+        with g1:
+            growth_pct = float(
+                st.number_input(
+                    "Vraaggroei (%) · vrij invoerveld",
+                    min_value=-20.0,
+                    max_value=60.0,
+                    step=1.0,
+                    format="%.1f",
+                    key="w6_growth_pct",
+                )
+            )
+        with g2:
+            st.caption("Typ hier live een groeipercentage; de oplossingen (SOLL) en IST-vergelijking rekenen direct mee.")
+        with g3:
+            st.button("Reset naar IST", on_click=_apply_preset, args=("IST",), width="stretch", key="w6_pre_ist")
+        with g4:
+            st.button("Aanbevolen SOLL", on_click=_apply_preset, args=("SOLL",), width="stretch", key="w6_pre_soll")
+
+        with st.expander("SOLL-adviezen instellen (1. L3 Personeel · 2. Eigen L0 Plankenzagerij · 3. Vooruit plannen & Ruimte)", expanded=False):
+            p1, p2, p3, p4 = st.columns(4, gap="medium")
+            with p1:
+                st.markdown("**1 · Personeel & Ziekte (L3)**")
+                st.toggle("L3-personeel aanvullen (+1,0 FTE via 1/(1−u))", key="w6_l3_compensate")
+                st.caption(
+                    "Vast berekend: 20,0% afwezigheid op L3 vraagt +25,0% capaciteit (+1,0 FTE). "
+                    "Advies: medewerkersonderzoek op L3."
+                )
+            with p2:
+                st.markdown("**2 · Eigen Plankenzagerij (`L0`)**")
+                st.toggle("Eigen afdeling L0 (zelf Teak zagen · W4 OF-2611-29)", key="w6_zelf_teak")
+                st.number_input("Extra op-maat min / Teak-tafel (L1)", min_value=0.0, max_value=40.0, step=2.0, key="w6_teak_min")
+                st.toggle("L1 Zagerij uitbreiden (+50%)", key="w6_zagerij_ext")
+                st.caption("Vaste & afschrijvingskosten uit W4 OF-2611-29 (€ 87.300/jr bij 3.200 planken) schalen automatisch mee met groei.")
+            with p3:
+                st.markdown("**3 · Vooruit plannen (Leveling)**")
+                st.toggle("Vooruit produceren voor piek", key="w6_vooruit")
+                st.slider("Piek-plafond L3 (%)", 70.0, 100.0, step=5.0, format="%.0f%%", key="w6_level_target")
+            with p4:
+                st.markdown("**4 · Ruimte & Parallelle L3**")
+                st.toggle("Parallelle Schuur- & Lakstraat (L3 · m=2)", key="w6_parallel_l3")
+                st.toggle("Gebruik SOLL-plattegrond (incl. L0)", key="w6_soll_layout")
+                st.caption("Plankmaat L0: 200 × 20 × 26 cm · Parallelle L3 verlaagt wachtrij met Sakasegawa (m=2).")
+
+        ziekte_red = 0.0
+        cross_u = 0.0
+        extra_fte = 1.0 if bool(st.session_state["w6_l3_compensate"]) else 0.0
+        zelf_teak = bool(st.session_state["w6_zelf_teak"])
+        teak_min = float(st.session_state["w6_teak_min"])
+        zag_ext = bool(st.session_state["w6_zagerij_ext"])
+        vooruit = bool(st.session_state["w6_vooruit"])
+        lvl_target = float(st.session_state["w6_level_target"])
+        parallel_l3 = bool(st.session_state["w6_parallel_l3"])
+        use_soll_ly = bool(st.session_state["w6_soll_layout"])
+
+        soll_items_cur = _get_soll_items(include_l0=zelf_teak) if use_soll_ly else [w5ly.FloorItem(**d) for d in ist_dicts]
+        if use_soll_ly:
+            # Synchroniseer schuurstraat_2 / lakstraat_2 met toggle
+            has_p2 = any(it.id == "schuurstraat_2" for it in soll_items_cur)
+            if parallel_l3 and not has_p2:
+                soll_items_cur.extend(
+                    [
+                        w5ly.FloorItem("schuurstraat_2", "Schuurstraat 2 (parallel)", "machine", 48.0, 9.0, 12.0, 4.0, "RL"),
+                        w5ly.FloorItem("lakstraat_2", "Lakstraat 2 (parallel)", "machine", 34.0, 9.0, 12.0, 4.0, "RL"),
+                    ]
+                )
+            elif not parallel_l3 and has_p2:
+                soll_items_cur = [it for it in soll_items_cur if it.id not in ("schuurstraat_2", "lakstraat_2")]
+        soll_items_json = json.dumps([asdict(it) for it in soll_items_cur], sort_keys=True)
+
+        sc = w6m.SollScenario(
+            growth_pct=growth_pct,
+            ziekte_reductie_l3_pct=ziekte_red,
+            cross_train_u_mnd=cross_u,
+            extra_fte_l3=extra_fte,
+            zelf_teak_zagen=zelf_teak,
+            teak_extra_min_per_tafel=teak_min,
+            zagerij_uitbreiden=zag_ext,
+            vooruit_plannen=vooruit,
+            target_level_pct=lvl_target,
+            parallel_l3=parallel_l3,
+            use_soll_layout=use_soll_ly,
+        )
+        res = _cached_w6_soll(
+            growth_pct,
+            ziekte_red,
+            cross_u,
+            extra_fte,
+            zelf_teak,
+            teak_min,
+            zag_ext,
+            vooruit,
+            lvl_target,
+            parallel_l3,
+            use_soll_ly,
+            ist_items_json,
+            soll_items_json,
+        )
+        ist_m = res["ist_monthly"]
+        soll_m = res["soll_monthly"]
+        ist_p = res["ist_piek_periode"]
+        soll_p = res["soll_piek_periode"]
+
         st_soll = soll_m[(soll_m["Periode"] == soll_p) & (soll_m["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
         st_ist = ist_m[(ist_m["Periode"] == ist_p) & (ist_m["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
         afw_bez_s = float(st_soll.loc["Afwerking", "Bezetting_pct"])
@@ -432,7 +463,7 @@ def render_week6_view() -> None:
                 (
                     f"Partij-doorlooptijd (IST → SOLL {soll_p})",
                     w5v.fmt_dagen_uren(route_s["totaal_werkdagen"]),
-                    f"IST was {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])} · wachten vóór L3: {w5v.fmt_dagen_uren(afw_wacht/8.0)}",
+                    f"IST {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])} · L3 wacht: {fmt_nl(res['l3_wacht_1baan_u'], 1)}u (1 baan) → {fmt_nl(afw_wacht, 1)}u ({'2 parallel' if parallel_l3 else '1 baan'})",
                 ),
             ]
         )
