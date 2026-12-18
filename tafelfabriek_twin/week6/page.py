@@ -65,6 +65,15 @@ def _cached_w6_geo(sales_year: str, cache_v: str = "v2_regio") -> Dict[str, obje
     return w6g.compute_geo_sales_and_leadtime(ds5, sales_year=sales_year)
 
 
+def _strip_plot_num(fig):
+    """Verwijder nummer-prefixes ('1 · ', '2 · ', ...) uit plot-titels."""
+    t = getattr(fig.layout.title, "text", "") or ""
+    for pref in ("1 · ", "2 · ", "3 · ", "4 · "):
+        t = t.replace(f"<b>{pref}", "<b>")
+    fig.update_layout(title_text=t)
+    return fig
+
+
 def _pct_tone(pct: float) -> str:
     if pct > 110.0:
         return "danger"
@@ -287,7 +296,7 @@ def render_week6_view() -> None:
     # SUB-TAB 1 · KNELPUNTEN & PROBLEMEN
     # ==================================================================
     if active_sub == "1 · Knelpunten & Problemen":
-        ds5_cur, params_cur = _cached_w6_bundle()
+        ds5_cur, _ = _cached_w6_bundle()
         cap_w4 = w4a.compute_capaciteit_analysis(ds5_cur.w4)
         ink_w4 = w4a.compute_inkoop_analysis(ds5_cur.w4)
 
@@ -295,12 +304,10 @@ def render_week6_view() -> None:
         afw_bez_i = float(st_ist.loc["Afwerking", "Bezetting_pct"])
         afw_wacht_i = float(st_ist.loc["Afwerking", "Wachten_werk_u"])
         route_i = res["ist_route_piek"]
-        ist_sp = res["ist_spatial"]
-        ist_volste = ist_sp["vak_df"].sort_values("Piek_vulling_pct", ascending=False).iloc[0]
 
         ui.render_paac_header(
             f"Week 6 · Knelpunten & Problemen in de huidige fabriek (IST · {growth_pct:+.1f}% groei)",
-            "Drie kernproblemen: 1) Hoge ziekte-uitval op L3 (58,6% vs. 37% CBS), 2) Teak-marges onder druk door leverancier (+42%), 3) Ondercapaciteit & krappe vloer zorgen voor te lange levertijd",
+            "Drie kernproblemen: hoge ziekte-uitval op L3 (58,6% vs. 37% CBS), Teak-marges onder druk door leveranciersprijs (+42%) en overbezetting van machines",
             "Hieronder het feitelijke bewijs uit Week 4 en Week 5 dat de directe aanleiding vormt voor de SOLL-oplossingen op het volgende tabblad.",
             pill=f"Piekmaand IST: {ist_p}",
         )
@@ -308,62 +315,64 @@ def render_week6_view() -> None:
         ui.render_stat_strip(
             [
                 (
-                    "1 · Ziekte op L3 (Afwerking)",
+                    "Ziekte op L3 (Afwerking)",
                     "58,6% ziek (860 u/jr)",
                     "Tegenover 37% CBS industriegemiddelde · 0 u invallers op L3",
                     "",
                     "danger",
                 ),
                 (
-                    "2 · Teak-inkoopprijs te hoog",
+                    "Teak-inkoopprijs te hoog",
                     "€ 81,66 / plank (+42%)",
                     "Huidige leverancier € 261,3k/jr vs. € 203,8k/jr (OF-2611-29) → € 57,5k/jr lek",
                     "",
                     "warn",
                 ),
                 (
-                    f"3a · Ondercapaciteit: overbezetting machines ({ist_p})",
+                    f"Ondercapaciteit: overbezetting machines ({ist_p})",
                     f"{fmt_nl(afw_bez_i, 1)}% overbezetting L3",
                     f"Machines/lijn overbelast (>100%) → {w5v.fmt_dagen_uren(afw_wacht_i/8.0)} wachten · doorloop {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}",
                     "",
                     _pct_tone(afw_bez_i),
                 ),
-                (
-                    f"3b · Te laat & Vloertekort ({ist_p})",
-                    f"{fmt_nl(100.0 - params_cur.ko_op_tijd_pct, 1)}% te laat geleverd",
-                    f"Volste vak IST: {ist_volste['Vak']} ({ist_volste['Piek_vulling_pct']:.0f}%)",
-                    "",
-                    _pct_tone(float(ist_volste["Piek_vulling_pct"])),
-                ),
             ]
         )
 
-        # Drie probleemblokken met directe bewijzen
+        # Probleemblok 1 & 3: Ziekte + Overbezetting machines
         ui.render_pull_quote(
-            "Probleem 1 · Uitval & ziekte op L3 Afwerking (58,6% ziekte vs. 37% CBS industrienorm)",
-            "Waar L1 (34%), L2 (18%) en L4 (32%) onder de 37% CBS-norm blijven, bestaat bijna 60% van de afwezigheid op L3 uit ziekte (860 u) zonder invallers.",
-            "Verklaring uit de theorie: hoge werkdruk (116,7% piek), fysieke belasting (schuren/lakken), mentale belasting en werkomgeving.",
+            "Uitval & ziekte op L3 Afwerking (58,6% ziekte vs. 37% CBS) + Overbezetting machines",
+            f"Waar L1 (34%), L2 (18%) en L4 (32%) onder de 37% CBS-norm blijven, is 58,6% van de afwezigheid op L3 ziekte (860 u). In piekmaand {ist_p} draaien de machines/lijn op {fmt_nl(afw_bez_i, 1)}% overbezetting ({w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])} doorlooptijd).",
+            "Verklaring uit de theorie: hoge werkdruk, fysieke belasting (schuren/lakken), mentale belasting en werkomgeving.",
             border_color=ui.PASTEL_ROSE,
         )
         p_c1, p_c2 = st.columns(2, gap="medium")
         with p_c1:
-            ui.render_plotly(w4v.build_sickness_vs_vacation_ratio_plotly(cap_w4["stations"]), key="w6_p1_cbs")
+            f_cbs = _strip_plot_num(w4v.build_sickness_vs_vacation_ratio_plotly(cap_w4["stations"]))
+            f_cbs.update_layout(height=360)
+            ui.render_plotly(f_cbs, key="w6_p1_cbs")
         with p_c2:
-            fig_teak_marge = w4v.build_margin_by_wood_plotly(ink_w4["marge_hout_maand"])
-            fig_teak_marge.update_layout(height=315)
-            ui.render_plotly(fig_teak_marge, key="w6_p2_teak")
+            f_jk = _strip_plot_num(w5v.build_jaarkaart_bezetting_plotly(ist_m, growth_pct=growth_pct))
+            f_jk.update_layout(height=360)
+            ui.render_plotly(f_jk, key="w6_p3_jk")
 
+        # Probleemblok 2: Teak marge-daling én eigen zagerij vs inkopen (2 plots)
         ui.render_pull_quote(
-            "Probleem 2 & 3 · Teak-margelek (€ 57,5k/jr) + Overbezetting machines & krappe vloervakken",
-            f"Door ondercapaciteit en overbezetting van de machines/lijn bij L3 ({fmt_nl(afw_bez_i, 1)}% in {ist_p}) plus te krappe wachtrijvakken loopt de doorlooptijd op tot {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}, waardoor orders > 5 werkdagen te laat komen.",
-            "Op het volgende tabblad zie je hoe extra capaciteit (+1 FTE op L3 + vooruit plannen), eigen plankenzagerij L0 (OF-2611-29) en opgeschaalde vakken/rollerbanen dit oplossen.",
+            "Teak-marges te laag door leverancier (+42%) · Eigen zagerij vs. inkopen",
+            "Alleen Teak halveert in marge van 23% naar 13% door een stijging van € 57 naar € 82 per plank; zelf Teak zagen (OF-2611-29) bespaart € 57,5k/jr t.o.v. inkopen.",
+            "Eiken en Noten blijven vlak (>31% marge); de kans ligt dus specifiek bij eigen Teak-plankenzagerij L0.",
             border_color=ui.PASTEL_BLUE_DARK,
         )
-        p_c3, p_c4 = st.columns([5.6, 4.4], gap="medium")
-        with p_c3:
-            ui.render_plotly(w5v.build_jaarkaart_bezetting_plotly(ist_m, growth_pct=growth_pct), key="w6_p3_jk")
-        with p_c4:
-            ui.render_plotly(w5v.build_route_leadtime_plotly(route_i, log_scale=True), key="w6_p3_rt")
+        p_t1, p_t2 = st.columns(2, gap="medium")
+        with p_t1:
+            f_tm = _strip_plot_num(w4v.build_margin_by_wood_plotly(ink_w4["marge_hout_maand"]))
+            f_tm.update_layout(height=340)
+            ui.render_plotly(f_tm, key="w6_p2_teak_marge")
+        with p_t2:
+            f_to = _strip_plot_num(w4v.build_offerte_tco_plotly(ink_w4["tco_df"], focus_teak=True))
+            f_to.update_layout(height=340)
+            ui.render_plotly(f_to, key="w6_p2_teak_tco")
+
+        ui.render_plotly(_strip_plot_num(w5v.build_route_leadtime_plotly(route_i, log_scale=True)), key="w6_p3_rt")
 
     # ==================================================================
     # SUB-TAB 2 · UITBREIDING PRODUCTIECAPACITEIT + OPSTARTEN EIGEN HOUTZAGERIJ
