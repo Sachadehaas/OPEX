@@ -357,8 +357,8 @@ def render_week6_view() -> None:
 
         # Probleemblok 2: Teak marge-daling én eigen zagerij vs inkopen (2 plots)
         ui.render_pull_quote(
-            "Teak-marges te laag door leverancier (+42%) · Eigen zagerij vs. inkopen",
-            "Alleen Teak halveert in marge van 23% naar 13% door een stijging van € 57 naar € 82 per plank; zelf Teak zagen (OF-2611-29) bespaart € 57,5k/jr t.o.v. inkopen.",
+            "Teak-margesd dalen",
+            "Alleen Teak halveert in marge van 23% naar 8% door een stijging van € 57 naar € 82 per plank; zelf Teak zagen (OF-2611-29) bespaart € 57,5k/jr t.o.v. inkopen.",
             "Eiken en Noten blijven vlak (>31% marge); de kans ligt dus specifiek bij eigen Teak-plankenzagerij L0.",
             border_color=ui.PASTEL_BLUE_DARK,
         )
