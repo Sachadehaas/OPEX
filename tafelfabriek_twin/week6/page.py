@@ -304,7 +304,7 @@ def render_week6_view() -> None:
             ist_dicts = [asdict(it) for it in w5ly.build_initial_layout_v1()]
         ist_items_json = json.dumps(ist_dicts, sort_keys=True)
 
-        g1, g2 = st.columns([2.4, 7.6], vertical_alignment="bottom")
+        g1, g2, g3, g4 = st.columns([2.2, 4.2, 1.8, 1.8], vertical_alignment="bottom")
         with g1:
             growth_pct = float(
                 st.number_input(
@@ -317,22 +317,22 @@ def render_week6_view() -> None:
                 )
             )
         with g2:
-            st.caption(
-                "Typ hier live een groeipercentage; alle SOLL-maatregelen "
-                "(+1,0 FTE L3, eigen L0 Plankenzagerij, vooruit plannen op 85% en parallelle L3) "
-                "rekenen automatisch mee t.o.v. IST."
-            )
+            st.caption("Typ hier live een groeipercentage; schakel met één klik tussen IST en Aanbevolen SOLL.")
+        with g3:
+            st.button("Reset naar IST", on_click=_apply_preset, args=("IST",), width="stretch", key="w6_pre_ist")
+        with g4:
+            st.button("Aanbevolen SOLL", on_click=_apply_preset, args=("SOLL",), width="stretch", key="w6_pre_soll")
 
         ziekte_red = 0.0
         cross_u = 0.0
-        extra_fte = 1.0
-        zelf_teak = True
-        teak_min = 10.0
-        zag_ext = False
-        vooruit = True
-        lvl_target = 85.0
-        parallel_l3 = True
-        use_soll_ly = True
+        extra_fte = 1.0 if bool(st.session_state["w6_l3_compensate"]) else 0.0
+        zelf_teak = bool(st.session_state["w6_zelf_teak"])
+        teak_min = float(st.session_state["w6_teak_min"])
+        zag_ext = bool(st.session_state["w6_zagerij_ext"])
+        vooruit = bool(st.session_state["w6_vooruit"])
+        lvl_target = float(st.session_state["w6_level_target"])
+        parallel_l3 = bool(st.session_state["w6_parallel_l3"])
+        use_soll_ly = bool(st.session_state["w6_soll_layout"])
 
         soll_items_cur = _get_soll_items(include_l0=zelf_teak) if use_soll_ly else [w5ly.FloorItem(**d) for d in ist_dicts]
         if use_soll_ly:
