@@ -372,8 +372,6 @@ def render_week6_view() -> None:
             f_to.update_layout(height=340)
             ui.render_plotly(f_to, key="w6_p2_teak_tco")
 
-        ui.render_plotly(_strip_plot_num(w5v.build_route_leadtime_plotly(route_i, log_scale=True)), key="w6_p3_rt")
-
     # ==================================================================
     # SUB-TAB 2 · UITBREIDING PRODUCTIECAPACITEIT + OPSTARTEN EIGEN HOUTZAGERIJ
     # ==================================================================
