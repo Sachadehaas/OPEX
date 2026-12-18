@@ -304,7 +304,7 @@ def render_week6_view() -> None:
             ist_dicts = [asdict(it) for it in w5ly.build_initial_layout_v1()]
         ist_items_json = json.dumps(ist_dicts, sort_keys=True)
 
-        g1, g2, g3, g4 = st.columns([2.2, 4.2, 1.8, 1.8], vertical_alignment="bottom")
+        g1, g2 = st.columns([2.4, 7.6], vertical_alignment="bottom")
         with g1:
             growth_pct = float(
                 st.number_input(
@@ -317,47 +317,22 @@ def render_week6_view() -> None:
                 )
             )
         with g2:
-            st.caption("Typ hier live een groeipercentage; de oplossingen (SOLL) en IST-vergelijking rekenen direct mee.")
-        with g3:
-            st.button("Reset naar IST", on_click=_apply_preset, args=("IST",), width="stretch", key="w6_pre_ist")
-        with g4:
-            st.button("Aanbevolen SOLL", on_click=_apply_preset, args=("SOLL",), width="stretch", key="w6_pre_soll")
-
-        with st.expander("SOLL-adviezen instellen (1. L3 Personeel · 2. Eigen L0 Plankenzagerij · 3. Vooruit plannen & Ruimte)", expanded=False):
-            p1, p2, p3, p4 = st.columns(4, gap="medium")
-            with p1:
-                st.markdown("**1 · Personeel & Ziekte (L3)**")
-                st.toggle("L3-personeel aanvullen (+1,0 FTE via 1/(1−u))", key="w6_l3_compensate")
-                st.caption(
-                    "Vast berekend: 20,0% afwezigheid op L3 vraagt +25,0% capaciteit (+1,0 FTE). "
-                    "Advies: medewerkersonderzoek op L3."
-                )
-            with p2:
-                st.markdown("**2 · Eigen Plankenzagerij (`L0`)**")
-                st.toggle("Eigen afdeling L0 (zelf Teak zagen · W4 OF-2611-29)", key="w6_zelf_teak")
-                st.number_input("Extra op-maat min / Teak-tafel (L1)", min_value=0.0, max_value=40.0, step=2.0, key="w6_teak_min")
-                st.toggle("L1 Zagerij uitbreiden (+50%)", key="w6_zagerij_ext")
-                st.caption("Vaste & afschrijvingskosten uit W4 OF-2611-29 (€ 87.300/jr bij 3.200 planken) schalen automatisch mee met groei.")
-            with p3:
-                st.markdown("**3 · Vooruit plannen (Leveling)**")
-                st.toggle("Vooruit produceren voor piek", key="w6_vooruit")
-                st.slider("Piek-plafond L3 (%)", 70.0, 100.0, step=5.0, format="%.0f%%", key="w6_level_target")
-            with p4:
-                st.markdown("**4 · Ruimte & Parallelle L3**")
-                st.toggle("Parallelle Schuur- & Lakstraat (L3 · m=2)", key="w6_parallel_l3")
-                st.toggle("Gebruik SOLL-plattegrond (incl. L0)", key="w6_soll_layout")
-                st.caption("Plankmaat L0: 200 × 20 × 26 cm · Parallelle L3 verlaagt wachtrij met Sakasegawa (m=2).")
+            st.caption(
+                "Typ hier live een groeipercentage; alle SOLL-maatregelen "
+                "(+1,0 FTE L3, eigen L0 Plankenzagerij, vooruit plannen op 85% en parallelle L3) "
+                "rekenen automatisch mee t.o.v. IST."
+            )
 
         ziekte_red = 0.0
         cross_u = 0.0
-        extra_fte = 1.0 if bool(st.session_state["w6_l3_compensate"]) else 0.0
-        zelf_teak = bool(st.session_state["w6_zelf_teak"])
-        teak_min = float(st.session_state["w6_teak_min"])
-        zag_ext = bool(st.session_state["w6_zagerij_ext"])
-        vooruit = bool(st.session_state["w6_vooruit"])
-        lvl_target = float(st.session_state["w6_level_target"])
-        parallel_l3 = bool(st.session_state["w6_parallel_l3"])
-        use_soll_ly = bool(st.session_state["w6_soll_layout"])
+        extra_fte = 1.0
+        zelf_teak = True
+        teak_min = 10.0
+        zag_ext = False
+        vooruit = True
+        lvl_target = 85.0
+        parallel_l3 = True
+        use_soll_ly = True
 
         soll_items_cur = _get_soll_items(include_l0=zelf_teak) if use_soll_ly else [w5ly.FloorItem(**d) for d in ist_dicts]
         if use_soll_ly:
@@ -427,10 +402,9 @@ def render_week6_view() -> None:
         ruimte_diff_m2 = tot_nodig_m2 - tot_cap_m2
 
         ui.render_paac_header(
-            "Oplossingen (SOLL) · Uitbreiding productiecapaciteit + opstarten eigen houtzagerij",
-            f"L3 daalt van {fmt_nl(afw_bez_i, 1)}% naar {fmt_nl(afw_bez_s, 1)}% · Eigen L0 Plankenzagerij ({res['l0_m2']:.0f} m², gearceerd) geeft {fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k/jr netto margewinst",
-            "Inclusief: 1) +1,0 FTE op L3 (via 1/(1−u)) + vooruit plannen + MTO, 2) Gearceerde L0 Plankenzagerij (W4 OF-2611-29 · plank 200×20×26), 3) Opzet 3-uitbreiding met handmatige B×H & +tekort%-schaling.",
-            pill=f"Marge: {fmt_nl(res['ist_marge_pct'],1)}% → {fmt_nl(res['soll_marge_pct'],1)}%",
+            "Oplossingen (SOLL)",
+            "Uitbreiding productiecapaciteit + opstarten eigen houtzagerij",
+            "Maatregelen: +1,0 FTE op L3 (via 1/(1−u)) + medewerkersonderzoek + vooruit plannen + parallelle L3, eigen L0 Plankenzagerij (W4 OF-2611-29 · plank 200×20×26) en Opzet 3-uitbreiding.",
         )
 
         # Rij 1: Capaciteit, Marge & Doorlooptijd
