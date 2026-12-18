@@ -307,7 +307,7 @@ def render_week6_view() -> None:
 
         ui.render_paac_header(
             f"Week 6 · Knelpunten & Problemen in de huidige fabriek (IST · {growth_pct:+.1f}% groei)",
-            "Drie kernproblemen: hoge ziekte-uitval op L3 (58,6% vs. 37% CBS), Teak-marges onder druk door leveranciersprijs (+42%) en overbezetting van machines",
+            "Drie kernproblemen:",
             "Hieronder het feitelijke bewijs uit Week 4 en Week 5 dat de directe aanleiding vormt voor de SOLL-oplossingen op het volgende tabblad.",
             pill=f"Piekmaand IST: {ist_p}",
         )
