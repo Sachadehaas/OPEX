@@ -37,6 +37,7 @@ def _cached_w6_soll(
     target_level_pct: float,
     use_soll_layout: bool,
     ist_items_json: str,
+    cache_v: str = "v2_soll_costs",
 ) -> Dict[str, object]:
     ds5, params = _cached_w6_bundle()
     ist_items = [w5ly.FloorItem(**d) for d in json.loads(ist_items_json)]
@@ -56,7 +57,7 @@ def _cached_w6_soll(
 
 
 @st.cache_data
-def _cached_w6_geo(sales_year: str) -> Dict[str, object]:
+def _cached_w6_geo(sales_year: str, cache_v: str = "v2_regio") -> Dict[str, object]:
     ds5, _ = _cached_w6_bundle()
     return w6g.compute_geo_sales_and_leadtime(ds5, sales_year=sales_year)
 
@@ -316,7 +317,7 @@ def render_week6_view() -> None:
                     f"Door in de rustige maanden vóór de piek alvast **{fmt_nl(lv['tafels_vooruit_totaal'], 0)} tafels** "
                     f"(**{fmt_nl(lv['uren_verschoven_totaal'], 0)} L3-uren**) vooruit te produceren, voorkom je pieken boven {lvl_target:.0f}%."
                 )
-                geo_data = _cached_w6_geo("Alle jaren (2025–2026)")
+                geo_data = _cached_w6_geo("Alle jaren (2025–2026)", cache_v="v2_regio")
                 top_skus = geo_data["sku_prio_df"].head(5)
                 ui.render_clean_table(
                     [
@@ -415,7 +416,7 @@ def render_week6_view() -> None:
             reg_opts = ["Alle regio's", "Nederland", "DACH", "Benelux", "Noord-Europa", "Zuid-Europa"]
             sel_regio = st.selectbox("Filter op regio", options=reg_opts, key="w6_geo_regio")
 
-        geo = _cached_w6_geo(sales_yr)
+        geo = _cached_w6_geo(sales_yr, cache_v="v2_regio")
         cdf_all = geo["country_df"]
         cdf = cdf_all if sel_regio == "Alle regio's" else cdf_all[cdf_all["Regio"] == sel_regio].copy()
         regio_df = geo["regio_df"]
