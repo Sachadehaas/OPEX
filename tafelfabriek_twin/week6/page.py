@@ -31,9 +31,6 @@ def _cached_w6_soll(
     cross_train_u_mnd: float,
     extra_fte_l3: float,
     zelf_teak_zagen: bool,
-    extra_fte_l0: float,
-    l0_investering_eur: float,
-    l0_afschrijf_jaren: float,
     teak_extra_min_per_tafel: float,
     zagerij_uitbreiden: bool,
     vooruit_plannen: bool,
@@ -41,7 +38,7 @@ def _cached_w6_soll(
     use_soll_layout: bool,
     ist_items_json: str,
     soll_items_json: str,
-    cache_v: str = "v4_w6_l0_capex",
+    cache_v: str = "v5_w6_of2611_29",
 ) -> Dict[str, object]:
     ds5, params = _cached_w6_bundle()
     ist_items = [w5ly.FloorItem(**d) for d in json.loads(ist_items_json)]
@@ -52,9 +49,6 @@ def _cached_w6_soll(
         cross_train_u_mnd=float(cross_train_u_mnd),
         extra_fte_l3=float(extra_fte_l3),
         zelf_teak_zagen=bool(zelf_teak_zagen),
-        extra_fte_l0=float(extra_fte_l0),
-        l0_investering_eur=float(l0_investering_eur),
-        l0_afschrijf_jaren=float(l0_afschrijf_jaren),
         teak_extra_min_per_tafel=float(teak_extra_min_per_tafel),
         zagerij_uitbreiden=bool(zagerij_uitbreiden),
         vooruit_plannen=bool(vooruit_plannen),
@@ -86,9 +80,6 @@ def _init_w6_state() -> None:
         "w6_growth_pct": 10.0,
         "w6_l3_compensate": True,
         "w6_zelf_teak": True,
-        "w6_extra_fte_l0": 1.0,
-        "w6_l0_capex": 50000.0,
-        "w6_l0_afschr": 5.0,
         "w6_teak_min": 10.0,
         "w6_zagerij_ext": False,
         "w6_vooruit": True,
@@ -119,9 +110,6 @@ def _apply_preset(preset: str) -> None:
     else:
         st.session_state["w6_l3_compensate"] = True
         st.session_state["w6_zelf_teak"] = True
-        st.session_state["w6_extra_fte_l0"] = 1.0
-        st.session_state["w6_l0_capex"] = 50000.0
-        st.session_state["w6_l0_afschr"] = 5.0
         st.session_state["w6_teak_min"] = 10.0
         st.session_state["w6_zagerij_ext"] = False
         st.session_state["w6_vooruit"] = True
@@ -241,12 +229,10 @@ def render_week6_view() -> None:
                 )
             with p2:
                 st.markdown("**2 · Eigen Plankenzagerij (`L0`)**")
-                zelf_teak = st.toggle("Eigen afdeling L0 (zelf Teak zagen)", key="w6_zelf_teak")
-                extra_fte_l0 = float(st.number_input("Extra FTE op L0", min_value=0.0, max_value=5.0, step=0.5, key="w6_extra_fte_l0"))
-                l0_capex = float(st.number_input("Investering L0 (€)", min_value=0.0, max_value=250000.0, step=5000.0, key="w6_l0_capex"))
-                l0_afschr = float(st.number_input("Afschrijving L0 (jaren)", min_value=1.0, max_value=15.0, step=1.0, key="w6_l0_afschr"))
+                zelf_teak = st.toggle("Eigen afdeling L0 (zelf Teak zagen · W4 OF-2611-29)", key="w6_zelf_teak")
                 teak_min = float(st.number_input("Extra op-maat min / Teak-tafel (L1)", min_value=0.0, max_value=40.0, step=2.0, key="w6_teak_min"))
                 zag_ext = st.toggle("L1 Zagerij uitbreiden (+50%)", key="w6_zagerij_ext")
+                st.caption("Vaste & afschrijvingskosten uit W4 OF-2611-29 (€ 87.300/jr bij 3.200 planken) schalen automatisch mee met groei.")
             with p3:
                 st.markdown("**3 · Vooruit plannen (Leveling)**")
                 vooruit = st.toggle("Vooruit produceren voor piek", key="w6_vooruit")
@@ -260,9 +246,6 @@ def render_week6_view() -> None:
         cross_u = 0.0
         extra_fte = 1.0 if bool(st.session_state["w6_l3_compensate"]) else 0.0
         zelf_teak = bool(st.session_state["w6_zelf_teak"])
-        extra_fte_l0 = float(st.session_state["w6_extra_fte_l0"])
-        l0_capex = float(st.session_state["w6_l0_capex"])
-        l0_afschr = float(st.session_state["w6_l0_afschr"])
         teak_min = float(st.session_state["w6_teak_min"])
         zag_ext = bool(st.session_state["w6_zagerij_ext"])
         vooruit = bool(st.session_state["w6_vooruit"])
@@ -278,9 +261,6 @@ def render_week6_view() -> None:
             cross_train_u_mnd=cross_u,
             extra_fte_l3=extra_fte,
             zelf_teak_zagen=zelf_teak,
-            extra_fte_l0=extra_fte_l0,
-            l0_investering_eur=l0_capex,
-            l0_afschrijf_jaren=l0_afschr,
             teak_extra_min_per_tafel=teak_min,
             zagerij_uitbreiden=zag_ext,
             vooruit_plannen=vooruit,
@@ -293,9 +273,6 @@ def render_week6_view() -> None:
             cross_u,
             extra_fte,
             zelf_teak,
-            extra_fte_l0,
-            l0_capex,
-            l0_afschr,
             teak_min,
             zag_ext,
             vooruit,
@@ -323,21 +300,19 @@ def render_week6_view() -> None:
         ui.render_stat_strip(
             [
                 (
-                    "Teak inkoopbesparing (L0)",
+                    "Teak inkoopvoordeel L0 (W4 OF-2611-29)",
                     f"+€ {fmt_nl(res['teak_besparing_jr']/1000, 1)}k / jr",
-                    "Vervangt +42% duurdere Teak-leverancier (OF-2611-29)",
+                    f"{fmt_nl(res['teak_planken_now'],0)} pl./jr · plankkosten €{fmt_nl(res['l0_plankkosten_jr']/1000,1)}k + vaste/afschr. €{fmt_nl(res['l0_vaste_afschr_jr']/1000,1)}k",
                 ),
                 (
-                    "Extra personeelskosten (L3 + L0/L1)",
+                    "Extra personeelskosten (L3 + L1)",
                     f"−€ {fmt_nl(res['extra_personeelskosten_jaar']/1000, 1)}k / jr",
-                    f"L3: {extra_fte:.1f} FTE (€{fmt_nl(res['l3_wg_fte_eur'],0)}/mnd) · L0: {extra_fte_l0:.1f} FTE (€{fmt_nl(res['l1_wg_fte_eur'],0)}/mnd)",
+                    f"L3: +{extra_fte:.1f} FTE (€{fmt_nl(res['l3_wg_fte_eur'],0)}/mnd · vaste/afschr. L0 al in OF-2611-29)",
                 ),
                 (
-                    "Investering L0 & Terugverdientijd",
-                    f"€ {fmt_nl(res['l0_capex_eur']/1000, 0)}k ({fmt_nl(res['l0_payback_jaar'], 1)} jr)"
-                    if res["l0_payback_jaar"] is not None
-                    else f"€ {fmt_nl(res['l0_capex_eur']/1000, 0)}k",
-                    f"Afschrijving € {fmt_nl(res['l0_afschrijving_jr']/1000, 1)}k/jr · Marge SOLL: {fmt_nl(res['soll_marge_pct'], 1)}% (netto {fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k/jr)",
+                    "Netto marge-effect SOLL",
+                    f"{fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k / jr",
+                    f"Marge: {fmt_nl(res['ist_marge_pct'], 1)}% (IST) → {fmt_nl(res['soll_marge_pct'], 1)}% (SOLL)",
                     "",
                     "danger" if res["netto_marge_delta_jr"] < 0 else "",
                 ),
@@ -403,11 +378,9 @@ def render_week6_view() -> None:
                     f"IST was {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])} · incl. {w5v.fmt_dagen_uren(route_s['onbemand_24_7_dagen'], 24.0, 'dag', 'dagen')} 24/7 drogen",
                 ),
                 (
-                    "Netto marge-effect SOLL (na €50k CapEx)",
+                    "Netto marge-effect SOLL (W4 OF-2611-29)",
                     f"{fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k / jr",
-                    f"OEE L3: {fmt_nl(oee_soll, 1)}% · Payback L0: {fmt_nl(res['l0_payback_jaar'], 1)} jr (afschr. €{fmt_nl(res['l0_afschrijving_jr']/1000,0)}k/jr)"
-                    if res["l0_payback_jaar"] is not None
-                    else f"OEE L3: {fmt_nl(oee_soll, 1)}% · Teak +€{fmt_nl(res['teak_besparing_jr']/1000,0)}k − loon €{fmt_nl(res['extra_personeelskosten_jaar']/1000,0)}k",
+                    f"OEE L3: {fmt_nl(oee_soll, 1)}% · Teak +€{fmt_nl(res['teak_besparing_jr']/1000,1)}k (incl. vaste/afschr. €{fmt_nl(res['l0_vaste_afschr_jr']/1000,1)}k) − L3-loon €{fmt_nl(res['extra_personeelskosten_jaar']/1000,1)}k",
                 ),
             ]
         )
@@ -502,9 +475,9 @@ def render_week6_view() -> None:
                     _pct_tone(tot_pct),
                 ),
                 (
-                    "Marge-impact SOLL (incl. €50k L0)",
+                    "Marge-impact SOLL (incl. L0 OF-2611-29)",
                     f"{fmt_nl(res['soll_marge_pct'], 1)}% ({fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k/jr)",
-                    f"Teak +€{fmt_nl(res['teak_besparing_jr']/1000,0)}k − loon €{fmt_nl(res['extra_personeelskosten_jaar']/1000,0)}k − afschr. €{fmt_nl(res['l0_afschrijving_jr']/1000,0)}k",
+                    f"Teak +€{fmt_nl(res['teak_besparing_jr']/1000,1)}k (incl. €{fmt_nl(res['l0_vaste_afschr_jr']/1000,1)}k vaste/afschr.) − L3-loon €{fmt_nl(res['extra_personeelskosten_jaar']/1000,1)}k",
                 ),
             ]
         )

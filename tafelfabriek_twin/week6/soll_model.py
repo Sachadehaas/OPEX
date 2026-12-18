@@ -66,9 +66,6 @@ class SollScenario:
     cross_train_u_mnd: float = 0.0
     extra_fte_l3: float = 1.0
     zelf_teak_zagen: bool = True
-    extra_fte_l0: float = 1.0
-    l0_investering_eur: float = 50000.0
-    l0_afschrijf_jaren: float = 5.0
     teak_extra_min_per_tafel: float = 10.0
     zagerij_uitbreiden: bool = False
     vooruit_plannen: bool = True
@@ -371,12 +368,12 @@ def evaluate_soll_scenario(
         # L0 verwerkt de Teak-planken tot planken 200x20x26 voor L1; plus eventuele extra op-maat zaaguren op L1
         afk_rows = soll_df[soll_df["Station"] == "Afkortzaag"].copy()
         teak_tafels = afk_rows["Tafels"].astype(float) * teak_share
-        # L0 doorloopt 4 stappen (~35 min/Teak-tafel over hele L0-keten)
+        # L0 doorloopt 4 stappen (~35 min/Teak-tafel over hele L0-keten, gedekt door vast L0-budget in OF-2611-29)
         l0_req_h = (teak_tafels * 35.0) / 60.0
-        l0_avail_h = afk_rows["Werkdagen"].astype(float) * 8.0 * max(1.0, sc.extra_fte_l0) * 0.90
+        l0_avail_h = afk_rows["Werkdagen"].astype(float) * 8.0 * 1.0 * 0.90
         l0_rows = afk_rows.copy()
         l0_rows["Station"] = "L0 Plankenzagerij"
-        l0_rows["Ingeroosterd_u"] = afk_rows["Werkdagen"].astype(float) * 8.0 * max(1.0, sc.extra_fte_l0)
+        l0_rows["Ingeroosterd_u"] = afk_rows["Werkdagen"].astype(float) * 8.0
         l0_rows["Ziek_u"] = 0.0
         l0_rows["Vakantie_u"] = 0.0
         l0_rows["Inval_u"] = 0.0
@@ -433,26 +430,38 @@ def evaluate_soll_scenario(
     ink = w4a.compute_inkoop_analysis(ds.w4)
     tco_df = ink["tco_df"]
     teak_of29 = tco_df[(tco_df["Houtsoort"] == "Teak") & (tco_df["OfferteID"] == "OF-2611-29")]
-    base_teak_besp_jr = abs(float(teak_of29["Verschil_vs_huidig_EUR"].iloc[0])) if len(teak_of29) else 58133.0
-    teak_besparing_jr = (base_teak_besp_jr * g_mult) if sc.zelf_teak_zagen else 0.0
+    teak_cur = tco_df[(tco_df["Houtsoort"] == "Teak") & (tco_df["Is_huidig"])]
+    base_planken = float(teak_of29["Behoefte_planken"].iloc[0]) if len(teak_of29) else 3200.0
+    base_of29_plank_kost = float(teak_of29["Plankkosten_EUR"].iloc[0]) if len(teak_of29) else 116544.0
+    base_of29_vast_afschr = float(teak_of29["Vaste_en_afschrijving_EUR"].iloc[0]) if len(teak_of29) else 87300.0
+    base_cur_plank_kost = float(teak_cur["Plankkosten_EUR"].iloc[0]) if len(teak_cur) else 261303.0
+
+    teak_planken_now = base_planken * g_mult
+    if sc.zelf_teak_zagen:
+        l0_plankkosten_jr = base_of29_plank_kost * g_mult
+        # Vaste & afschrijvingskosten uit W4 OF-2611-29 (€87.300 bij 3.200 planken), schaalt mee met omzet/groei
+        l0_vaste_afschr_jr = base_of29_vast_afschr * g_mult
+        l0_tco_jr = l0_plankkosten_jr + l0_vaste_afschr_jr
+        huidig_teak_tco_jr = base_cur_plank_kost * g_mult
+        teak_besparing_jr = huidig_teak_tco_jr - l0_tco_jr
+    else:
+        l0_plankkosten_jr = 0.0
+        l0_vaste_afschr_jr = 0.0
+        l0_tco_jr = base_cur_plank_kost * g_mult
+        teak_besparing_jr = 0.0
 
     mw = ds.w4.medewerkers
     l3_40u_row = mw[(mw["ProductielijnID"] == "L3") & (mw["Contracturen_per_week"] >= 39.0) & (~mw["Functie"].str.contains("voorman", case=False, na=False))]
     l3_bruto_fte = float(l3_40u_row["Bruto_maandsalaris_eur"].mean()) if not l3_40u_row.empty else 2460.0
     l1_bruto_fte = float(mw[mw["ProductielijnID"] == "L1"]["Bruto_maandsalaris_eur"].mean()) if len(mw[mw["ProductielijnID"] == "L1"]) else 2725.0
 
+    # Vaste & afschrijvingskosten van L0 zitten reeds in l0_vaste_afschr_jr (OF-2611-29); hier alleen extra FTE L3 / L1-uitbreiding
     extra_loon_l3_mnd = sc.extra_fte_l3 * l3_bruto_fte * 1.32
-    extra_loon_l0_mnd = (sc.extra_fte_l0 * l1_bruto_fte * 1.32) if sc.zelf_teak_zagen else 0.0
     extra_loon_l1_mnd = (2.0 * l1_bruto_fte * 1.32) if sc.zagerij_uitbreiden else 0.0
-    extra_personeelskosten_mnd = extra_loon_l3_mnd + extra_loon_l0_mnd + extra_loon_l1_mnd
+    extra_personeelskosten_mnd = extra_loon_l3_mnd + extra_loon_l1_mnd
     extra_personeelskosten_jr = extra_personeelskosten_mnd * 12.0
 
-    l0_capex_eur = sc.l0_investering_eur if sc.zelf_teak_zagen else 0.0
-    l0_afschrijving_jr = (l0_capex_eur / max(1.0, sc.l0_afschrijf_jaren)) if sc.zelf_teak_zagen else 0.0
-    l0_opex_winst_jr = teak_besparing_jr - (extra_loon_l0_mnd * 12.0)
-    l0_payback_jaar = (l0_capex_eur / l0_opex_winst_jr) if (sc.zelf_teak_zagen and l0_opex_winst_jr > 0) else None
-
-    netto_marge_delta_jr = teak_besparing_jr - extra_personeelskosten_jr - l0_afschrijving_jr
+    netto_marge_delta_jr = teak_besparing_jr - extra_personeelskosten_jr
     soll_marge_jr = ist_marge_jr + netto_marge_delta_jr
     soll_marge_pct = (100.0 * soll_marge_jr / ist_omzet_jr) if ist_omzet_jr > 0 else 0.0
 
@@ -491,10 +500,10 @@ def evaluate_soll_scenario(
         "extra_personeelskosten_mnd": extra_personeelskosten_mnd,
         "extra_personeelskosten_jaar": extra_personeelskosten_jr,
         "teak_besparing_jr": teak_besparing_jr,
-        "l0_capex_eur": l0_capex_eur,
-        "l0_afschrijving_jr": l0_afschrijving_jr,
-        "l0_opex_winst_jr": l0_opex_winst_jr,
-        "l0_payback_jaar": l0_payback_jaar,
+        "teak_planken_now": teak_planken_now,
+        "l0_plankkosten_jr": l0_plankkosten_jr,
+        "l0_vaste_afschr_jr": l0_vaste_afschr_jr,
+        "l0_tco_jr": l0_tco_jr,
         "ist_omzet_jr": ist_omzet_jr,
         "ist_marge_jr": ist_marge_jr,
         "ist_marge_pct": ist_marge_pct,
