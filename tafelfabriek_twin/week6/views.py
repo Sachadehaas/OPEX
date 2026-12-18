@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from typing import Dict
 
 import pandas as pd
@@ -10,6 +11,181 @@ import plotly.graph_objects as go
 from shared import ui_theme as ui
 from week4.analytics import fmt_nl
 from week5.views import _apply_paac_chrome, _apply_periode_ticks
+
+
+def _esc(val: object) -> str:
+    return html.escape(str(val), quote=True)
+
+
+def build_soll_flowchart_svg(res: Dict[str, object], sc: object) -> str:
+    """Interactieve SOLL-flowchart op data, incl. gearceerde nieuwe afdeling L0 Plankenzagerij."""
+    soll_m: pd.DataFrame = res["soll_monthly"]
+    soll_p: str = str(res["soll_piek_periode"])
+    sub = soll_m[(soll_m["Periode"] == soll_p) & (soll_m["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+    route_s = res["soll_route_piek"]
+
+    def _bez(st_nm: str) -> str:
+        if st_nm not in sub.index:
+            return "-"
+        return f"{fmt_nl(sub.loc[st_nm, 'Bezetting_pct'], 1)}% bez."
+
+    def _wacht(st_nm: str) -> str:
+        if st_nm not in sub.index:
+            return "-"
+        return f"{fmt_nl(sub.loc[st_nm, 'Wachten_werk_u'], 1)}u wacht"
+
+    w, h = 1520, 490
+    svg = [
+        f'<svg viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg" '
+        f'style="width:100%;height:auto;background:#FCFBF8;border:1px solid #E2E8F0;border-radius:8px;">',
+        "<defs>",
+        '<marker id="arr-soll" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        '<path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#475569"/></marker>',
+        '<pattern id="fc-l0-hatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">'
+        '<line x1="0" y1="0" x2="0" y2="8" stroke="#0F766E" stroke-width="1.6"/></pattern>',
+        "</defs>",
+    ]
+
+    # Gearceerde nieuwe afdeling L0 Plankenzagerij bovenaan (indien aan)
+    if getattr(sc, "zelf_teak_zagen", True):
+        svg.append(
+            f'<rect x="24" y="18" width="1472" height="150" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.6" stroke-dasharray="6,3"/>'
+            f'<rect x="24" y="18" width="1472" height="150" rx="8" fill="url(#fc-l0-hatch)" opacity="0.14"/>'
+            f'<text x="40" y="42" font-size="13" font-weight="800" fill="#0F766E">'
+            f'NIEUWE AFDELING L0 · PLANKENZAGERIJ TEAK (GEARCEERD · 1,5× L1 = {res["l0_m2"]:.0f} m² · PLANK 200×20×26 · {_bez("L0 Plankenzagerij")})</text>'
+        )
+        l0_steps = [
+            (40, 58, 285, 92, "L0.1 · Ontschorsen", "Direct aan buitenmuur / dock", "Boomstam → ontschorst (zie foto)"),
+            (375, 58, 305, 92, "L0.2 · Sorteren op diameter", "Buffer om omstellen te voorkomen", "Plankmaat 200 × 20 × 26 cm"),
+            (730, 58, 295, 92, "L0.3 · Zagen & Schuren", "Planken op dikte & breedte", "Vóór-zagen uit stam voor Teak"),
+            (1075, 58, 295, 92, "L0.4 · Afwerking (L0)", "Kwaliteitscheck planken", f"Bespaart € {fmt_nl(res['teak_besparing_jr']/1000, 1)}k/jr inkoop"),
+        ]
+        for idx, (bx, by, bw, bh, title, sub1, sub2) in enumerate(l0_steps):
+            svg.append(
+                f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.8"/>'
+                f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="url(#fc-l0-hatch)" opacity="0.12"/>'
+                f'<text x="{bx + bw/2:.1f}" y="{by + 26}" font-size="13" font-weight="800" fill="#0F172A" text-anchor="middle">{_esc(title)}</text>'
+                f'<text x="{bx + bw/2:.1f}" y="{by + 48}" font-size="11" font-weight="600" fill="#0F766E" text-anchor="middle">{_esc(sub1)}</text>'
+                f'<text x="{bx + bw/2:.1f}" y="{by + 68}" font-size="10.5" fill="#475569" text-anchor="middle">{_esc(sub2)}</text>'
+            )
+            if idx < len(l0_steps) - 1:
+                nx = l0_steps[idx + 1][0]
+                svg.append(f'<line x1="{bx+bw}" y1="{by+bh/2}" x2="{nx-4}" y2="{by+bh/2}" stroke="#0F766E" stroke-width="2.2" marker-end="url(#arr-soll)"/>')
+
+        # Pijl van L0.4 naar L1 Houtopslag/Zagerij beneden
+        svg.append(
+            f'<polyline points="1370,104 1435,104 1435,192 98,192 98,214" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-dasharray="5,3" marker-end="url(#arr-soll)"/>'
+        )
+    else:
+        svg.append(
+            '<rect x="24" y="24" width="1472" height="60" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-dasharray="4,3"/>'
+            '<text x="760" y="59" font-size="13" font-weight="700" fill="#64748B" text-anchor="middle">'
+            'Eigen Plankenzagerij L0 staat UIT (Teak planken via dure leverancier)</text>'
+        )
+
+    # Hoofdfabriek SOLL (L1 -> L2 -> L3 -> L4 -> Voorraad/Levering)
+    svg.append(
+        f'<text x="40" y="206" font-size="13" font-weight="800" fill="#1E293B">'
+        f'HOOFDFABRIEK SOLL (PIEKMAAND {soll_p} · TOTALE DOORLOOPTIJD: {fmt_nl(route_s["totaal_werkdagen"], 1)} WERKDGN · {res["soll_spatial"]["n_rollerbanen"]} ROLLERBANEN)</text>'
+    )
+    main_steps = [
+        (34, 224, 145, 96, "Houtopslag", "Eiken/Noten/Teak", "incl. L0-planken"),
+        (206, 224, 185, 96, "L1 · Afkort & Formaat", f"Afkort {_bez('Afkortzaag')}", f"Formaat {_bez('Formaatzaag')}"),
+        (418, 224, 165, 96, "L1 · CNC-frees", _bez("CNC-frees"), _wacht("CNC-frees")),
+        (610, 224, 180, 96, "L2 · Ketel & Droog", f"Ketel {_bez('Ketel')}", "48u droogkamer (24/7)"),
+        (818, 224, 225, 96, "L3 · Afwerking (SOLL)", f"Bezetting: {_bez('Afwerking')}", f"{_wacht('Afwerking')} · rollerbaan ≤3m"),
+        (1070, 224, 170, 96, "L4 · Meetbank", _bez("Meetbank"), _wacht("Meetbank")),
+        (1268, 224, 220, 96, "Voorraad & Verzendzone", "Verruimde vakken", f"Netto marge {fmt_nl(res['soll_marge_pct'], 1)}%"),
+    ]
+    for idx, (bx, by, bw, bh, title, sub1, sub2) in enumerate(main_steps):
+        is_l3 = "L3" in title
+        fc = "#EFF6FF" if not is_l3 else ("#FEE2E2" if sub.loc["Afwerking", "Bezetting_pct"] > 100 else "#DBEAFE")
+        sc_col = "#2B4C8C" if not is_l3 else ("#B91C1C" if sub.loc["Afwerking", "Bezetting_pct"] > 100 else "#1D4ED8")
+        svg.append(
+            f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="{fc}" stroke="{sc_col}" stroke-width="1.8"/>'
+            f'<text x="{bx + bw/2:.1f}" y="{by + 28}" font-size="12.5" font-weight="800" fill="#0F172A" text-anchor="middle">{_esc(title)}</text>'
+            f'<text x="{bx + bw/2:.1f}" y="{by + 52}" font-size="11" font-weight="700" fill="{sc_col}" text-anchor="middle">{_esc(sub1)}</text>'
+            f'<text x="{bx + bw/2:.1f}" y="{by + 72}" font-size="10.5" fill="#475569" text-anchor="middle">{_esc(sub2)}</text>'
+        )
+        if idx < len(main_steps) - 1:
+            nx = main_steps[idx + 1][0]
+            svg.append(f'<line x1="{bx+bw}" y1="{by+bh/2}" x2="{nx-4}" y2="{by+bh/2}" stroke="#475569" stroke-width="2" marker-end="url(#arr-soll)"/>')
+
+    # Onderste strook: W6 Samenvatting ingrepen
+    svg.append(
+        f'<rect x="24" y="346" width="1472" height="122" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>'
+        f'<text x="44" y="374" font-size="13" font-weight="800" fill="#0F172A">SOLL-ARCHITECTUUR SAMENVATTING (W6)</text>'
+        f'<text x="44" y="400" font-size="12" fill="#334155">1. Ziekte &amp; Mensen (L3): {sc.extra_fte_l3:.1f} extra L3-FTE + {sc.ziekte_reductie_l3_pct:.0f}% ziektereductie + {sc.cross_train_u_mnd:.0f}u cross-training + vooruit plannen = {"AAN" if sc.vooruit_plannen else "UIT"}</text>'
+        f'<text x="44" y="424" font-size="12" fill="#0F766E" font-weight="700">2. Eigen Plankenzagerij L0 (gearceerd): Teak-inkoopbesparing € {fmt_nl(res["teak_besparing_jr"], 0)}/jr − extra personeel € {fmt_nl(res["extra_personeelskosten_jaar"], 0)}/jr = netto {("+" if res["netto_marge_delta_jr"] >= 0 else "")}€ {fmt_nl(res["netto_marge_delta_jr"], 0)}/jr</text>'
+        f'<text x="44" y="448" font-size="12" fill="#334155">3. Ruimte &amp; Transport: {res["soll_spatial"]["n_rollerbanen"]} rollerbanen (≤3m), partijroute {res["soll_spatial"]["tot_partij_meters"]:.0f}m (IST {res["ist_spatial"]["tot_partij_meters"]:.0f}m), volste vak {res["soll_spatial"]["vak_df"]["Piek_vulling_pct"].max():.0f}%</text>'
+    )
+    svg.append("</svg>")
+    return "\n".join(svg)
+
+
+def build_soll_jaarkaart_plotly(soll_df: pd.DataFrame, growth_pct: float = 0.0) -> go.Figure:
+    """Jaarkaart bezetting per station in SOLL (incl. L0 Plankenzagerij en de 3 L1-zaagmachines)."""
+    sub = soll_df[soll_df["Station"] != "Zagerij L1 (personeel totaal)"].copy()
+    fig = go.Figure()
+    if sub.empty:
+        return _apply_paac_chrome(fig, "Geen SOLL-maanddata")
+
+    periodes = sorted(sub["Periode"].unique().tolist())
+    series_cfg = [
+        ("Afwerking", "Afwerking (L3 · SOLL)", ui.PASTEL_BLUE_DARK, 3.1, "solid"),
+        ("L0 Plankenzagerij", "L0 Plankenzagerij (nieuw)", "#0F766E", 2.6, "dashdot"),
+        ("CNC-frees", "Zagerij · CNC-frees", ui.PASTEL_BLUE, 2.1, "solid"),
+        ("Formaatzaag", "Zagerij · Formaatzaag", ui.GREY_DARK, 1.7, "dot"),
+        ("Afkortzaag", "Zagerij · Afkortzaag", ui.GREY_MID, 1.6, "dot"),
+        ("Ketel", "Ketel (L2 persoonsuren)", ui.PASTEL_LAVENDER, 1.8, "dash"),
+        ("Meetbank", "Meetbank (L4)", "#64748B", 1.6, "solid"),
+    ]
+    for st_key, lbl, col, width, dash in series_cfg:
+        s_rows = sub[sub["Station"] == st_key]
+        if s_rows.empty:
+            continue
+        s_df = s_rows.set_index("Periode")
+        ys = [float(s_df.loc[p, "Bezetting_pct"]) if p in s_df.index else None for p in periodes]
+        fig.add_trace(
+            go.Scatter(
+                x=periodes,
+                y=ys,
+                mode="lines+markers",
+                name=lbl,
+                line=dict(color=col, width=width, dash=dash),
+                marker=dict(size=6 if st_key in ("Afwerking", "L0 Plankenzagerij") else 4.8, color=col),
+                hovertemplate=f"<b>{lbl}</b> (%{{x}})<br>Bezetting: %{{y:.1f}}%<extra></extra>",
+            )
+        )
+
+    l3_sub = sub[sub["Station"] == "Afwerking"]
+    l3_avg = float(l3_sub["Bezetting_pct"].mean()) if not l3_sub.empty else 80.0
+    piek_row = l3_sub.sort_values("Bezetting_pct", ascending=False).iloc[0] if not l3_sub.empty else None
+    piek_lbl = f"{piek_row['Periode']} ({fmt_nl(piek_row['Bezetting_pct'], 1)}%)" if piek_row is not None else "-"
+    fig.add_trace(
+        go.Scatter(
+            x=periodes,
+            y=[l3_avg] * len(periodes),
+            mode="lines",
+            name=f"Gem. L3 SOLL ({fmt_nl(l3_avg, 1)}%)",
+            line=dict(color="#B45309", width=1.8, dash="dash"),
+        )
+    )
+    fig.add_hline(y=100.0, line_dash="solid", line_color="#B91C1C", line_width=1.4)
+
+    g_txt = f"bij {growth_pct:+.1f}% groei".replace(".", ",")
+    _apply_paac_chrome(
+        fig,
+        f"SOLL Jaarkaart per station ({g_txt}): piekmaand L3 is {piek_lbl}",
+        f"Oranje stippellijn = 12-mnd gem. L3 SOLL ({fmt_nl(l3_avg, 1)}%) · Groene lijn = nieuwe L0 Plankenzagerij",
+        height=445,
+        margin_t=82,
+        margin_b=105,
+    )
+    fig.update_layout(legend=dict(y=-0.28))
+    _apply_periode_ticks(fig, periodes)
+    fig.update_yaxes(title_text="Bezetting (%)", ticksuffix="%")
+    return fig
 
 
 def build_ist_vs_soll_l3_plotly(

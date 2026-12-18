@@ -125,6 +125,36 @@ MACHINE_SPECS: Dict[str, Dict[str, object]] = {
         "rand": "#6C3483",
         "afdeling": "Meetbank",
     },
+    "l0_ontschorsen": {
+        "naam": "L0.1 Ontschorsen",
+        "base_w": 8.0,
+        "base_h": 3.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#D1FAE5",
+        "rand": "#0F766E",
+        "afdeling": "Plankenzagerij L0",
+    },
+    "l0_zagen_schuren": {
+        "naam": "L0.3 Zagen/Schuren",
+        "base_w": 10.0,
+        "base_h": 4.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#D1FAE5",
+        "rand": "#0F766E",
+        "afdeling": "Plankenzagerij L0",
+    },
+    "l0_afwerking": {
+        "naam": "L0.4 Afwerking (L0)",
+        "base_w": 6.0,
+        "base_h": 4.0,
+        "single_door": False,
+        "free_front_m": 0.0,
+        "kleur": "#D1FAE5",
+        "rand": "#0F766E",
+        "afdeling": "Plankenzagerij L0",
+    },
 }
 
 ORIENTATION_LABELS = {
@@ -454,6 +484,11 @@ def evaluate_spatial_twin(
             little_m2 = float(sub_m.loc["Meetbank", "Vloer_m2_little"])
             piek_m2 = max(peak_23.get("Rij meetbank", 8.0) * g_mult, little_m2 * 2.5)
             bron_lbl = "Little & vloer_einde_dag (piek 8,0 m2)"
+        elif it.id == "l0_sorteren":
+            # Plankmaat 200x20x26 -> diameter-sorteerbuffer voorkomt omstellen stap L0.3
+            little_m2 = 12.0 * g_mult
+            piek_m2 = 18.0 * g_mult
+            bron_lbl = "L0 Ø-sorteerbuffer (plank 200×20×26)"
         else:  # verzendzone
             little_m2 = avg_23.get("Verzendzone (gereed product en verzending)", 27.3) * g_mult
             piek_m2 = peak_23.get("Verzendzone (gereed product en verzending)", 33.3) * g_mult
@@ -493,7 +528,17 @@ def evaluate_spatial_twin(
     n_rollerbanen = 0
     n_heftruck_stappen = 0
 
-    for src_id, dst_id, allow_rb in PARTIJ_FLOW_SEQUENCE:
+    flow_seq = list(PARTIJ_FLOW_SEQUENCE)
+    if "l0_ontschorsen" in item_map and "l0_sorteren" in item_map and "l0_zagen_schuren" in item_map and "l0_afwerking" in item_map:
+        flow_seq = [
+            ("__dock_in__", "l0_ontschorsen", True),
+            ("l0_ontschorsen", "l0_sorteren", True),
+            ("l0_sorteren", "l0_zagen_schuren", True),
+            ("l0_zagen_schuren", "l0_afwerking", True),
+            ("l0_afwerking", "houtopslag", True),
+        ] + flow_seq[1:]
+
+    for src_id, dst_id, allow_rb in flow_seq:
         if src_id == "__dock_in__":
             p_out = DOCK_IN_POINT
             src_naam = "Laaddock (hout in)"
@@ -613,6 +658,8 @@ def build_floorplan_svg(
         '<path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/></marker>',
         '<pattern id="office-hatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">'
         '<line x1="0" y1="0" x2="0" y2="8" stroke="#64748B" stroke-width="1.6"/></pattern>',
+        '<pattern id="l0-hatch" width="7" height="7" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">'
+        '<line x1="0" y1="0" x2="0" y2="7" stroke="#0F766E" stroke-width="1.6"/></pattern>',
         "</defs>",
     ]
 
@@ -717,6 +764,11 @@ def build_floorplan_svg(
             f'<rect x="{rx_p:.1f}" y="{ry_p:.1f}" width="{rw_p:.1f}" height="{rh_p:.1f}" rx="3" '
             f'fill="{fill_c}" stroke="{strk_c}" stroke-width="{sw}" stroke-dasharray="5,2"/>'
         )
+        if it.id.startswith("l0_"):
+            parts.append(
+                f'<rect x="{rx_p:.1f}" y="{ry_p:.1f}" width="{rw_p:.1f}" height="{rh_p:.1f}" rx="3" '
+                f'fill="url(#l0-hatch)" opacity="0.28"/>'
+            )
         # Vullingsbalk onderin het vak
         fill_ratio = min(1.0, vul / 100.0)
         parts.append(
@@ -753,6 +805,11 @@ def build_floorplan_svg(
             f'<rect x="{rx_p:.1f}" y="{ry_p:.1f}" width="{rw_p:.1f}" height="{rh_p:.1f}" rx="2" '
             f'fill="{spec["kleur"]}" stroke="{("#1E40AF" if is_sel else spec["rand"])}" stroke-width="{3.0 if is_sel else 1.8}"/>'
         )
+        if it.id.startswith("l0_"):
+            parts.append(
+                f'<rect x="{rx_p:.1f}" y="{ry_p:.1f}" width="{rw_p:.1f}" height="{rh_p:.1f}" rx="2" '
+                f'fill="url(#l0-hatch)" opacity="0.32"/>'
+            )
         cx_p, cy_p = rx_p + rw_p / 2.0, ry_p + rh_p / 2.0
         parts.append(
             f'<text x="{cx_p:.1f}" y="{cy_p - 2:.1f}" font-size="9.2" font-weight="800" fill="#1C242B" text-anchor="middle">{_esc(it.naam)}</text>'
@@ -969,6 +1026,30 @@ def build_floorplan_plotly(
             line=dict(color="#1E40AF" if is_sel else strk_c, width=3.0 if is_sel else 1.4, dash="solid" if is_sel else "dot"),
             fillcolor=fill_c,
         )
+        if it.id.startswith("l0_"):
+            # Diagonale arcering voor nieuwe L0 Plankenzagerij stap
+            hx, hy = [], []
+            step = 1.6
+            d = 0.0
+            while d < it.w + it.h:
+                x_s = it.x + max(0.0, d - it.h)
+                y_s = it.y + min(it.h, d)
+                x_e = it.x + min(it.w, d)
+                y_e = it.y + max(0.0, d - it.w)
+                hx.extend([x_s, x_e, None])
+                hy.extend([y_s, y_e, None])
+                d += step
+            fig.add_trace(
+                go.Scatter(
+                    x=hx,
+                    y=hy,
+                    mode="lines",
+                    line=dict(color="#0F766E", width=1.0),
+                    opacity=0.35,
+                    hoverinfo="skip",
+                    showlegend=False,
+                )
+            )
         short_nm = it.naam.replace(" (24/7)", "")
         fig.add_annotation(
             x=it.x + it.w / 2.0,
@@ -1019,6 +1100,29 @@ def build_floorplan_plotly(
             line=dict(color="#1E40AF" if is_sel else str(spec["rand"]), width=3.2 if is_sel else 1.8),
             fillcolor=str(spec["kleur"]),
         )
+        if it.id.startswith("l0_"):
+            hx, hy = [], []
+            step = 1.6
+            d = 0.0
+            while d < it.w + it.h:
+                x_s = it.x + max(0.0, d - it.h)
+                y_s = it.y + min(it.h, d)
+                x_e = it.x + min(it.w, d)
+                y_e = it.y + max(0.0, d - it.w)
+                hx.extend([x_s, x_e, None])
+                hy.extend([y_s, y_e, None])
+                d += step
+            fig.add_trace(
+                go.Scatter(
+                    x=hx,
+                    y=hy,
+                    mode="lines",
+                    line=dict(color="#0F766E", width=1.05),
+                    opacity=0.38,
+                    hoverinfo="skip",
+                    showlegend=False,
+                )
+            )
         fig.add_annotation(
             x=it.x + it.w / 2.0,
             y=it.y + it.h / 2.0,

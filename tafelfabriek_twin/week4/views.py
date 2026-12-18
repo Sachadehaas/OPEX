@@ -1007,10 +1007,19 @@ def build_sickness_vs_vacation_ratio_plotly(st_df: pd.DataFrame) -> go.Figure:
             customdata=df["Vakantie_uren"],
         )
     )
+    fig.add_hline(
+        y=37.0,
+        line_dash="dash",
+        line_color="#B91C1C",
+        line_width=1.8,
+        annotation_text="CBS gem. industrie (37% ziekte)",
+        annotation_position="top right",
+        annotation_font=dict(size=10.5, color="#B91C1C"),
+    )
     _apply_paac_chrome(
         fig,
-        "4 · Verhouding Ziekte vs. Vakantie: alleen bij L3 is ruim de helft (59%) ziekte",
-        "100%-verhouding van de afwezigheidsuren per lijn (roos = ongeplande ziekte · blauw = geplande vakantie)",
+        "4 · Verhouding Ziekte vs. Vakantie: alleen L3 (59%) zit boven 37% CBS-norm",
+        "100%-verhouding per lijn (roos = ziekte · blauw = vakantie · rode stippellijn = 37% CBS industrie-gemiddelde)",
         height=315,
         margin_l=54,
         margin_r=24,

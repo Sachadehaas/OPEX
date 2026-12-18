@@ -1,12 +1,14 @@
-"""Operationeel SOLL-simulatiemodel voor Week 6 (CEO-advies zonder financieel ruismodel)."""
+"""Operationeel & marge-onderbouwd SOLL-simulatiemodel voor Week 6 (incl. L0 Plankenzagerij)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import math
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from week4 import analytics as w4a
 from week5.layout import (
     FloorItem,
     build_initial_layout_v1,
@@ -31,11 +33,11 @@ THEORY_SICKNESS_DRIVERS: List[Dict[str, str]] = [
     {
         "Factor": "Fysieke belasting",
         "Wat zegt de theorie?": "Zwaar tillen, repeterende bewegingen (schuren/lakken) en langdurig staan.",
-        "Bewijs in Groep 19 (L3 Afwerking)": "860 ziekte-uren/jaar op L3 (~11,7% van ingeroosterd) vs. slechts 104u op L2 (Ketel) en 192u op L4.",
+        "Bewijs in Groep 19 (L3 Afwerking)": "860 ziekte-uren/jaar op L3 (58,6% van al het L3-verzuim vs. 37% CBS-norm; 104u ziek op L2).",
     },
     {
         "Factor": "Mentale belasting",
-        "Wat zegt de theorie?": "Stress, hoge verantwoordelijkheid als eindstation en weinig autonomie over de instroom.",
+        "Wat zegt de theorie?": "Stress, hoge verantwoordelijkheden als eindstation en weinig autonomie over de instroom.",
         "Bewijs in Groep 19 (L3 Afwerking)": "L3 krijgt geclusterde batches uit de 48u-droogkamer en ziet >21 m² pallets vóór de lijn ophopen.",
     },
     {
@@ -46,24 +48,34 @@ THEORY_SICKNESS_DRIVERS: List[Dict[str, str]] = [
 ]
 
 
+PLANK_SPEC = {
+    "lengte_cm": 200,
+    "breedte_cm": 20,
+    "dikte_mm": 26,
+    "m2_per_plank": 2.0 * 0.20,  # 0,40 m2
+    "label": "200 × 20 × 26",
+}
+
+
 @dataclass(frozen=True)
 class SollScenario:
-    """Operationele scenario-knoppen voor Week 6 (IST vs. SOLL)."""
+    """Scenario-knoppen voor W6 SOLL (personeel, eigen L0 Plankenzagerij, ruimte & level planning)."""
 
     growth_pct: float = 0.0
-    ziekte_reductie_l3_pct: float = 0.0
-    cross_train_u_mnd: float = 0.0
-    extra_fte_l3: float = 0.0
-    zelf_teak_zagen: bool = False
+    ziekte_reductie_l3_pct: float = 50.0
+    cross_train_u_mnd: float = 48.0
+    extra_fte_l3: float = 0.5
+    zelf_teak_zagen: bool = True
+    extra_fte_l0: float = 1.0
     teak_extra_min_per_tafel: float = 10.0
     zagerij_uitbreiden: bool = False
-    vooruit_plannen: bool = False
+    vooruit_plannen: bool = True
     target_level_pct: float = 85.0
     use_soll_layout: bool = True
 
 
 def compute_uitval_compensatie_pct(uitval_pct: float) -> float:
-    """Wiskundige correctie bij verzuim/uitval: bij u% uitval heb je 1/(1-u) - 1 extra mensen nodig."""
+    """Wiskundige formule bij uitval: als u% uitvalt, blijft (1-u) over -> 1/(1-u) - 1 extra mensen nodig."""
     u = max(0.0, min(0.90, uitval_pct / 100.0))
     if u <= 0.0:
         return 0.0
@@ -74,56 +86,122 @@ def get_teak_table_share(ds: Week5Dataset) -> float:
     """Meet het exacte aandeel Teak-tafels in Week 4 productie (L1)."""
     prod = ds.w4.productie
     if prod.empty:
-        return 0.21
+        return 0.2107
     l1 = prod[prod["ProductielijnID"] == "L1"].merge(
         ds.w4.artikelen[["StockCode", "Materiaal"]], on="StockCode", how="left"
     )
     if l1.empty:
-        return 0.21
+        return 0.2107
     tot = float(l1["Aantal_goed"].sum())
     teak = float(l1[l1["Materiaal"] == "Teak"]["Aantal_goed"].sum())
-    return (teak / tot) if tot > 0 else 0.21
+    return (teak / tot) if tot > 0 else 0.2107
 
 
-def build_soll_layout_v2() -> List[FloorItem]:
-    """Verbeterde U-indeling op Opzet 3 (88x33 m) met actieve rollerbanen (<= 3 m) en grotere wachtrijvakken.
-    Alle gangpaden, het vaste kantoor (x=40..50, y=23..33) en het 6x6 m ketel-laadspoor blijven volledig vrij.
+def build_soll_layout_v2(include_l0: bool = True) -> List[FloorItem]:
+    """SOLL U-indeling op Opzet 3 (88x33 m) met gearceerde L0 Plankenzagerij (1,5x L1 = 120 m²),
+    actieve rollerbanen (<= 3 m) en verruimde wachtrijvakken.
     """
-    items = [
-        # Bovenbeen van de U (IN linksonder dock y=18..28 -> naar rechts richting Ketel)
-        FloorItem("houtopslag", "Houtopslag", "vak", 2.0, 23.0, 8.0, 7.0, "LR"),
-        FloorItem("rij_zagerij", "Rij zagerij", "vak", 12.0, 27.0, 4.0, 4.0, "LR"),
-        FloorItem("afkortzaag", "Afkortzaag", "machine", 18.0, 28.0, 12.0, 2.0, "LR"),
-        FloorItem("formaatzaag", "Formaatzaag", "machine", 32.0, 27.0, 6.0, 4.0, "LR"),
-        # Korte bocht voorbij kantoor (x=40..50, y=23..33)
-        FloorItem("lijm_vak", "Lijm uitharden (24/7)", "vak", 34.0, 19.0, 7.0, 4.0, "LR"),
-        FloorItem("cnc_frees", "CNC-frees", "machine", 43.0, 18.0, 8.0, 4.0, "LR"),
-        FloorItem("rij_ketel", "Rij ketel", "vak", 54.0, 24.0, 6.0, 4.0, "LR"),
-        # Ketel rechtsboven (x=76..84, laadspoor links x=70..76 volledig vrij!)
-        FloorItem("ketel", "Impregneerketel", "machine", 76.0, 24.0, 8.0, 6.0, "LR"),
-        # Droogkamer rechtsonder (BT -> UIT onderaan)
-        FloorItem("droogkamer", "Droogkamer (24/7)", "machine", 74.0, 12.0, 10.0, 8.0, "BT"),
-        # Onderbeen van de U (van rechts naar links terug naar laaddock UIT)
-        FloorItem("rij_afwerking", "Rij afwerking", "vak", 62.0, 3.0, 8.0, 6.0, "RL"),
-        FloorItem("schuurstraat", "Schuurstraat", "machine", 48.0, 4.0, 12.0, 4.0, "RL"),
-        FloorItem("lakstraat", "Lakstraat", "machine", 34.0, 4.0, 12.0, 4.0, "RL"),
-        FloorItem("droogvak_lak", "Droogvak lak (24/7)", "vak", 24.0, 3.0, 8.0, 5.0, "RL"),
-        FloorItem("rij_meetbank", "Rij meetbank", "vak", 18.0, 10.0, 4.0, 4.0, "RL"),
-        FloorItem("meetbank", "Meetbank", "machine", 12.0, 11.0, 4.0, 2.0, "RL"),
-        FloorItem("verzendzone", "Verzendzone", "vak", 2.0, 3.0, 8.0, 7.0, "RL"),
-    ]
+    items: List[FloorItem] = []
+    if include_l0:
+        # L0 Plankenzagerij = 120 m2 (= 1,5 × 80 m2 van L1 machines):
+        # 1. Ontschorsen direct aan gevel (24 m2), 2. Sorteren op diameter + buffer (32 m2),
+        # 3. Zagen/Schuren (40 m2), 4. Afwerking L0 (24 m2). Alles boven links, vrij van Kantoor (40..50, 23..33).
+        items.extend(
+            [
+                FloorItem("l0_ontschorsen", "L0.1 Ontschorsen", "machine", 1.0, 25.0, 8.0, 3.0, "LR"),
+                FloorItem("l0_sorteren", "L0.2 Sorteren Ø + buffer", "vak", 10.0, 24.0, 8.0, 4.0, "LR"),
+                FloorItem("l0_zagen_schuren", "L0.3 Zagen/Schuren", "machine", 19.0, 24.0, 10.0, 4.0, "LR"),
+                FloorItem("l0_afwerking", "L0.4 Afwerking (L0)", "machine", 30.0, 24.0, 6.0, 4.0, "LR"),
+            ]
+        )
+        # Binnen-lus voor L1 Zagerij onder L0
+        items.extend(
+            [
+                FloorItem("houtopslag", "Houtopslag", "vak", 2.0, 16.0, 8.0, 6.0, "LR"),
+                FloorItem("rij_zagerij", "Rij zagerij", "vak", 12.0, 17.0, 4.0, 4.0, "LR"),
+                FloorItem("afkortzaag", "Afkortzaag", "machine", 18.0, 18.0, 12.0, 2.0, "LR"),
+                FloorItem("formaatzaag", "Formaatzaag", "machine", 32.0, 17.0, 6.0, 4.0, "LR"),
+                FloorItem("lijm_vak", "Lijm uitharden (24/7)", "vak", 40.0, 17.0, 6.0, 4.0, "LR"),
+                FloorItem("cnc_frees", "CNC-frees", "machine", 48.0, 17.0, 8.0, 4.0, "LR"),
+            ]
+        )
+    else:
+        items.extend(
+            [
+                FloorItem("houtopslag", "Houtopslag", "vak", 2.0, 23.0, 8.0, 7.0, "LR"),
+                FloorItem("rij_zagerij", "Rij zagerij", "vak", 12.0, 27.0, 4.0, 4.0, "LR"),
+                FloorItem("afkortzaag", "Afkortzaag", "machine", 18.0, 28.0, 12.0, 2.0, "LR"),
+                FloorItem("formaatzaag", "Formaatzaag", "machine", 32.0, 27.0, 6.0, 4.0, "LR"),
+                FloorItem("lijm_vak", "Lijm uitharden (24/7)", "vak", 34.0, 19.0, 7.0, 4.0, "LR"),
+                FloorItem("cnc_frees", "CNC-frees", "machine", 43.0, 18.0, 8.0, 4.0, "LR"),
+            ]
+        )
+
+    items.extend(
+        [
+            FloorItem("rij_ketel", "Rij ketel", "vak", 59.0, 24.0, 6.0, 5.0, "LR"),
+            FloorItem("ketel", "Impregneerketel", "machine", 76.0, 24.0, 8.0, 6.0, "LR"),
+            FloorItem("droogkamer", "Droogkamer (24/7)", "machine", 74.0, 12.0, 10.0, 8.0, "BT"),
+            FloorItem("rij_afwerking", "Rij afwerking", "vak", 62.0, 3.0, 8.0, 6.0, "RL"),
+            FloorItem("schuurstraat", "Schuurstraat", "machine", 48.0, 4.0, 12.0, 4.0, "RL"),
+            FloorItem("lakstraat", "Lakstraat", "machine", 34.0, 4.0, 12.0, 4.0, "RL"),
+            FloorItem("droogvak_lak", "Droogvak lak (24/7)", "vak", 24.0, 3.0, 8.0, 5.0, "RL"),
+            FloorItem("rij_meetbank", "Rij meetbank", "vak", 18.0, 9.0, 4.0, 4.0, "RL"),
+            FloorItem("meetbank", "Meetbank", "machine", 12.0, 10.0, 4.0, 2.0, "RL"),
+            FloorItem("verzendzone", "Verzendzone", "vak", 2.0, 3.0, 8.0, 7.0, "RL"),
+        ]
+    )
     return items
 
 
-def _recompute_station_waits(
-    df: pd.DataFrame,
-    params: TwinParameters,
-) -> pd.DataFrame:
-    """Herbereken Bezetting_pct, Wachten_werk_u, Pallets_in_rij, Vloer_m2_little en Doorlooptijd_dagen na capaciteits/vraagwijzigingen."""
+def compute_shortage_resize_table(spatial_eval: Dict[str, object]) -> pd.DataFrame:
+    """Bereken per vak hoeveel % ruimte te kort is en hoe groot het vak moet worden."""
+    vdf = spatial_eval["vak_df"].copy()
+    rows = []
+    for _, r in vdf.iterrows():
+        cap = float(r["Vak_cap_m2"])
+        nodig = float(r["Piekdag_nodig_m2"])
+        tekort_m2 = max(0.0, nodig - cap)
+        tekort_pct = (100.0 * tekort_m2 / max(1.0, cap))
+        doel_m2 = max(cap, math.ceil(nodig * 1.05)) if tekort_m2 > 0 else cap
+        rows.append(
+            {
+                "id": str(r["id"]),
+                "Vak": str(r["Vak"]),
+                "Huidig_m2": cap,
+                "Nodig_m2": nodig,
+                "Tekort_m2": tekort_m2,
+                "Vergroten_pct": tekort_pct,
+                "Doel_m2": float(doel_m2),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def apply_proportional_resize(items: List[FloorItem], spatial_eval: Dict[str, object]) -> List[FloorItem]:
+    """Schaal alle te krappe vakken proportioneel op met het berekende tekort-% (+5% veiligheidsmarge)."""
+    resize_map = compute_shortage_resize_table(spatial_eval).set_index("id")
+    out: List[FloorItem] = []
+    for it in items:
+        ni = FloorItem(**it.__dict__)
+        if ni.kind == "vak" and ni.id in resize_map.index:
+            tek_pct = float(resize_map.loc[ni.id, "Vergroten_pct"])
+            if tek_pct > 0.0:
+                factor = math.sqrt((1.0 + tek_pct / 100.0) * 1.05)
+                ni.w = float(min(22.0, max(ni.w, math.ceil(ni.w * factor))))
+                ni.h = float(min(18.0, max(ni.h, math.ceil(ni.h * factor))))
+                ni.x = min(ni.x, 88.0 - ni.w)
+                ni.y = min(ni.y, 33.0 - ni.h)
+        out.append(ni)
+    return out
+
+
+def _recompute_station_waits(df: pd.DataFrame, params: TwinParameters) -> pd.DataFrame:
+    """Herbereken Bezetting_pct, Wachten_werk_u, Pallets_in_rij, Vloer_m2_little en Doorlooptijd_dagen."""
     out = df.copy()
     for idx, row in out.iterrows():
         st_name = str(row["Station"])
-        if st_name == "Zagerij L1 (personeel totaal)":
+        if st_name in ("Zagerij L1 (personeel totaal)", "L0 Plankenzagerij"):
             avail = max(1.0, float(row["Beschikbaar_u"]))
             req = float(row["Benodigd_u"])
             out.at[idx, "Bezetting_pct"] = 100.0 * req / avail
@@ -165,19 +243,13 @@ def _recompute_station_waits(
     return out
 
 
-def _apply_level_scheduling(
-    df: pd.DataFrame,
-    target_pct: float = 85.0,
-) -> Tuple[pd.DataFrame, Dict[str, object]]:
-    """Vooruit plannen: verschuif L3-overbelasting (> target_pct) terug naar eerdere rustige maanden (< target_pct).
-    Verschuift productie van Afwerking én de voorliggende stations proportioneel naar voren (voorraadvorming).
-    """
+def _apply_level_scheduling(df: pd.DataFrame, target_pct: float = 85.0) -> Tuple[pd.DataFrame, Dict[str, object]]:
+    """Vooruit plannen: verschuif L3-overbelasting (> target_pct) naar voorliggende dalmaanden."""
     out = df.copy()
     periodes = sorted(out["Periode"].unique().tolist())
     l3_mask = out["Station"] == "Afwerking"
     l3_map = out[l3_mask].set_index("Periode")
 
-    # Gebruik beschikbare en benodigde uren per maand op L3
     req_by_p = {p: float(l3_map.loc[p, "Benodigd_u"]) for p in periodes}
     avail_by_p = {p: float(l3_map.loc[p, "Beschikbaar_u"]) for p in periodes}
     tafels_by_p = {p: float(l3_map.loc[p, "Tafels"]) for p in periodes}
@@ -187,12 +259,10 @@ def _apply_level_scheduling(
     shifted_in_u: Dict[str, float] = {p: 0.0 for p in periodes}
     shifted_pairs: List[Dict[str, object]] = []
 
-    # Loop achteruit langs piekmaanden en trek uren naar voren naar max 3 voorafgaande rustige maanden
     for i, p_peak in enumerate(periodes):
         excess = req_by_p[p_peak] - cap_target[p_peak]
         if excess <= 0.5 or i == 0:
             continue
-        # Zoek voorliggende maanden binnen het kwartaal/seizoen (max 4 maanden vooruit aanleggen)
         for j in range(i - 1, max(-1, i - 5), -1):
             if excess <= 0.5:
                 break
@@ -216,7 +286,6 @@ def _apply_level_scheduling(
                 }
             )
 
-    # Pas alle stations per periode proportioneel aan met de nieuwe vraagfactor
     orig_req_by_p = {p: float(l3_map.loc[p, "Benodigd_u"]) for p in periodes}
     for p in periodes:
         orig_u = max(1.0, orig_req_by_p[p])
@@ -231,7 +300,6 @@ def _apply_level_scheduling(
     avg_u_tafel = float(l3_map["Benodigd_u"].sum() / max(1.0, l3_map["Tafels"].sum()))
     tot_tafels = tot_uren / max(0.2, avg_u_tafel)
 
-    # Bereken cumulatieve piek-voorraadbuffer (tafels die al geproduceerd zijn en wachten op de piekmaand)
     cum_buf = 0.0
     max_buf_tafels = 0.0
     for p in periodes:
@@ -253,37 +321,38 @@ def evaluate_soll_scenario(
     params: TwinParameters,
     sc: SollScenario,
     ist_items: Optional[List[FloorItem]] = None,
+    soll_items_override: Optional[List[FloorItem]] = None,
 ) -> Dict[str, object]:
-    """Vergelijk de huidige fabriek (IST bij sc.growth_pct) met het gekozen SOLL-advies."""
+    """Volledige W6 SOLL doorrekening (capaciteit, L0 Plankenzagerij, ruimte, doorlooptijd en marge-effect)."""
     if ist_items is None:
         ist_items = build_initial_layout_v1()
-    soll_items = build_soll_layout_v2() if sc.use_soll_layout else list(ist_items)
+    if soll_items_override is not None:
+        soll_items = list(soll_items_override)
+    else:
+        soll_items = build_soll_layout_v2(include_l0=sc.zelf_teak_zagen) if sc.use_soll_layout else list(ist_items)
 
-    # 1. IST-doorrekening (12 maanden bij sc.growth_pct)
+    # 1. IST-doorrekening
     ist_monthly = compute_monthly_twin_table(ds, params, growth_pct=sc.growth_pct, demand_source="MES_en_ERP")
     ist_l3 = ist_monthly[ist_monthly["Station"] == "Afwerking"]
     ist_piek_periode = str(ist_l3.loc[ist_l3["Bezetting_pct"].astype(float).idxmax(), "Periode"])
     ist_route_piek = compute_partij_route_summary(ist_monthly, params, periode=ist_piek_periode)
     ist_spatial = evaluate_spatial_twin(ds, params, ist_items, growth_pct=sc.growth_pct, ref_periode=ist_piek_periode)
 
-    # 2. SOLL-aanpassingen bouwen op de maandtabel
+    # 2. SOLL-aanpassingen
     soll_df = ist_monthly.copy()
     teak_share = get_teak_table_share(ds)
 
-    # 2a. Ziektereductie + Cross-training + Extra FTE op Afwerking (L3)
     l3_mask = soll_df["Station"] == "Afwerking"
     if sc.ziekte_reductie_l3_pct > 0:
         frac = max(0.0, min(1.0, sc.ziekte_reductie_l3_pct / 100.0))
         soll_df.loc[l3_mask, "Ziek_u"] = soll_df.loc[l3_mask, "Ziek_u"].astype(float) * (1.0 - frac)
 
     if sc.extra_fte_l3 > 0:
-        # 4 vaste FTE op L3 gemiddeld -> elke +1 FTE verhoogt ingeroosterd met 25% van netto ingeroosterd
         base_ing = soll_df.loc[l3_mask, "Ingeroosterd_u"].astype(float)
         soll_df.loc[l3_mask, "Ingeroosterd_u"] = base_ing + (sc.extra_fte_l3 / 4.0) * base_ing
 
     if sc.cross_train_u_mnd > 0:
         soll_df.loc[l3_mask, "Inval_u"] = soll_df.loc[l3_mask, "Inval_u"].astype(float) + sc.cross_train_u_mnd
-        # Trek geschoven uren evenredig af van onderbezette L2/L4 indien beschikbaar (zichtbaar als transparante bron)
         l2_mask = soll_df["Station"] == "Ketel"
         soll_df.loc[l2_mask, "Beschikbaar_u"] = (soll_df.loc[l2_mask, "Beschikbaar_u"].astype(float) - 0.5 * sc.cross_train_u_mnd).clip(lower=160.0)
 
@@ -294,41 +363,56 @@ def evaluate_soll_scenario(
         + soll_df.loc[l3_mask, "Inval_u"].astype(float)
     ).clip(lower=80.0)
 
-    # 2b. Zelf Teak zagen (OF-2611-29): extra zaaguren op Afkortzaag & Formaatzaag (+ L1 totaal)
+    # Eigen Plankenzagerij L0 (ontschorsen -> sorteren Ø -> zagen/schuren -> afwerking -> L1 Zagerij)
     teak_extra_u_mnd_gem = 0.0
-    if sc.zelf_teak_zagen and sc.teak_extra_min_per_tafel > 0:
-        saw_extra_h = (soll_df["Tafels"].astype(float) * teak_share * sc.teak_extra_min_per_tafel) / 60.0
-        for mach_name, w_share in [("Afkortzaag", 0.5), ("Formaatzaag", 0.5), ("Zagerij L1 (personeel totaal)", 1.0)]:
-            mm = soll_df["Station"] == mach_name
-            soll_df.loc[mm, "Benodigd_u"] = soll_df.loc[mm, "Benodigd_u"].astype(float) + saw_extra_h[mm] * w_share
-        teak_extra_u_mnd_gem = float(saw_extra_h[soll_df["Station"] == "Afkortzaag"].mean())
+    if sc.zelf_teak_zagen:
+        # L0 verwerkt de Teak-planken tot planken 200x20x26 voor L1; plus eventuele extra op-maat zaaguren op L1
+        afk_rows = soll_df[soll_df["Station"] == "Afkortzaag"].copy()
+        teak_tafels = afk_rows["Tafels"].astype(float) * teak_share
+        # L0 doorloopt 4 stappen (~35 min/Teak-tafel over hele L0-keten)
+        l0_req_h = (teak_tafels * 35.0) / 60.0
+        l0_avail_h = afk_rows["Werkdagen"].astype(float) * 8.0 * max(1.0, sc.extra_fte_l0) * 0.90
+        l0_rows = afk_rows.copy()
+        l0_rows["Station"] = "L0 Plankenzagerij"
+        l0_rows["Ingeroosterd_u"] = afk_rows["Werkdagen"].astype(float) * 8.0 * max(1.0, sc.extra_fte_l0)
+        l0_rows["Ziek_u"] = 0.0
+        l0_rows["Vakantie_u"] = 0.0
+        l0_rows["Inval_u"] = 0.0
+        l0_rows["Beschikbaar_u"] = l0_avail_h
+        l0_rows["Benodigd_u"] = l0_req_h
+        l0_rows["Tafels"] = teak_tafels
+        l0_rows["Bezetting_pct"] = 100.0 * l0_req_h / l0_avail_h.clip(lower=1.0)
+        soll_df = pd.concat([soll_df, l0_rows], ignore_index=True)
 
-    # 2c. Optioneel: Zagerij (L1) uitbreiden (+1 extra zaaglijn / ploeg = +50% machinetijd op L1)
+        if sc.teak_extra_min_per_tafel > 0:
+            saw_extra_h = (soll_df["Tafels"].astype(float) * teak_share * sc.teak_extra_min_per_tafel) / 60.0
+            for mach_name, w_share in [("Afkortzaag", 0.5), ("Formaatzaag", 0.5), ("Zagerij L1 (personeel totaal)", 1.0)]:
+                mm = soll_df["Station"] == mach_name
+                soll_df.loc[mm, "Benodigd_u"] = soll_df.loc[mm, "Benodigd_u"].astype(float) + saw_extra_h[mm] * w_share
+            teak_extra_u_mnd_gem = float(saw_extra_h[soll_df["Station"] == "Afkortzaag"].mean())
+
     if sc.zagerij_uitbreiden:
         for mach_name in ("Afkortzaag", "Formaatzaag", "CNC-frees", "Zagerij L1 (personeel totaal)"):
             mm = soll_df["Station"] == mach_name
             soll_df.loc[mm, "Beschikbaar_u"] = soll_df.loc[mm, "Beschikbaar_u"].astype(float) * 1.5
             soll_df.loc[mm, "Ingeroosterd_u"] = soll_df.loc[mm, "Ingeroosterd_u"].astype(float) * 1.5
 
-    # 2d. Optioneel: Vooruit plannen / Level Scheduling (dalmaanden -> piekmaanden)
     level_info = {"uren_verschoven_totaal": 0.0, "tafels_vooruit_totaal": 0.0, "max_buffer_tafels": 0.0, "shifts": []}
     if sc.vooruit_plannen:
         soll_df, level_info = _apply_level_scheduling(soll_df, target_pct=sc.target_level_pct)
 
-    # 2e. Herbereken alle bezettingen, wachttijden en doorlooptijden in SOLL
     soll_df = _recompute_station_waits(soll_df, params)
     soll_l3 = soll_df[soll_df["Station"] == "Afwerking"]
     soll_piek_periode = str(soll_l3.loc[soll_l3["Bezetting_pct"].astype(float).idxmax(), "Periode"])
     soll_route_piek = compute_partij_route_summary(soll_df, params, periode=soll_piek_periode)
 
-    # Ruimtelijke evaluatie SOLL (op dezelfde referentie-piekmaand als IST voor eerlijke vloer-vergelijking + extra voorraad-buffer)
     soll_spatial = evaluate_spatial_twin(ds, params, soll_items, growth_pct=sc.growth_pct, ref_periode=ist_piek_periode)
+    shortage_df = compute_shortage_resize_table(soll_spatial)
 
-    # Bereken extra m² voor vooruit-aangelegde voorraadbuffer (ong. 0,32 m²/tafel gemiddeld over mix via parameters)
     m2_per_tafel = params.avg_m2_per_partij / max(1.0, params.avg_tafels_per_partij)
     extra_voorraad_m2 = level_info["max_buffer_tafels"] * m2_per_tafel
 
-    # Bereken aparte percentages: Ziekte (ongepland), Vakantie (gepland), Productafkeur (kwaliteit) & totale afwezigheid
+    # Ziekte vs uitval (L3)
     l3_ing_tot = float(ist_l3["Ingeroosterd_u"].sum())
     l3_ziek_tot = float(ist_l3["Ziek_u"].sum())
     l3_vak_tot = float(ist_l3["Vakantie_u"].sum())
@@ -337,19 +421,37 @@ def evaluate_soll_scenario(
     l3_vak_pct = 100.0 * l3_vak_tot / max(1.0, l3_ing_tot)
     l3_afkeur_pct = float(params.afkeur_pct_per_stap.get("Afwerking", 0.27))
 
-    # Personeelskosten op basis van Week 4 Stamdata/medewerkers.csv (incl. 1,32x werkgeverslasten)
-    mw = ds.w4.medewerkers
-    l3_mw = mw[mw["ProductielijnID"] == "L3"]
-    # Ref 40u-functie op L3 (MW09 Afwerker/lakspuiter = €2.460 bruto; of gewogen 40u L3-gemiddelde)
-    l3_40u_row = l3_mw[(l3_mw["Contracturen_per_week"] >= 39.0) & (~l3_mw["Functie"].str.contains("voorman", case=False, na=False))]
-    l3_bruto_fte = float(l3_40u_row["Bruto_maandsalaris_eur"].mean()) if not l3_40u_row.empty else 2460.0
-    l1_mw = mw[mw["ProductielijnID"] == "L1"]
-    l1_bruto_fte = float(l1_mw["Bruto_maandsalaris_eur"].mean()) if not l1_mw.empty else 2725.0
+    # Marge- en Personeelskostenberekening (Week 4 verkoop + OF-2611-29 Teak + medewerkers.csv)
+    ov = w4a.compute_overview_and_margin(ds.w4)
+    g_mult = max(0.05, 1.0 + sc.growth_pct / 100.0)
+    ist_omzet_jr = float(ov["omzet_cur"]) * g_mult
+    ist_marge_jr = float(ov["marge_cur_eur"]) * g_mult
+    ist_marge_pct = (100.0 * ist_marge_jr / ist_omzet_jr) if ist_omzet_jr > 0 else 0.0
 
-    # Cross-training gebruikt bestaande invallers (MW15/MW16 staan al op de loonlijst -> €0 extra vast loon)
+    ink = w4a.compute_inkoop_analysis(ds.w4)
+    tco_df = ink["tco_df"]
+    teak_of29 = tco_df[(tco_df["Houtsoort"] == "Teak") & (tco_df["OfferteID"] == "OF-2611-29")]
+    base_teak_besp_jr = abs(float(teak_of29["Verschil_vs_huidig_EUR"].iloc[0])) if len(teak_of29) else 58133.0
+    teak_besparing_jr = (base_teak_besp_jr * g_mult) if sc.zelf_teak_zagen else 0.0
+
+    mw = ds.w4.medewerkers
+    l3_40u_row = mw[(mw["ProductielijnID"] == "L3") & (mw["Contracturen_per_week"] >= 39.0) & (~mw["Functie"].str.contains("voorman", case=False, na=False))]
+    l3_bruto_fte = float(l3_40u_row["Bruto_maandsalaris_eur"].mean()) if not l3_40u_row.empty else 2460.0
+    l1_bruto_fte = float(mw[mw["ProductielijnID"] == "L1"]["Bruto_maandsalaris_eur"].mean()) if len(mw[mw["ProductielijnID"] == "L1"]) else 2725.0
+
     extra_loon_l3_mnd = sc.extra_fte_l3 * l3_bruto_fte * 1.32
+    extra_loon_l0_mnd = (sc.extra_fte_l0 * l1_bruto_fte * 1.32) if sc.zelf_teak_zagen else 0.0
     extra_loon_l1_mnd = (2.0 * l1_bruto_fte * 1.32) if sc.zagerij_uitbreiden else 0.0
-    extra_personeelskosten_mnd = extra_loon_l3_mnd + extra_loon_l1_mnd
+    extra_personeelskosten_mnd = extra_loon_l3_mnd + extra_loon_l0_mnd + extra_loon_l1_mnd
+    extra_personeelskosten_jr = extra_personeelskosten_mnd * 12.0
+
+    netto_marge_delta_jr = teak_besparing_jr - extra_personeelskosten_jr
+    soll_marge_jr = ist_marge_jr + netto_marge_delta_jr
+    soll_marge_pct = (100.0 * soll_marge_jr / ist_omzet_jr) if ist_omzet_jr > 0 else 0.0
+
+    # Voetafdruk check L0 vs L1 (1,5x Zagerij L1)
+    l1_m2 = sum(it.w * it.h for it in soll_items if it.id in ("afkortzaag", "formaatzaag", "cnc_frees"))
+    l0_m2 = sum(it.w * it.h for it in soll_items if it.id.startswith("l0_"))
 
     return {
         "ist_monthly": ist_monthly,
@@ -362,20 +464,30 @@ def evaluate_soll_scenario(
         "soll_spatial": soll_spatial,
         "soll_items": soll_items,
         "soll_layout_warnings": validate_layout(soll_items),
+        "shortage_df": shortage_df,
         "level_info": level_info,
         "extra_voorraad_m2": extra_voorraad_m2,
         "teak_share": teak_share,
         "teak_extra_u_mnd": teak_extra_u_mnd_gem,
+        "l0_m2": l0_m2,
+        "l1_m2": l1_m2,
         "l3_ziek_u_jaar": l3_ziek_tot,
         "l3_vak_u_jaar": l3_vak_tot,
         "l3_ziek_pct": l3_ziek_pct,
         "l3_vak_pct": l3_vak_pct,
         "l3_uitval_pct": l3_afwezig_pct,
         "l3_afkeur_pct": l3_afkeur_pct,
-        "l3_ziek_compensatie_pct": compute_uitval_compensatie_pct(l3_ziek_pct),
         "l3_compensatie_pct": compute_uitval_compensatie_pct(l3_afwezig_pct),
         "l3_bruto_fte_eur": l3_bruto_fte,
         "l3_wg_fte_eur": l3_bruto_fte * 1.32,
+        "l1_wg_fte_eur": l1_bruto_fte * 1.32,
         "extra_personeelskosten_mnd": extra_personeelskosten_mnd,
-        "extra_personeelskosten_jaar": extra_personeelskosten_mnd * 12.0,
+        "extra_personeelskosten_jaar": extra_personeelskosten_jr,
+        "teak_besparing_jr": teak_besparing_jr,
+        "ist_omzet_jr": ist_omzet_jr,
+        "ist_marge_jr": ist_marge_jr,
+        "ist_marge_pct": ist_marge_pct,
+        "soll_marge_jr": soll_marge_jr,
+        "soll_marge_pct": soll_marge_pct,
+        "netto_marge_delta_jr": netto_marge_delta_jr,
     }

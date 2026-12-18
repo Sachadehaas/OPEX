@@ -289,11 +289,20 @@ def _sync_seg(widget_key: str, last_key: str) -> None:
 # TOP MASTHEAD & HORIZONTALE NAVIGATIE
 # ======================================================================
 m_left, m_mid = st.columns([2.5, 7.5], vertical_alignment="center")
+if st.session_state.get("nav_last") == "05 Digital Twin (W5)":
+    st.session_state["nav_last"] = "05 W5 IST"
+elif st.session_state.get("nav_last") == "06 CEO Advies (W6)":
+    st.session_state["nav_last"] = "06 W6 SOLL"
+if st.session_state.get("top_nav") == "05 Digital Twin (W5)":
+    st.session_state["top_nav"] = "05 W5 IST"
+elif st.session_state.get("top_nav") == "06 CEO Advies (W6)":
+    st.session_state["top_nav"] = "06 W6 SOLL"
+
 with m_left:
-    if st.session_state["nav_last"] == "06 CEO Advies (W6)":
+    if st.session_state["nav_last"] == "06 W6 SOLL":
         eyebrow_txt = "Operational Excellence · Week 6"
-        pill_txt = "Groep 19 · SOLL & CEO Advies"
-    elif st.session_state["nav_last"] == "05 Digital Twin (W5)":
+        pill_txt = "Groep 19 · Opzet 3 · SOLL Twin"
+    elif st.session_state["nav_last"] == "05 W5 IST":
         eyebrow_txt = "Operational Excellence · Week 5"
         pill_txt = "Groep 19 · Opzet 3 · IST Twin"
     elif st.session_state["nav_last"] == "04 Directiedashboard (W4)":
@@ -318,8 +327,8 @@ with m_mid:
             "02 Swimlane & Route",
             "03 Replay",
             "04 Directiedashboard (W4)",
-            "05 Digital Twin (W5)",
-            "06 CEO Advies (W6)",
+            "05 W5 IST",
+            "06 W6 SOLL",
             "Ronde-data",
         ],
         label_visibility="collapsed",
@@ -1316,9 +1325,9 @@ elif active_page == "03 Replay":
     _view_opdracht3(round_rows, dataset_label)
 elif active_page == "04 Directiedashboard (W4)":
     _view_week4()
-elif active_page == "05 Digital Twin (W5)":
+elif active_page == "05 W5 IST":
     render_week5_view()
-elif active_page == "06 CEO Advies (W6)":
+elif active_page == "06 W6 SOLL":
     render_week6_view()
 else:
     _view_ronde_data(dataset_label)
