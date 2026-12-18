@@ -67,6 +67,8 @@ class SollScenario:
     extra_fte_l3: float = 0.5
     zelf_teak_zagen: bool = True
     extra_fte_l0: float = 1.0
+    l0_investering_eur: float = 50000.0
+    l0_afschrijf_jaren: float = 5.0
     teak_extra_min_per_tafel: float = 10.0
     zagerij_uitbreiden: bool = False
     vooruit_plannen: bool = True
@@ -445,7 +447,12 @@ def evaluate_soll_scenario(
     extra_personeelskosten_mnd = extra_loon_l3_mnd + extra_loon_l0_mnd + extra_loon_l1_mnd
     extra_personeelskosten_jr = extra_personeelskosten_mnd * 12.0
 
-    netto_marge_delta_jr = teak_besparing_jr - extra_personeelskosten_jr
+    l0_capex_eur = sc.l0_investering_eur if sc.zelf_teak_zagen else 0.0
+    l0_afschrijving_jr = (l0_capex_eur / max(1.0, sc.l0_afschrijf_jaren)) if sc.zelf_teak_zagen else 0.0
+    l0_opex_winst_jr = teak_besparing_jr - (extra_loon_l0_mnd * 12.0)
+    l0_payback_jaar = (l0_capex_eur / l0_opex_winst_jr) if (sc.zelf_teak_zagen and l0_opex_winst_jr > 0) else None
+
+    netto_marge_delta_jr = teak_besparing_jr - extra_personeelskosten_jr - l0_afschrijving_jr
     soll_marge_jr = ist_marge_jr + netto_marge_delta_jr
     soll_marge_pct = (100.0 * soll_marge_jr / ist_omzet_jr) if ist_omzet_jr > 0 else 0.0
 
@@ -484,6 +491,10 @@ def evaluate_soll_scenario(
         "extra_personeelskosten_mnd": extra_personeelskosten_mnd,
         "extra_personeelskosten_jaar": extra_personeelskosten_jr,
         "teak_besparing_jr": teak_besparing_jr,
+        "l0_capex_eur": l0_capex_eur,
+        "l0_afschrijving_jr": l0_afschrijving_jr,
+        "l0_opex_winst_jr": l0_opex_winst_jr,
+        "l0_payback_jaar": l0_payback_jaar,
         "ist_omzet_jr": ist_omzet_jr,
         "ist_marge_jr": ist_marge_jr,
         "ist_marge_pct": ist_marge_pct,

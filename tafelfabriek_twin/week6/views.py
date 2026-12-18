@@ -116,7 +116,7 @@ def build_soll_flowchart_svg(res: Dict[str, object], sc: object) -> str:
         f'<rect x="24" y="346" width="1472" height="122" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>'
         f'<text x="44" y="374" font-size="13" font-weight="800" fill="#0F172A">SOLL-ARCHITECTUUR SAMENVATTING (W6)</text>'
         f'<text x="44" y="400" font-size="12" fill="#334155">1. Ziekte &amp; Mensen (L3): {sc.extra_fte_l3:.1f} extra L3-FTE + {sc.ziekte_reductie_l3_pct:.0f}% ziektereductie + {sc.cross_train_u_mnd:.0f}u cross-training + vooruit plannen = {"AAN" if sc.vooruit_plannen else "UIT"}</text>'
-        f'<text x="44" y="424" font-size="12" fill="#0F766E" font-weight="700">2. Eigen Plankenzagerij L0 (gearceerd): Teak-inkoopbesparing € {fmt_nl(res["teak_besparing_jr"], 0)}/jr − extra personeel € {fmt_nl(res["extra_personeelskosten_jaar"], 0)}/jr = netto {("+" if res["netto_marge_delta_jr"] >= 0 else "")}€ {fmt_nl(res["netto_marge_delta_jr"], 0)}/jr</text>'
+        f'<text x="44" y="424" font-size="12" fill="#0F766E" font-weight="700">2. Eigen Plankenzagerij L0 (€ {fmt_nl(res["l0_capex_eur"],0)} CapEx): Teak +€ {fmt_nl(res["teak_besparing_jr"], 0)}/jr − loon € {fmt_nl(res["extra_personeelskosten_jaar"], 0)}/jr − afschr. € {fmt_nl(res["l0_afschrijving_jr"], 0)}/jr = netto {("+" if res["netto_marge_delta_jr"] >= 0 else "")}€ {fmt_nl(res["netto_marge_delta_jr"], 0)}/jr</text>'
         f'<text x="44" y="448" font-size="12" fill="#334155">3. Ruimte &amp; Transport: {res["soll_spatial"]["n_rollerbanen"]} rollerbanen (≤3m), partijroute {res["soll_spatial"]["tot_partij_meters"]:.0f}m (IST {res["ist_spatial"]["tot_partij_meters"]:.0f}m), volste vak {res["soll_spatial"]["vak_df"]["Piek_vulling_pct"].max():.0f}%</text>'
     )
     svg.append("</svg>")
