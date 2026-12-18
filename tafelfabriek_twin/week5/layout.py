@@ -477,6 +477,16 @@ def _build_leg_geometry(
     elif src_id == "__dock_in_main__":
         lbl_xy = (x1 + 1.6, y1 - 1.5)
         arrow_hint = (x2 - 0.15, y2, "►")
+    elif src_id == "rij_afwerking" and dst_id == "schuurstraat_2":
+        mid_x = (x1 + x2) / 2.0
+        pts = [(x1, y1), (mid_x, y1), (mid_x, y2), (x2, y2)]
+        lbl_xy = (mid_x, y2 - 1.2 if y2 > y1 else y2 + 1.2)
+        return [p[0] for p in pts], [p[1] for p in pts], lbl_xy, _manhattan_dist(p_out, p_in), arrow_hint
+    elif src_id == "lakstraat_2" and dst_id == "droogvak_lak":
+        mid_x = (x1 + x2) / 2.0
+        pts = [(x1, y1), (mid_x, y1), (mid_x, y2), (x2, y2)]
+        lbl_xy = (mid_x, y1 - 1.5 if y1 > y2 else y1 + 1.5)
+        return [p[0] for p in pts], [p[1] for p in pts], lbl_xy, _manhattan_dist(p_out, p_in), arrow_hint
     return [p[0] for p in pts], [p[1] for p in pts], lbl_xy, _manhattan_dist(p_out, p_in), arrow_hint
 
 
@@ -616,6 +626,28 @@ def evaluate_spatial_twin(
     n_heftruck_stappen = 0
 
     has_l0 = all(k in item_map for k in ("l0_ontschorsen", "l0_sorteren", "l0_zagen_schuren", "l0_afwerking"))
+    has_p2 = ("schuurstraat_2" in item_map and "lakstraat_2" in item_map)
+
+    main_specs: List[Tuple[str, str, bool, str, float]] = []
+    for s, d, rb in PARTIJ_FLOW_SEQUENCE[1:]:
+        if has_p2 and (s, d) in (
+            ("rij_afwerking", "schuurstraat"),
+            ("schuurstraat", "lakstraat"),
+            ("lakstraat", "droogvak_lak"),
+        ):
+            main_specs.append((s, d, rb, "Alle tafels (L3 · baan 1)", 0.5))
+            if (s, d) == ("lakstraat", "droogvak_lak"):
+                main_specs.extend(
+                    [
+                        ("rij_afwerking", "schuurstraat_2", True, "Alle tafels (L3 · baan 2 parallel)", 0.5),
+                        ("schuurstraat_2", "lakstraat_2", True, "Alle tafels (L3 · baan 2 parallel)", 0.5),
+                        ("lakstraat_2", "droogvak_lak", True, "Alle tafels (L3 · baan 2 parallel)", 0.5),
+                    ]
+                )
+        else:
+            lbl_base = "Alle tafels (L1–L4)" if has_l0 else "Alle tafels"
+            main_specs.append((s, d, rb, lbl_base, 1.0))
+
     if has_l0:
         teak_w = _get_teak_share(ds)
         en_w = max(0.0, 1.0 - teak_w)
@@ -628,9 +660,9 @@ def evaluate_spatial_twin(
             ("l0_afwerking", "houtopslag", False, "Teak (L0 → L1)", teak_w),
             # Stroom 2: Eiken & Noten planken rechtstreeks vanaf Laaddock naar L1 Houtopslag
             ("__dock_in_main__", "houtopslag", False, "Eiken/Noten (direct)", en_w),
-        ] + [(s, d, rb, "Alle tafels (L1–L4)", 1.0) for s, d, rb in PARTIJ_FLOW_SEQUENCE[1:]]
+        ] + main_specs
     else:
-        flow_specs = [(s, d, rb, "Alle tafels", 1.0) for s, d, rb in PARTIJ_FLOW_SEQUENCE]
+        flow_specs = [("__dock_in__", "houtopslag", False, "Alle tafels", 1.0)] + main_specs
 
     for src_id, dst_id, allow_rb, stream_lbl, stream_weight in flow_specs:
         if src_id == "__dock_in__":
@@ -709,7 +741,7 @@ def evaluate_spatial_twin(
             "Transportmiddel": lg["Middel"],
             "Tijd / pallet (min)": round(float(lg["Minuten_per_pallet"]), 2),
         }
-        if has_l0:
+        if has_l0 or has_p2:
             row["Stroom"] = str(lg["Stroom"])
         return row
 

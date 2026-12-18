@@ -38,7 +38,7 @@ def _cached_w6_soll(
     use_soll_layout: bool,
     ist_items_json: str,
     soll_items_json: str,
-    cache_v: str = "v7_w6_two_streams",
+    cache_v: str = "v8_w6_parallel_l3_lines",
 ) -> Dict[str, object]:
     ds5, params = _cached_w6_bundle()
     ist_items = [w5ly.FloorItem(**d) for d in json.loads(ist_items_json)]
