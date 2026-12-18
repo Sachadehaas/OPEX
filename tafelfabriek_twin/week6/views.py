@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 
 from shared import ui_theme as ui
 from week4.analytics import fmt_nl
-from week5.views import _apply_paac_chrome, _apply_periode_ticks
+from week5.views import _apply_paac_chrome, _apply_periode_ticks, fmt_dagen_uren
 
 
 def _esc(val: object) -> str:
@@ -312,6 +312,83 @@ def build_ist_vs_soll_stations_plotly(
     fig.update_layout(barmode="group", legend=dict(y=-0.26))
     fig.update_xaxes(tickangle=-20)
     fig.update_yaxes(title_text="Piekbezetting (%)", ticksuffix="%", range=[0, max(125.0, max(i_vals + s_vals) * 1.16)])
+    return fig
+
+
+def build_ist_vs_soll_leadtime_plotly(
+    ist_route: Dict[str, object],
+    soll_route: Dict[str, object],
+    log_scale: bool = True,
+) -> go.Figure:
+    """Vergelijk totale doorlooptijd van 1 productiepartij per stap (werkdagen): IST vs. SOLL."""
+    i_df: pd.DataFrame = ist_route["steps_df"].set_index("Stap")
+    s_df: pd.DataFrame = soll_route["steps_df"].set_index("Stap")
+    stappen = list(i_df.index)
+
+    i_vals = [float(i_df.loc[st_nm, "Doorlooptijd_dagen"]) for st_nm in stappen]
+    s_vals = [float(s_df.loc[st_nm, "Doorlooptijd_dagen"]) if st_nm in s_df.index else 0.0 for st_nm in stappen]
+    i_wacht = [float(i_df.loc[st_nm, "Wachten_u"]) / 8.0 for st_nm in stappen]
+    s_wacht = [float(s_df.loc[st_nm, "Wachten_u"]) / 8.0 if st_nm in s_df.index else 0.0 for st_nm in stappen]
+
+    if log_scale:
+        i_y = [v if v > 0 else None for v in i_vals]
+        s_y = [v if v > 0 else None for v in s_vals]
+    else:
+        i_y, s_y = i_vals, s_vals
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            x=stappen,
+            y=i_y,
+            customdata=i_wacht,
+            name=f"IST (piek {ist_route['periode']})",
+            marker_color=ui.PASTEL_ROSE,
+            text=[f"{v:.2f}d" if v < 1 else f"{v:.1f}d" for v in i_vals],
+            textposition="outside",
+            hovertemplate="<b>IST %{x}</b><br>Doorlooptijd: %{y:.2f} werkdagen<br>Waarvan wachten: %{customdata:.2f} werkdagen<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            x=stappen,
+            y=s_y,
+            customdata=s_wacht,
+            name=f"SOLL (piek {soll_route['periode']})",
+            marker_color=ui.PASTEL_BLUE,
+            text=[f"{v:.2f}d" if v < 1 else f"{v:.1f}d" for v in s_vals],
+            textposition="outside",
+            hovertemplate="<b>SOLL %{x}</b><br>Doorlooptijd: %{y:.2f} werkdagen<br>Waarvan wachten: %{customdata:.2f} werkdagen<extra></extra>",
+        )
+    )
+
+    ist_tot = float(ist_route["totaal_werkdagen"])
+    soll_tot = float(soll_route["totaal_werkdagen"])
+    daling_pct = ((ist_tot - soll_tot) / ist_tot * 100.0) if ist_tot > 0 else 0.0
+
+    _apply_paac_chrome(
+        fig,
+        "Doorlooptijd van 1 productiepartij per stap (IST vs. SOLL)",
+        f"IST ({ist_route['periode']}): {fmt_dagen_uren(ist_tot)} → SOLL ({soll_route['periode']}): {fmt_dagen_uren(soll_tot)} (−{fmt_nl(daling_pct, 0)}% doorlooptijd)",
+        height=445,
+        margin_t=82,
+        margin_b=110,
+    )
+    fig.update_layout(barmode="group", legend=dict(y=-0.30))
+    fig.update_xaxes(tickangle=-25)
+    if log_scale:
+        fig.update_yaxes(
+            type="log",
+            dtick=1,
+            minor=dict(ticks="", showgrid=False),
+            title_text="Werkdagen in proces (log-schaal)",
+        )
+    else:
+        fig.update_yaxes(
+            type="linear",
+            title_text="Werkdagen in proces (à 8u)",
+            range=[0, max(1.0, max(i_vals + s_vals) * 1.18)],
+        )
     return fig
 
 

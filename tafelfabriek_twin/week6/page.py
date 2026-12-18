@@ -317,7 +317,7 @@ def render_week6_view() -> None:
                 )
             )
         with g2:
-            st.caption("Typ hier live een groeipercentage; schakel met één klik tussen IST en Aanbevolen SOLL.")
+            st.empty()
         with g3:
             st.button("Reset naar IST", on_click=_apply_preset, args=("IST",), width="stretch", key="w6_pre_ist")
         with g4:
@@ -598,9 +598,7 @@ def render_week6_view() -> None:
         with c1:
             ui.render_plotly(w6v.build_soll_jaarkaart_plotly(soll_m, growth_pct=growth_pct), key="w6_jk_plot")
         with c2:
-            fig_rt = w5v.build_route_leadtime_plotly(route_s, log_scale=use_log_w6)
-            if use_log_w6:
-                fig_rt.update_yaxes(type="log", dtick=1, minor=dict(ticks="", showgrid=False), title_text="Werkdagen in proces (log-schaal)")
+            fig_rt = w6v.build_ist_vs_soll_leadtime_plotly(route_i, route_s, log_scale=use_log_w6)
             ui.render_plotly(fig_rt, key="w6_rt_plot")
 
         c3, c4 = st.columns(2, gap="medium")
