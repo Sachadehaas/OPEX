@@ -322,9 +322,9 @@ def render_week6_view() -> None:
                     "warn",
                 ),
                 (
-                    f"3a · Ondercapaciteit L3 ({ist_p})",
-                    f"{fmt_nl(afw_bez_i, 1)}% bezetting",
-                    f"{w5v.fmt_dagen_uren(afw_wacht_i/8.0)} wachten · Partij-doorlooptijd: {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}",
+                    f"3a · Ondercapaciteit: overbezetting machines ({ist_p})",
+                    f"{fmt_nl(afw_bez_i, 1)}% overbezetting L3",
+                    f"Machines/lijn overbelast (>100%) → {w5v.fmt_dagen_uren(afw_wacht_i/8.0)} wachten · doorloop {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}",
                     "",
                     _pct_tone(afw_bez_i),
                 ),
@@ -349,11 +349,13 @@ def render_week6_view() -> None:
         with p_c1:
             ui.render_plotly(w4v.build_sickness_vs_vacation_ratio_plotly(cap_w4["stations"]), key="w6_p1_cbs")
         with p_c2:
-            ui.render_plotly(w4v.build_offerte_tco_plotly(ink_w4["tco_df"], focus_teak=True), key="w6_p2_teak")
+            fig_teak_marge = w4v.build_margin_by_wood_plotly(ink_w4["marge_hout_maand"])
+            fig_teak_marge.update_layout(height=315)
+            ui.render_plotly(fig_teak_marge, key="w6_p2_teak")
 
         ui.render_pull_quote(
-            "Probleem 2 & 3 · Teak-margelek (€ 57,5k/jr) + Ondercapaciteit & krappe vloervakken",
-            f"Door ondercapaciteit op L3 ({fmt_nl(afw_bez_i, 1)}% in {ist_p}) en krappe wachtrijvakken loopt de doorlooptijd op tot {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}, waardoor orders > 5 werkdagen te laat komen.",
+            "Probleem 2 & 3 · Teak-margelek (€ 57,5k/jr) + Overbezetting machines & krappe vloervakken",
+            f"Door ondercapaciteit en overbezetting van de machines/lijn bij L3 ({fmt_nl(afw_bez_i, 1)}% in {ist_p}) plus te krappe wachtrijvakken loopt de doorlooptijd op tot {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}, waardoor orders > 5 werkdagen te laat komen.",
             "Op het volgende tabblad zie je hoe extra capaciteit (+1 FTE op L3 + vooruit plannen), eigen plankenzagerij L0 (OF-2611-29) en opgeschaalde vakken/rollerbanen dit oplossen.",
             border_color=ui.PASTEL_BLUE_DARK,
         )
