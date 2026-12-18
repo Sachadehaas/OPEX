@@ -135,9 +135,13 @@ def render_week6_view() -> None:
     # SUB-TAB 1 · SOLL-TWIN & ADVIEZEN (IST VS. SOLL)
     # ==================================================================
     if active_sub == "1 · SOLL-Twin & Adviezen (IST vs. SOLL)":
-        # Gebruik opgeslagen Week 5-plattegrond als IST (indien aangepast) of Startopstelling v1
-        ist_items = st.session_state.get("w5_layout_items", w5ly.build_initial_layout_v1())
-        ist_items_json = json.dumps([asdict(it) for it in ist_items], sort_keys=True)
+        # Gebruik opgeslagen Week 5-plattegrond als IST (dict-lijst of FloorItem-lijst) of Startopstelling v1
+        raw_ist = st.session_state.get("w5_layout_items")
+        if raw_ist:
+            ist_dicts = [it if isinstance(it, dict) else asdict(it) for it in raw_ist]
+        else:
+            ist_dicts = [asdict(it) for it in w5ly.build_initial_layout_v1()]
+        ist_items_json = json.dumps(ist_dicts, sort_keys=True)
 
         ui.render_paac_header(
             "Week 6 · CEO Advies: Operationele Doorrekening van de SOLL-Twin (IST vs. SOLL)",
@@ -237,9 +241,18 @@ def render_week6_view() -> None:
                 (
                     f"Knelpunt L3 (IST {ist_p} → SOLL {soll_p})",
                     f"{fmt_nl(ist_l3_piek, 1)}% → {fmt_nl(soll_l3_piek, 1)}%",
-                    f"Uitval L3 zonder ingreep: {fmt_nl(res['l3_uitval_pct'], 1)}% (vereist +{fmt_nl(res['l3_compensatie_pct'], 1)}% capaciteit via 1/(1−u))",
-                    "Bij u% uitval houd je (1-u) over. Om 100% werk te doen is 1/(1-u) capaciteit nodig: 30% uitval vraagt +42,9% capaciteit, niet +30%.",
+                    f"Ziekte L3: {fmt_nl(res['l3_ziek_pct'], 1)}% (excl. {fmt_nl(res['l3_vak_pct'], 1)}% vak · {fmt_nl(res['l3_afkeur_pct'], 2)}% productafkeur)",
+                    f"Nuance uitval vs. ziekte: productafkeur op L3 is slechts {fmt_nl(res['l3_afkeur_pct'], 2)}%. "
+                    f"Het tekort komt door personeelsziekte ({fmt_nl(res['l3_ziek_pct'], 1)}% ongepland) + vakantie ({fmt_nl(res['l3_vak_pct'], 1)}% gepland) = {fmt_nl(res['l3_uitval_pct'], 1)}% afwezigheid → "
+                    f"vereist +{fmt_nl(res['l3_compensatie_pct'], 1)}% bruto capaciteit via 1/(1−u).",
                     "danger" if soll_l3_piek > 100.0 else "",
+                ),
+                (
+                    "Extra personeelskosten (SOLL)",
+                    f"+€ {fmt_nl(res['extra_personeelskosten_mnd'], 0)} / mnd" if res["extra_personeelskosten_mnd"] > 0 else "€ 0 / mnd (herverdelen)",
+                    f"€ {fmt_nl(res['extra_personeelskosten_jaar'], 0)} / jr (à € {fmt_nl(res['l3_wg_fte_eur'], 0)}/mnd per 40u L3-FTE incl. 32% lasten)"
+                    if res["extra_personeelskosten_mnd"] > 0
+                    else "Cross-training MW15/MW16 (al op loonlijst) + vooruit plannen = €0 extra vast loon",
                 ),
                 (
                     "Partij-doorlooptijd (piek IST → SOLL)",
@@ -345,13 +358,16 @@ def render_week6_view() -> None:
                         ],
                     )
 
-        # Uitklappaneel 2: Theorie ziekte & uitval op Afwerking (L3)
-        with st.expander("Theoretische onderbouwing: Oorzaken van ziekte-uitval op Afwerking (L3) + 1/(1−u) berekening"):
+        # Uitklappaneel 2: Theorie ziekte vs. uitval op Afwerking (L3) & Personeelskosten
+        with st.expander("Theoretische onderbouwing: Ziekte vs. uitval op Afwerking (L3), 1/(1−u) & personeelskosten"):
             st.write(
-                f"In de basisdata van Groep 19 verliest **Afwerking (L3)** jaarlijks **{fmt_nl(res['l3_ziek_u_jaar'], 0)} u aan ziekte** "
-                f"(totaal verzuim + vakantie = **{fmt_nl(res['l3_uitval_pct'], 1)}%** van de ingeroosterde tijd) met **0 u invallers**. "
-                f"Wiskundig betekent `u%` uitval dat je `1 / (1 − u)` bruto uren moet inplannen om `100%` netto werk te verzetten "
-                f"(bij 30% uitval is dat `1 / 0,70 = +42,9%` extra capaciteit, géén `+30%`)."
+                f"**Nuance ziekte vs. uitval:** Op `Afwerking (L3)` is product-afkeur (kwaliteitsuitval) slechts **{fmt_nl(res['l3_afkeur_pct'], 2)}%** (`eventlog.csv`). "
+                f"Het echte capaciteitslek is **personeelsafwezigheid**: **{fmt_nl(res['l3_ziek_u_jaar'], 0)} u ({fmt_nl(res['l3_ziek_pct'], 1)}%) ongeplande ziekte** "
+                f"en **{fmt_nl(res['l3_vak_u_jaar'], 0)} u ({fmt_nl(res['l3_vak_pct'], 1)}%) geplande vakantie** (= **{fmt_nl(res['l3_uitval_pct'], 1)}%** samen), "
+                f"terwijl invallers **MW15 (`L2;L4`)** en **MW16 (`L1;L2`)** nu **0 u** op `L3` mogen invallen.\n\n"
+                f"**Rekensom extra mensen (`1/(1−u)`):** Bij `30%` personeelsuitval blijft `70%` inzetbaar → je hebt `1 / 0,70 = +42,9%` extra capaciteit nodig (niet `+30%`). "
+                f"Uit `medewerkers.csv` kost 1 extra 40u-afwerker (`MW09`-schaal) **€ {fmt_nl(res['l3_bruto_fte_eur'], 0)} bruto/mnd** "
+                f"(**€ {fmt_nl(res['l3_wg_fte_eur'], 0)}/mnd** incl. 32% werkgeverslasten), terwijl cross-training van MW15/MW16 **€ 0 extra loon** kost."
             )
             ui.render_clean_table(
                 w6m.THEORY_SICKNESS_DRIVERS,
@@ -383,6 +399,8 @@ def render_week6_view() -> None:
         with f2:
             metric_opts = {
                 "Omzet_EUR": "Omzet (€)",
+                "Marge_EUR": "Werkelijke marge (€)",
+                "Marge_pct": "Marge (%)",
                 "Tafels_verkocht": "Aantal verkochte tafels",
                 "Te_laat_pct": "% Klantorders te laat (> 5 werkdgn)",
                 "Gem_verzend_na_vrd_d": "Verzendtijd na pick (Uit_voorraad → Geleverd)",
@@ -400,9 +418,12 @@ def render_week6_view() -> None:
         geo = _cached_w6_geo(sales_yr)
         cdf_all = geo["country_df"]
         cdf = cdf_all if sel_regio == "Alle regio's" else cdf_all[cdf_all["Regio"] == sel_regio].copy()
+        regio_df = geo["regio_df"]
         caus = geo["causality_df"]
 
         tot_omzet = float(cdf["Omzet_EUR"].sum())
+        tot_marge = float(cdf["Marge_EUR"].sum())
+        tot_marge_pct = (100.0 * tot_marge / tot_omzet) if tot_omzet > 0 else 0.0
         tot_tafels = float(cdf["Tafels_verkocht"].sum())
         top_land = cdf.sort_values("Omzet_EUR", ascending=False).iloc[0]
 
@@ -420,9 +441,14 @@ def render_week6_view() -> None:
         ui.render_stat_strip(
             [
                 (
-                    f"Totale verkoop ({sel_regio})",
+                    f"Omzet ({sel_regio})",
                     f"€ {fmt_nl(tot_omzet / 1000.0, 0)}k",
-                    f"{fmt_nl(tot_tafels, 0)} tafels verkocht · Top: {top_land['Land']} (€ {fmt_nl(top_land['Omzet_EUR']/1000.0, 0)}k)",
+                    f"{fmt_nl(tot_tafels, 0)} tafels · Top: {top_land['Land']} (€ {fmt_nl(top_land['Omzet_EUR']/1000.0, 0)}k)",
+                ),
+                (
+                    f"Werkelijke Marge ({sel_regio})",
+                    f"€ {fmt_nl(tot_marge / 1000.0, 0)}k ({fmt_nl(tot_marge_pct, 1)}%)",
+                    "Na actuele plankkosten (incl. Teak +42%) & bewerking",
                 ),
                 (
                     "Direct uit voorraad: NL vs. Export",
@@ -434,12 +460,24 @@ def render_week6_view() -> None:
                     f"{fmt_nl(nl_wait_late, 1)}% vs. {fmt_nl(exp_wait_late, 1)}% te laat",
                     "Fabriekswachttijd trekt beide regio's onderuit",
                 ),
-                (
-                    "Conclusie levertijd-causaliteit",
-                    "Dubbel effect in buitenland",
-                    "1) ~2× langere vrachtwagenfrequentie + 2) voorraadtekort vóór picken",
-                ),
             ]
+        )
+
+        # Kopjes per Regio: Omzet, Marge & Levertijd direct naast elkaar
+        ui.render_section_head(
+            "Omzet, Marge & Levertijd per Regio",
+            "Overzicht per afzetregio (DACH = Duitsland, Oostenrijk & Zwitserland · Zwitserland heeft 0 klanten in Groep 19)",
+        )
+        ui.render_stat_strip(
+            [
+                (
+                    f"Regio · {r['Regio']}",
+                    f"€ {fmt_nl(r['Omzet_EUR']/1000.0, 0)}k ({fmt_nl(r['Marge_pct'], 1)}% marge)",
+                    f"Marge € {fmt_nl(r['Marge_EUR']/1000.0, 0)}k · {fmt_nl(r['Tafels_verkocht'], 0)} tafels · Levertijd {fmt_nl(r['Gem_totale_doorloop_d'], 1)} d ({fmt_nl(r['Te_laat_pct'], 0)}% te laat)",
+                )
+                for _, r in regio_df.iterrows()
+            ],
+            compact=True,
         )
 
         m1, m2 = st.columns([5.3, 4.7], gap="medium")
@@ -450,20 +488,21 @@ def render_week6_view() -> None:
 
         ui.render_plotly(w6v.build_causality_matrix_plotly(caus), key="w6_caus_plot")
 
-        t1, t2 = st.columns([6.5, 3.5], gap="medium")
+        t1, t2 = st.columns([6.8, 3.2], gap="medium")
         with t1:
-            st.markdown("**Verkoop, Voorraadstatus & Levertijd per Land**")
+            st.markdown("**Omzet, Marge, Voorraadstatus & Levertijd per Land**")
             ui.render_clean_table(
                 [
                     {
                         "Land": str(r["Land"]),
                         "Regio": str(r["Regio"]),
                         "Omzet": f"€ {fmt_nl(r['Omzet_EUR'], 0)}",
+                        "Marge": f"€ {fmt_nl(r['Marge_EUR'], 0)} ({fmt_nl(r['Marge_pct'], 1)}%)",
                         "Tafels": fmt_nl(r["Tafels_verkocht"], 0),
-                        "Direct_vrd": f"{fmt_nl(r['Direct_voorraad_pct'], 0)}%",
                         "Wacht_vrd": f"{fmt_nl(r['Gem_wacht_voorraad_d'], 1)} d",
                         "Verzend": f"{fmt_nl(r['Gem_verzend_na_vrd_d'], 1)} d",
-                        "Te_laat": f"{fmt_nl(r['Te_laat_pct'], 1)}%",
+                        "Doorloop": f"{fmt_nl(r['Gem_totale_doorloop_d'], 1)} d",
+                        "Te_laat": f"{fmt_nl(r['Te_laat_pct'], 1)}%" if int(r["Orders_MES"]) > 0 else "0 orders",
                     }
                     for _, r in cdf.iterrows()
                 ],
@@ -471,10 +510,11 @@ def render_week6_view() -> None:
                     ("Land", "Land"),
                     ("Regio", "Regio"),
                     ("Omzet", "Omzet"),
+                    ("Marge", "Marge (€ / %)"),
                     ("Tafels", "Tafels"),
-                    ("Direct_vrd", "Direct vrd."),
                     ("Wacht_vrd", "Besteld → Uit_vrd"),
                     ("Verzend", "Uit_vrd → Geleverd"),
+                    ("Doorloop", "Tot. levertijd"),
                     ("Te_laat", "% Te laat"),
                 ],
             )

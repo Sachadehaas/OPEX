@@ -328,12 +328,28 @@ def evaluate_soll_scenario(
     m2_per_tafel = params.avg_m2_per_partij / max(1.0, params.avg_tafels_per_partij)
     extra_voorraad_m2 = level_info["max_buffer_tafels"] * m2_per_tafel
 
-    # Bereken benodigde extra L3-capaciteit bij huidig uitvalpercentage (voor de theorie-check)
+    # Bereken aparte percentages: Ziekte (ongepland), Vakantie (gepland), Productafkeur (kwaliteit) & totale afwezigheid
     l3_ing_tot = float(ist_l3["Ingeroosterd_u"].sum())
     l3_ziek_tot = float(ist_l3["Ziek_u"].sum())
     l3_vak_tot = float(ist_l3["Vakantie_u"].sum())
-    l3_uitval_pct = 100.0 * (l3_ziek_tot + l3_vak_tot) / max(1.0, l3_ing_tot)
+    l3_afwezig_pct = 100.0 * (l3_ziek_tot + l3_vak_tot) / max(1.0, l3_ing_tot)
     l3_ziek_pct = 100.0 * l3_ziek_tot / max(1.0, l3_ing_tot)
+    l3_vak_pct = 100.0 * l3_vak_tot / max(1.0, l3_ing_tot)
+    l3_afkeur_pct = float(params.afkeur_pct_per_stap.get("Afwerking", 0.27))
+
+    # Personeelskosten op basis van Week 4 Stamdata/medewerkers.csv (incl. 1,32x werkgeverslasten)
+    mw = ds.w4.medewerkers
+    l3_mw = mw[mw["ProductielijnID"] == "L3"]
+    # Ref 40u-functie op L3 (MW09 Afwerker/lakspuiter = €2.460 bruto; of gewogen 40u L3-gemiddelde)
+    l3_40u_row = l3_mw[(l3_mw["Contracturen_per_week"] >= 39.0) & (~l3_mw["Functie"].str.contains("voorman", case=False, na=False))]
+    l3_bruto_fte = float(l3_40u_row["Bruto_maandsalaris_eur"].mean()) if not l3_40u_row.empty else 2460.0
+    l1_mw = mw[mw["ProductielijnID"] == "L1"]
+    l1_bruto_fte = float(l1_mw["Bruto_maandsalaris_eur"].mean()) if not l1_mw.empty else 2725.0
+
+    # Cross-training gebruikt bestaande invallers (MW15/MW16 staan al op de loonlijst -> €0 extra vast loon)
+    extra_loon_l3_mnd = sc.extra_fte_l3 * l3_bruto_fte * 1.32
+    extra_loon_l1_mnd = (2.0 * l1_bruto_fte * 1.32) if sc.zagerij_uitbreiden else 0.0
+    extra_personeelskosten_mnd = extra_loon_l3_mnd + extra_loon_l1_mnd
 
     return {
         "ist_monthly": ist_monthly,
@@ -351,7 +367,15 @@ def evaluate_soll_scenario(
         "teak_share": teak_share,
         "teak_extra_u_mnd": teak_extra_u_mnd_gem,
         "l3_ziek_u_jaar": l3_ziek_tot,
-        "l3_uitval_pct": l3_uitval_pct,
+        "l3_vak_u_jaar": l3_vak_tot,
         "l3_ziek_pct": l3_ziek_pct,
-        "l3_compensatie_pct": compute_uitval_compensatie_pct(l3_uitval_pct),
+        "l3_vak_pct": l3_vak_pct,
+        "l3_uitval_pct": l3_afwezig_pct,
+        "l3_afkeur_pct": l3_afkeur_pct,
+        "l3_ziek_compensatie_pct": compute_uitval_compensatie_pct(l3_ziek_pct),
+        "l3_compensatie_pct": compute_uitval_compensatie_pct(l3_afwezig_pct),
+        "l3_bruto_fte_eur": l3_bruto_fte,
+        "l3_wg_fte_eur": l3_bruto_fte * 1.32,
+        "extra_personeelskosten_mnd": extra_personeelskosten_mnd,
+        "extra_personeelskosten_jaar": extra_personeelskosten_mnd * 12.0,
     }

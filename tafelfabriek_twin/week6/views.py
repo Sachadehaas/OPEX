@@ -168,10 +168,12 @@ def build_europe_sales_map_plotly(
     country_df: pd.DataFrame,
     metric_col: str = "Omzet_EUR",
 ) -> go.Figure:
-    """Interactieve Europese Choropleth-kaart voor Sales, Aantallen of Levertijd (offline Plotly Natural Earth)."""
+    """Interactieve Europese Choropleth-kaart voor Sales, Marge, Aantallen of Levertijd (offline Plotly Natural Earth)."""
     df = country_df.copy()
     cfg = {
         "Omzet_EUR": ("Omzet (€)", "€ ", "", [[0.0, "#DBEAFE"], [0.5, "#60A5FA"], [1.0, "#1E3A8A"]]),
+        "Marge_EUR": ("Werkelijke marge (€)", "€ ", "", [[0.0, "#DCFCE7"], [0.5, "#4ADE80"], [1.0, "#166534"]]),
+        "Marge_pct": ("Marge (%)", "", "%", [[0.0, "#FEF3C7"], [0.5, "#86EFAC"], [1.0, "#15803D"]]),
         "Tafels_verkocht": ("Verkochte tafels", "", " tafels", [[0.0, "#DBEAFE"], [0.5, "#3B82F6"], [1.0, "#1E40AF"]]),
         "Te_laat_pct": ("% Klantorders te laat (MES)", "", "%", [[0.0, "#DCFCE7"], [0.5, "#F59E0B"], [1.0, "#B91C1C"]]),
         "Gem_verzend_na_vrd_d": ("Verzendtijd na voorraad (dgn)", "", " d", [[0.0, "#E0F2FE"], [0.5, "#F59E0B"], [1.0, "#B91C1C"]]),
@@ -180,9 +182,9 @@ def build_europe_sales_map_plotly(
 
     hover_texts = [
         f"<b>{r['Land']}</b> ({r['Regio']})<br>"
-        f"Omzet: € {fmt_nl(r['Omzet_EUR'], 0)} · {fmt_nl(r['Tafels_verkocht'], 0)} tafels<br>"
-        f"MES Orders: {int(r['Orders_MES'])} · Te laat: {fmt_nl(r['Te_laat_pct'], 1)}%<br>"
-        f"Wachten op partij: {fmt_nl(r['Gem_wacht_voorraad_d'], 1)} d · Verzenden na pick: {fmt_nl(r['Gem_verzend_na_vrd_d'], 1)} d"
+        f"Omzet: € {fmt_nl(r['Omzet_EUR'], 0)} · Marge: € {fmt_nl(r['Marge_EUR'], 0)} ({fmt_nl(r['Marge_pct'], 1)}%)<br>"
+        f"Tafels verkocht: {fmt_nl(r['Tafels_verkocht'], 0)} · MES Orders: {int(r['Orders_MES'])}<br>"
+        f"Te laat: {fmt_nl(r['Te_laat_pct'], 1)}% · Wacht vrd: {fmt_nl(r['Gem_wacht_voorraad_d'], 1)} d · Verzend: {fmt_nl(r['Gem_verzend_na_vrd_d'], 1)} d"
         for _, r in df.iterrows()
     ]
 
@@ -204,12 +206,14 @@ def build_europe_sales_map_plotly(
     label_txt = []
     for _, r in df.iterrows():
         val = float(r[metric_col])
-        if metric_col == "Omzet_EUR":
+        if int(r["Klanten"]) == 0 and val == 0.0:
+            v_str = "0 klanten"
+        elif metric_col in ("Omzet_EUR", "Marge_EUR"):
             v_str = f"€{val/1000:.0f}k"
         elif metric_col == "Tafels_verkocht":
             v_str = f"{val:.0f}"
-        elif metric_col == "Te_laat_pct":
-            v_str = f"{val:.0f}%"
+        elif metric_col in ("Te_laat_pct", "Marge_pct"):
+            v_str = f"{val:.1f}%"
         else:
             v_str = f"{val:.1f}d"
         label_txt.append(f"{r['Land']} ({v_str})")
@@ -255,7 +259,7 @@ def build_europe_sales_map_plotly(
 
 def build_leadtime_split_plotly(country_df: pd.DataFrame) -> go.Figure:
     """Gestapelde horizontale balk per land: Wachten op voorraad (fabriek) vs. Uit_voorraad -> Geleverd (vrachtwagen)."""
-    df = country_df.sort_values("Gem_totale_doorloop_d", ascending=True).copy()
+    df = country_df[country_df["Orders_MES"] > 0].sort_values("Gem_totale_doorloop_d", ascending=True).copy()
     labels = [f"{r['Land']} ({r['Te_laat_pct']:.0f}% te laat)" for _, r in df.iterrows()]
 
     fig = go.Figure()
