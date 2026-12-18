@@ -1,4 +1,4 @@
-"""Streamlit UI-pagina voor Week 6 (06 W6 SOLL · spiegelt W5 IST + L0 Plankenzagerij + Verkoopkaart)."""
+"""Streamlit UI-pagina voor Week 6 (06 W6 SOLL: Knelpunten -> Oplossingen & Plattegrond -> Verkoopkaart)."""
 
 from __future__ import annotations
 
@@ -7,11 +7,9 @@ from dataclasses import asdict
 from typing import Dict, List, Tuple
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 from shared import ui_theme as ui
 from week4 import analytics as w4a, loader as w4l, views as w4v
-from week4.analytics import fmt_nl, fmt_nl_signed
 from week5 import layout as w5ly, loader as w5l, twin_model as w5m, views as w5v
 from week6 import geo_analytics as w6g, soll_model as w6m, views as w6v
 
@@ -76,7 +74,7 @@ def _pct_tone(pct: float) -> str:
 
 def _init_w6_state() -> None:
     defaults = {
-        "w6_sub_last": "1 · Flowchart (SOLL · incl. L0)",
+        "w6_sub_last": "1 · Knelpunten & Problemen",
         "w6_growth_pct": 10.0,
         "w6_l3_compensate": True,
         "w6_zelf_teak": True,
@@ -166,15 +164,13 @@ def _autoscale_shortages_cb(include_l0: bool, spatial_eval: Dict[str, object]) -
 
 
 def render_week6_view() -> None:
-    """Hoofdweergave van Tab 06 · W6 SOLL (spiegelt W5 IST + Verkoopkaart & Levertijd)."""
+    """Hoofdweergave van Tab 06 · W6 SOLL."""
     _init_w6_state()
 
-    # Sub-navigatie in dezelfde opzet als W5 IST (+ bewaarde Verkoopkaart tab)
     sub_opts = [
-        "1 · Flowchart (SOLL · incl. L0)",
-        "2 · In cijfers (SOLL)",
-        "3 · In de ruimte (SOLL + L0)",
-        "4 · Verkoopkaart & Levertijd (Regio)",
+        "1 · Knelpunten & Problemen",
+        "2 · Uitbreiding productiecapaciteit + eigen houtzagerij",
+        "3 · Verkoopkaart & Levertijd (Regio)",
     ]
     if st.session_state.get("w6_sub_last") not in sub_opts:
         st.session_state["w6_sub_last"] = sub_opts[0]
@@ -190,8 +186,8 @@ def render_week6_view() -> None:
     )
     active_sub = st.session_state["w6_sub_last"]
 
-    # Gedeelde SOLL-knoppenbalk bovenaan Tabs 1, 2 en 3 (net als de centrale knop in W5 IST)
-    if active_sub != "4 · Verkoopkaart & Levertijd (Regio)":
+    # Gedeelde groei- & scenario-sturing voor Tabs 1 & 2
+    if active_sub != "3 · Verkoopkaart & Levertijd (Regio)":
         raw_ist = st.session_state.get("w5_layout_items")
         if raw_ist:
             ist_dicts = [it if isinstance(it, dict) else asdict(it) for it in raw_ist]
@@ -212,34 +208,34 @@ def render_week6_view() -> None:
                 )
             )
         with g2:
-            st.caption("Zet hieronder de 3 CEO-adviezen aan/uit; heel W6 SOLL (flowchart, cijfers, ruimte & marge) rekent direct mee.")
+            st.caption("Typ hier live een groeipercentage; zowel de knelpunten (IST) als de oplossingen (SOLL) rekenen direct mee.")
         with g3:
             st.button("Reset naar IST", on_click=_apply_preset, args=("IST",), width="stretch", key="w6_pre_ist")
         with g4:
             st.button("Aanbevolen SOLL", on_click=_apply_preset, args=("SOLL",), width="stretch", key="w6_pre_soll")
 
-        with st.expander("SOLL-adviezen instellen (1. L3 Personeel & uitval · 2. Eigen L0 Plankenzagerij · 3. Vooruit plannen & Ruimte)", expanded=False):
+        with st.expander("SOLL-adviezen instellen (1. L3 Personeel · 2. Eigen L0 Plankenzagerij · 3. Vooruit plannen & Ruimte)", expanded=False):
             p1, p2, p3, p4 = st.columns(4, gap="medium")
             with p1:
                 st.markdown("**1 · Personeel & Ziekte (L3)**")
-                l3_comp = st.toggle("L3-personeel aanvullen (+1,0 FTE via 1/(1−u))", key="w6_l3_compensate")
+                st.toggle("L3-personeel aanvullen (+1,0 FTE via 1/(1−u))", key="w6_l3_compensate")
                 st.caption(
-                    "Vast berekend (niet handmatig aanpasbaar): 20,0% afwezigheid op L3 vraagt +25,0% capaciteit (+1,0 FTE). "
-                    "Daarnaast advies: voer medewerkersonderzoek op L3 uit."
+                    "Vast berekend: 20,0% afwezigheid op L3 vraagt +25,0% capaciteit (+1,0 FTE). "
+                    "Advies: medewerkersonderzoek op L3."
                 )
             with p2:
                 st.markdown("**2 · Eigen Plankenzagerij (`L0`)**")
-                zelf_teak = st.toggle("Eigen afdeling L0 (zelf Teak zagen · W4 OF-2611-29)", key="w6_zelf_teak")
-                teak_min = float(st.number_input("Extra op-maat min / Teak-tafel (L1)", min_value=0.0, max_value=40.0, step=2.0, key="w6_teak_min"))
-                zag_ext = st.toggle("L1 Zagerij uitbreiden (+50%)", key="w6_zagerij_ext")
+                st.toggle("Eigen afdeling L0 (zelf Teak zagen · W4 OF-2611-29)", key="w6_zelf_teak")
+                st.number_input("Extra op-maat min / Teak-tafel (L1)", min_value=0.0, max_value=40.0, step=2.0, key="w6_teak_min")
+                st.toggle("L1 Zagerij uitbreiden (+50%)", key="w6_zagerij_ext")
                 st.caption("Vaste & afschrijvingskosten uit W4 OF-2611-29 (€ 87.300/jr bij 3.200 planken) schalen automatisch mee met groei.")
             with p3:
                 st.markdown("**3 · Vooruit plannen (Leveling)**")
-                vooruit = st.toggle("Vooruit produceren voor piek", key="w6_vooruit")
-                lvl_target = float(st.slider("Piek-plafond L3 (%)", 70.0, 100.0, step=5.0, format="%.0f%%", key="w6_level_target"))
+                st.toggle("Vooruit produceren voor piek", key="w6_vooruit")
+                st.slider("Piek-plafond L3 (%)", 70.0, 100.0, step=5.0, format="%.0f%%", key="w6_level_target")
             with p4:
                 st.markdown("**4 · Ruimte & Rollerbanen**")
-                use_soll_ly = st.toggle("Gebruik SOLL-plattegrond (incl. L0)", key="w6_soll_layout")
+                st.toggle("Gebruik SOLL-plattegrond (incl. L0)", key="w6_soll_layout")
                 st.caption("Plankmaat L0: 200 × 20 × 26 cm · L0 oppervlak = 1,5× L1 Zagerij.")
 
         ziekte_red = 0.0
@@ -287,53 +283,91 @@ def render_week6_view() -> None:
         soll_p = res["soll_piek_periode"]
 
     # ==================================================================
-    # SUB-TAB 1 · FLOWCHART (SOLL · INCL. GEARCEERDE L0 PLANKENZAGERIJ)
+    # SUB-TAB 1 · KNELPUNTEN & PROBLEMEN
     # ==================================================================
-    if active_sub == "1 · Flowchart (SOLL · incl. L0)":
+    if active_sub == "1 · Knelpunten & Problemen":
+        ds5_cur, params_cur = _cached_w6_bundle()
+        cap_w4 = w4a.compute_capaciteit_analysis(ds5_cur.w4)
+        ink_w4 = w4a.compute_inkoop_analysis(ds5_cur.w4)
+
+        st_ist = ist_m[(ist_m["Periode"] == ist_p) & (ist_m["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
+        afw_bez_i = float(st_ist.loc["Afwerking", "Bezetting_pct"])
+        afw_wacht_i = float(st_ist.loc["Afwerking", "Wachten_werk_u"])
+        route_i = res["ist_route_piek"]
+        ist_sp = res["ist_spatial"]
+        ist_volste = ist_sp["vak_df"].sort_values("Piek_vulling_pct", ascending=False).iloc[0]
+
         ui.render_paac_header(
-            "Onderdeel 1 · De SOLL-Flowchart op Data (Groep 19 · incl. nieuwe L0 Plankenzagerij)",
-            f"Eigen L0 Plankenzagerij (gearceerd · 1,5× L1) bespaart € {fmt_nl(res['teak_besparing_jr']/1000, 1)}k/jr Teak-inkoop; netto marge-effect {fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k/jr",
-            "Primair proces L0: 1. Ontschorsen direct aan buitenmuur (zie foto) → 2. Sorteren op diameter (buffer, voorkomt omstellen) → 3. Zagen/schuren (plank 200×20×26) → 4. Afwerking L0 → L1 Zagerij.",
-            pill=f"Groeiknop {growth_pct:+.1f}%".replace(".", ","),
+            f"Week 6 · Knelpunten & Problemen in de huidige fabriek (IST · {growth_pct:+.1f}% groei)",
+            "Drie kernproblemen: 1) Hoge ziekte-uitval op L3 (58,6% vs. 37% CBS), 2) Teak-marges onder druk door leverancier (+42%), 3) Ondercapaciteit & krappe vloer zorgen voor te lange levertijd",
+            "Hieronder het feitelijke bewijs uit Week 4 en Week 5 dat de directe aanleiding vormt voor de SOLL-oplossingen op het volgende tabblad.",
+            pill=f"Piekmaand IST: {ist_p}",
         )
 
         ui.render_stat_strip(
             [
                 (
-                    "Teak inkoopvoordeel L0 (W4 OF-2611-29)",
-                    f"+€ {fmt_nl(res['teak_besparing_jr']/1000, 1)}k / jr",
-                    f"{fmt_nl(res['teak_planken_now'],0)} pl./jr · plankkosten €{fmt_nl(res['l0_plankkosten_jr']/1000,1)}k + vaste/afschr. €{fmt_nl(res['l0_vaste_afschr_jr']/1000,1)}k",
-                ),
-                (
-                    "Extra personeelskosten (L3 + L1)",
-                    f"−€ {fmt_nl(res['extra_personeelskosten_jaar']/1000, 1)}k / jr",
-                    f"L3: +{extra_fte:.1f} FTE (€{fmt_nl(res['l3_wg_fte_eur'],0)}/mnd · vaste/afschr. L0 al in OF-2611-29)",
-                ),
-                (
-                    "Netto marge-effect SOLL",
-                    f"{fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k / jr",
-                    f"Marge: {fmt_nl(res['ist_marge_pct'], 1)}% (IST) → {fmt_nl(res['soll_marge_pct'], 1)}% (SOLL)",
+                    "1 · Ziekte op L3 (Afwerking)",
+                    "58,6% ziek (860 u/jr)",
+                    "Tegenover 37% CBS industriegemiddelde · 0 u invallers op L3",
                     "",
-                    "danger" if res["netto_marge_delta_jr"] < 0 else "",
+                    "danger",
                 ),
                 (
-                    "Oppervlak L0 Plankenzagerij",
-                    f"{res['l0_m2']:.0f} m² (1,5× L1)",
-                    f"L1 Zagerij = {res['l1_m2']:.0f} m² · plankmaat 200 × 20 × 26",
+                    "2 · Teak-inkoopprijs te hoog",
+                    "€ 81,66 / plank (+42%)",
+                    "Huidige leverancier € 261,3k/jr vs. € 203,8k/jr (OF-2611-29) → € 57,5k/jr lek",
+                    "",
+                    "warn",
+                ),
+                (
+                    f"3a · Ondercapaciteit L3 ({ist_p})",
+                    f"{fmt_nl(afw_bez_i, 1)}% bezetting",
+                    f"{w5v.fmt_dagen_uren(afw_wacht_i/8.0)} wachten · Partij-doorlooptijd: {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}",
+                    "",
+                    _pct_tone(afw_bez_i),
+                ),
+                (
+                    f"3b · Te laat & Vloertekort ({ist_p})",
+                    f"{fmt_nl(100.0 - params_cur.ko_op_tijd_pct, 1)}% te laat geleverd",
+                    f"Volste vak IST: {ist_volste['Vak']} ({ist_volste['Piek_vulling_pct']:.0f}%)",
+                    "",
+                    _pct_tone(float(ist_volste["Piek_vulling_pct"])),
                 ),
             ]
         )
 
-        svg_fc = w6v.build_soll_flowchart_svg(res, sc)
-        st.markdown(svg_fc, unsafe_allow_html=True)
+        # Drie probleemblokken met directe bewijzen
+        ui.render_pull_quote(
+            "Probleem 1 · Uitval & ziekte op L3 Afwerking (58,6% ziekte vs. 37% CBS industrienorm)",
+            "Waar L1 (34%), L2 (18%) en L4 (32%) onder de 37% CBS-norm blijven, bestaat bijna 60% van de afwezigheid op L3 uit ziekte (860 u) zonder invallers.",
+            "Verklaring uit de theorie: hoge werkdruk (116,7% piek), fysieke belasting (schuren/lakken), mentale belasting en werkomgeving.",
+            border_color=ui.PASTEL_ROSE,
+        )
+        p_c1, p_c2 = st.columns(2, gap="medium")
+        with p_c1:
+            ui.render_plotly(w4v.build_sickness_vs_vacation_ratio_plotly(cap_w4["stations"]), key="w6_p1_cbs")
+        with p_c2:
+            ui.render_plotly(w4v.build_offerte_tco_plotly(ink_w4["tco_df"], focus_teak=True), key="w6_p2_teak")
+
+        ui.render_pull_quote(
+            "Probleem 2 & 3 · Teak-margelek (€ 57,5k/jr) + Ondercapaciteit & krappe vloervakken",
+            f"Door ondercapaciteit op L3 ({fmt_nl(afw_bez_i, 1)}% in {ist_p}) en krappe wachtrijvakken loopt de doorlooptijd op tot {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])}, waardoor orders > 5 werkdagen te laat komen.",
+            "Op het volgende tabblad zie je hoe extra capaciteit (+1 FTE op L3 + vooruit plannen), eigen plankenzagerij L0 (OF-2611-29) en opgeschaalde vakken/rollerbanen dit oplossen.",
+            border_color=ui.PASTEL_BLUE_DARK,
+        )
+        p_c3, p_c4 = st.columns([5.6, 4.4], gap="medium")
+        with p_c3:
+            ui.render_plotly(w5v.build_jaarkaart_bezetting_plotly(ist_m, growth_pct=growth_pct), key="w6_p3_jk")
+        with p_c4:
+            ui.render_plotly(w5v.build_route_leadtime_plotly(route_i, log_scale=True), key="w6_p3_rt")
 
     # ==================================================================
-    # SUB-TAB 2 · IN CIJFERS (SOLL · SPIEGELT W5 TAB 2)
+    # SUB-TAB 2 · UITBREIDING PRODUCTIECAPACITEIT + OPSTARTEN EIGEN HOUTZAGERIJ
     # ==================================================================
-    elif active_sub == "2 · In cijfers (SOLL)":
+    elif active_sub == "2 · Uitbreiding productiecapaciteit + eigen houtzagerij":
         st_soll = soll_m[(soll_m["Periode"] == soll_p) & (soll_m["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
         st_ist = ist_m[(ist_m["Periode"] == ist_p) & (ist_m["Station"] != "Zagerij L1 (personeel totaal)")].set_index("Station")
-
         afw_bez_s = float(st_soll.loc["Afwerking", "Bezetting_pct"])
         afw_bez_i = float(st_ist.loc["Afwerking", "Bezetting_pct"])
         afw_ben = float(st_soll.loc["Afwerking", "Benodigd_u"])
@@ -344,121 +378,62 @@ def render_week6_view() -> None:
         route_s = res["soll_route_piek"]
         route_i = res["ist_route_piek"]
 
-        ui.render_paac_header(
-            f"Onderdeel 2 · De SOLL-Twin in Cijfers (piekmaand {soll_p} · {growth_pct:+.1f}% groei)",
-            f"Knelpunt Afwerking (L3) daalt van {fmt_nl(afw_bez_i, 1)}% (IST {ist_p}) naar {fmt_nl(afw_bez_s, 1)}% (SOLL {soll_p}); partij-doorlooptijd zakt naar {w5v.fmt_dagen_uren(route_s['totaal_werkdagen'])}",
-            "Inclusief nieuwe afdeling L0 Plankenzagerij, extra FTE-compensatie via 1/(1−u), medewerkersonderzoek + capaciteitsopvang op L3 en vooruit plannen.",
-            pill=f"Marge: {fmt_nl(res['ist_marge_pct'],1)}% → {fmt_nl(res['soll_marge_pct'],1)}%",
-        )
-
-        ui.render_stat_strip(
-            [
-                (
-                    f"Knelpunt L3 · {soll_p} (SOLL)",
-                    f"{fmt_nl(afw_bez_s, 1)}%",
-                    f"IST {ist_p}: {fmt_nl(afw_bez_i, 1)}% · {fmt_nl(afw_ben,0)} / {fmt_nl(afw_bes,0)} u (uitval L3 was {fmt_nl(res['l3_uitval_pct'],1)}% → +{fmt_nl(res['l3_compensatie_pct'],1)}% comp.)",
-                    "",
-                    _pct_tone(afw_bez_s),
-                ),
-                (
-                    "L0 Plankenzagerij & L1 CNC",
-                    f"L0 {fmt_nl(st_soll.loc['L0 Plankenzagerij', 'Bezetting_pct'], 1)}% · CNC {fmt_nl(st_soll.loc['CNC-frees', 'Bezetting_pct'], 1)}%"
-                    if "L0 Plankenzagerij" in st_soll.index
-                    else f"CNC {fmt_nl(st_soll.loc['CNC-frees', 'Bezetting_pct'], 1)}%",
-                    f"Afkort {fmt_nl(st_soll.loc['Afkortzaag','Bezetting_pct'],1)}% · Formaat {fmt_nl(st_soll.loc['Formaatzaag','Bezetting_pct'],1)}%",
-                ),
-                (
-                    f"Wachten vóór L3 · {soll_p}",
-                    w5v.fmt_dagen_uren(afw_wacht / 8.0),
-                    f"{fmt_nl(afw_wacht, 1)} werkuren stilstand (IST: {w5v.fmt_dagen_uren(float(st_ist.loc['Afwerking','Wachten_werk_u'])/8.0)})",
-                ),
-                (
-                    f"Partij-doorlooptijd · {soll_p}",
-                    w5v.fmt_dagen_uren(route_s["totaal_werkdagen"]),
-                    f"IST was {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])} · incl. {w5v.fmt_dagen_uren(route_s['onbemand_24_7_dagen'], 24.0, 'dag', 'dagen')} 24/7 drogen",
-                ),
-                (
-                    "Netto marge-effect SOLL (W4 OF-2611-29)",
-                    f"{fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k / jr",
-                    f"OEE L3: {fmt_nl(oee_soll, 1)}% · Teak +€{fmt_nl(res['teak_besparing_jr']/1000,1)}k (incl. vaste/afschr. €{fmt_nl(res['l0_vaste_afschr_jr']/1000,1)}k) − L3-loon €{fmt_nl(res['extra_personeelskosten_jaar']/1000,1)}k",
-                ),
-            ]
-        )
-
-        ctrl1, ctrl2 = st.columns([5.6, 4.4], gap="medium", vertical_alignment="bottom")
-        with ctrl2:
-            use_log_w6 = st.toggle("Logaritmische schaal (y-as)", value=True, key="w6_rt_log_scale")
-
-        c1, c2 = st.columns([5.6, 4.4], gap="medium")
-        with c1:
-            ui.render_plotly(w6v.build_soll_jaarkaart_plotly(soll_m, growth_pct=growth_pct), key="w6_jk_plot")
-        with c2:
-            fig_rt = w5v.build_route_leadtime_plotly(route_s, log_scale=use_log_w6)
-            if use_log_w6:
-                fig_rt.update_yaxes(type="log", dtick=1, minor=dict(ticks="", showgrid=False), title_text="Werkdagen in proces (log-schaal)")
-            ui.render_plotly(fig_rt, key="w6_rt_plot")
-
-        c3, c4 = st.columns(2, gap="medium")
-        with c3:
-            ui.render_plotly(w6v.build_ist_vs_soll_l3_plotly(ist_m, soll_m, growth_pct), key="w6_l3_plot")
-        with c4:
-            ui.render_plotly(w6v.build_ist_vs_soll_stations_plotly(ist_m, soll_m, ist_p, soll_p), key="w6_st_plot")
-
-        # Ziekte vs Vakantie (incl. 37% CBS norm) + Advies Medewerkersonderzoek L3
-        ds5_cur, _ = _cached_w6_bundle()
-        cap_w4 = w4a.compute_capaciteit_analysis(ds5_cur.w4)
-        z1, z2 = st.columns([5.6, 4.4], gap="medium", vertical_alignment="center")
-        with z1:
-            ui.render_plotly(w4v.build_sickness_vs_vacation_ratio_plotly(cap_w4["stations"]), key="w6_cbs_plot")
-        with z2:
-            ui.render_pull_quote(
-                "Advies L3 · Medewerkersonderzoek (geen aangenomen % reductie)",
-                f"Alleen Afwerking (L3) zit met {fmt_nl(res['l3_ziek_pct'] / max(0.1, res['l3_uitval_pct']) * 100.0, 0)}% ziekte-aandeel (860 u) ruim boven het CBS-industriegemiddelde van 37%.",
-                "We doen géén ongefundeerde aanname voor ziektedaling: eerst vangen we het uitvaltekort vast op met +1,0 FTE (via 1/(1−u)), en tegelijk adviseren we een gericht medewerkersonderzoek op L3 naar werkdruk, ergonomie en werkomgeving.",
-                border_color=ui.PASTEL_ROSE,
-            )
-
-        if vooruit:
-            lv = res["level_info"]
-            with st.expander(
-                f"Vooruit plannen: {fmt_nl(lv['tafels_vooruit_totaal'], 0)} tafels naar dalmaanden verschoven (max {fmt_nl(res['extra_voorraad_m2'], 1)} m² extra opslag)",
-                expanded=False,
-            ):
-                if lv["shifts"]:
-                    ui.render_clean_table(
-                        [
-                            {"Van_maand": s["Van_maand"], "Voor_piek": s["Voor_piek"], "Uren": fmt_nl(s["Uren_verschoven"], 1), "Tafels": fmt_nl(s["Tafels_vooruit"], 0)}
-                            for s in lv["shifts"]
-                        ],
-                        [("Van_maand", "Produceren in"), ("Voor_piek", "Voor piekmaand"), ("Uren", "L3 uren"), ("Tafels", "Tafels")],
-                    )
-
-    # ==================================================================
-    # SUB-TAB 3 · IN DE RUIMTE (SOLL + GEARCEERDE L0 + W×H AANPASSEN)
-    # ==================================================================
-    elif active_sub == "3 · In de ruimte (SOLL + L0)":
         sp_soll = res["soll_spatial"]
         vak_df = sp_soll["vak_df"]
-        vak_by_id = vak_df.set_index("id")
         tot_nodig_m2 = float(vak_df["Piekdag_nodig_m2"].sum())
         tot_cap_m2 = float(vak_df["Vak_cap_m2"].sum())
         tot_pct = 100.0 * tot_nodig_m2 / max(1.0, tot_cap_m2)
         ruimte_diff_m2 = tot_nodig_m2 - tot_cap_m2
 
         ui.render_paac_header(
-            "Onderdeel 3 · De SOLL-Plattegrond Opzet 3 (gearceerde L0 Plankenzagerij · handmatig W×H aanpassen)",
-            f"L0 Plankenzagerij = {res['l0_m2']:.0f} m² (1,5× L1 Zagerij {res['l1_m2']:.0f} m²) · {sp_soll['n_rollerbanen']} rollerbanen (≤3m) · {sp_soll['tot_partij_meters']:.0f} m route",
-            "",
-            pill=f"Marge: {fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k/jr",
+            "Oplossingen (SOLL) · Uitbreiding productiecapaciteit + opstarten eigen houtzagerij",
+            f"L3 daalt van {fmt_nl(afw_bez_i, 1)}% naar {fmt_nl(afw_bez_s, 1)}% · Eigen L0 Plankenzagerij ({res['l0_m2']:.0f} m², gearceerd) geeft {fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k/jr netto margewinst",
+            "Inclusief: 1) +1,0 FTE op L3 (via 1/(1−u)) + vooruit plannen + MTO, 2) Gearceerde L0 Plankenzagerij (W4 OF-2611-29 · plank 200×20×26), 3) Opzet 3-uitbreiding met handmatige B×H & +tekort%-schaling.",
+            pill=f"Marge: {fmt_nl(res['ist_marge_pct'],1)}% → {fmt_nl(res['soll_marge_pct'],1)}%",
         )
 
-        # Rij 1: Overzicht over volledige breedte (route, totaal nodig, toename nodig, marge)
+        # Rij 1: Capaciteit, Marge & Doorlooptijd
+        ui.render_stat_strip(
+            [
+                (
+                    f"Knelpunt L3 (IST {ist_p} → SOLL {soll_p})",
+                    f"{fmt_nl(afw_bez_i, 1)}% → {fmt_nl(afw_bez_s, 1)}%",
+                    f"OEE L3: {fmt_nl(oee_soll, 1)}% · {fmt_nl(afw_ben,0)} / {fmt_nl(afw_bes,0)} u (+{extra_fte:.1f} FTE)",
+                    "",
+                    _pct_tone(afw_bez_s),
+                ),
+                (
+                    "Teak inkoopvoordeel L0 (W4 OF-2611-29)",
+                    f"+€ {fmt_nl(res['teak_besparing_jr']/1000, 1)}k / jr",
+                    f"{fmt_nl(res['teak_planken_now'],0)} pl. · plank €{fmt_nl(res['l0_plankkosten_jr']/1000,1)}k + vaste/afschr. €{fmt_nl(res['l0_vaste_afschr_jr']/1000,1)}k",
+                ),
+                (
+                    "Extra personeelskosten (L3 + L1)",
+                    f"−€ {fmt_nl(res['extra_personeelskosten_jaar']/1000, 1)}k / jr",
+                    f"L3: +{extra_fte:.1f} FTE (€{fmt_nl(res['l3_wg_fte_eur'],0)}/mnd · vaste/afschr. L0 in OF-2611-29)",
+                ),
+                (
+                    "Netto marge-effect SOLL",
+                    f"{fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k / jr",
+                    f"Marge: {fmt_nl(res['ist_marge_pct'], 1)}% → {fmt_nl(res['soll_marge_pct'], 1)}% (Teak L0 − extra loon)",
+                    "",
+                    "danger" if res["netto_marge_delta_jr"] < 0 else "",
+                ),
+                (
+                    f"Partij-doorlooptijd (IST → SOLL {soll_p})",
+                    w5v.fmt_dagen_uren(route_s["totaal_werkdagen"]),
+                    f"IST was {w5v.fmt_dagen_uren(route_i['totaal_werkdagen'])} · wachten vóór L3: {w5v.fmt_dagen_uren(afw_wacht/8.0)}",
+                ),
+            ]
+        )
+
+        # Rij 2: Ruimte & Route KPI's
         ui.render_stat_strip(
             [
                 (
                     "Afgelegde route (SOLL vs IST)",
                     f"{sp_soll['tot_partij_meters']:.0f} m (IST {res['ist_spatial']['tot_partij_meters']:.0f} m)",
-                    f"{sp_soll['n_rollerbanen']} actieve rollerbanen (≤ 3 m)",
+                    f"{sp_soll['n_rollerbanen']} rollerbanen (≤ 3 m) · L0 = {res['l0_m2']:.0f} m² (1,5× L1)",
                 ),
                 (
                     f"Totaal benodigde wachtruimte ({ist_p})",
@@ -474,15 +449,10 @@ def render_week6_view() -> None:
                     "",
                     _pct_tone(tot_pct),
                 ),
-                (
-                    "Marge-impact SOLL (incl. L0 OF-2611-29)",
-                    f"{fmt_nl(res['soll_marge_pct'], 1)}% ({fmt_nl_signed(res['netto_marge_delta_jr']/1000, 1)}k/jr)",
-                    f"Teak +€{fmt_nl(res['teak_besparing_jr']/1000,1)}k (incl. €{fmt_nl(res['l0_vaste_afschr_jr']/1000,1)}k vaste/afschr.) − L3-loon €{fmt_nl(res['extra_personeelskosten_jaar']/1000,1)}k",
-                ),
             ]
         )
 
-        # Rij 2: Alle vakken naast elkaar (80-110% oranje, >110% rood)
+        # Rij 3: Compact alle vakken (80-110% oranje, >110% rood)
         ui.render_stat_strip(
             [
                 (
@@ -501,7 +471,7 @@ def render_week6_view() -> None:
             for w_msg in res["soll_layout_warnings"]:
                 ui.render_pull_quote("Ruimtelijke overlap / waarschuwing", w_msg, "Pas positie of breedte/hoogte rechts aan.", border_color=ui.CRIMSON)
 
-        # Verwerk klikselectie vanuit plattegrond vóór selectbox
+        # Interactieve SOLL-Plattegrond uitbreiding + handmatige B × H bewerking
         pending_w6_pick = st.session_state.pop("w6_pending_sel_item", None)
         if pending_w6_pick:
             st.session_state["w6_sel_item"] = pending_w6_pick
@@ -534,7 +504,6 @@ def render_week6_view() -> None:
             new_x = cx1.number_input("X linksonder (m)", min_value=0.0, max_value=float(w5ly.HALL_W - sel_it.w), value=float(sel_it.x), step=1.0, key=f"w6_x_{sel_id}_{sel_it.x}_{sel_it.w}")
             new_y = cx2.number_input("Y linksonder (m)", min_value=0.0, max_value=float(w5ly.HALL_H - sel_it.h), value=float(sel_it.y), step=1.0, key=f"w6_y_{sel_id}_{sel_it.y}_{sel_it.h}")
 
-            # Handmatig Breedte (m) en Hoogte (m) aanpassen voor ELKE afdeling / machine / vak!
             cw1, cw2 = st.columns(2)
             new_w = cw1.number_input("Breedte (m)", min_value=1.0, max_value=40.0, value=float(sel_it.w), step=1.0, key=f"w6_w_{sel_id}_{sel_it.w}")
             new_h = cw2.number_input("Hoogte (m)", min_value=1.0, max_value=30.0, value=float(sel_it.h), step=1.0, key=f"w6_h_{sel_id}_{sel_it.h}")
@@ -605,6 +574,26 @@ def render_week6_view() -> None:
             except Exception:
                 pass
 
+        # Bijbehorende SOLL-plots: Jaarkaart + Doorlooptijd, IST vs SOLL L3/Stations, Vakken + Vergrotingstabel
+        ctrl1, ctrl2 = st.columns([5.6, 4.4], gap="medium", vertical_alignment="bottom")
+        with ctrl2:
+            use_log_w6 = st.toggle("Logaritmische schaal (y-as)", value=True, key="w6_rt_log_scale")
+
+        c1, c2 = st.columns([5.6, 4.4], gap="medium")
+        with c1:
+            ui.render_plotly(w6v.build_soll_jaarkaart_plotly(soll_m, growth_pct=growth_pct), key="w6_jk_plot")
+        with c2:
+            fig_rt = w5v.build_route_leadtime_plotly(route_s, log_scale=use_log_w6)
+            if use_log_w6:
+                fig_rt.update_yaxes(type="log", dtick=1, minor=dict(ticks="", showgrid=False), title_text="Werkdagen in proces (log-schaal)")
+            ui.render_plotly(fig_rt, key="w6_rt_plot")
+
+        c3, c4 = st.columns(2, gap="medium")
+        with c3:
+            ui.render_plotly(w6v.build_ist_vs_soll_l3_plotly(ist_m, soll_m, growth_pct), key="w6_l3_plot")
+        with c4:
+            ui.render_plotly(w6v.build_ist_vs_soll_stations_plotly(ist_m, soll_m, ist_p, soll_p), key="w6_st_plot")
+
         c_bot1, c_bot2 = st.columns([5.6, 4.4], gap="medium")
         with c_bot1:
             ui.render_plotly(w5v.build_vak_capacity_plotly(vak_df, growth_pct=growth_pct), key="w6_vak_hist")
@@ -631,8 +620,11 @@ def render_week6_view() -> None:
                 ],
             )
 
+        with st.expander("SOLL-Flowchart (incl. gearceerde L0 Plankenzagerij · plank 200×20×26)", expanded=False):
+            st.markdown(w6v.build_soll_flowchart_svg(res, sc), unsafe_allow_html=True)
+
     # ==================================================================
-    # SUB-TAB 4 · VERKOOPKAART & LEVERTIJD (REGIO · BEWAARD VOOR LATER)
+    # SUB-TAB 3 · VERKOOPKAART & LEVERTIJD (REGIO · BEWAARD VOOR LATER)
     # ==================================================================
     else:
         ui.render_paac_header(
