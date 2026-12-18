@@ -428,6 +428,73 @@ def _manhattan_dist(p1: Tuple[float, float], p2: Tuple[float, float]) -> float:
     return abs(p2[0] - p1[0]) + abs(p2[1] - p1[1])
 
 
+def _polyline_dist(pts: List[Tuple[float, float]]) -> float:
+    """Totale orthogonale/euclidische lengte van een route langs meerdere tussenpunten."""
+    tot = 0.0
+    for idx in range(len(pts) - 1):
+        x1, y1 = pts[idx]
+        x2, y2 = pts[idx + 1]
+        tot += math.hypot(x2 - x1, y2 - y1)
+    return tot
+
+
+def _build_leg_geometry(
+    src_id: str,
+    dst_id: str,
+    p_out: Tuple[float, float],
+    p_in: Tuple[float, float],
+    item_map: Dict[str, FloorItem],
+) -> Tuple[List[float], List[float], Tuple[float, float], float, Optional[Tuple[float, float, str]]]:
+    """Geef (path_x, path_y, label_xy, dist_m, arrow_hint) voor een route-segment zonder machines te doorkruisen."""
+    if src_id == "l0_afwerking" and dst_id == "houtopslag" and "l0_afwerking" in item_map and "houtopslag" in item_map:
+        l0_items = [item_map[k] for k in ("l0_ontschorsen", "l0_sorteren", "l0_zagen_schuren", "l0_afwerking") if k in item_map]
+        dst_it = item_map["houtopslag"]
+        l0_bottom = min(it.y for it in l0_items)
+        dst_top = dst_it.y + dst_it.h
+        if l0_bottom > dst_top + 0.5:
+            aisle_y = (l0_bottom + dst_top) / 2.0
+            exit_x = p_out[0] + 1.0 if item_map[src_id].orient == "LR" else p_out[0]
+            exit_x = min(HALL_W - 0.5, max(0.5, exit_x))
+            enter_x = dst_it.x + dst_it.w / 2.0
+            pts = [
+                (p_out[0], p_out[1]),
+                (exit_x, p_out[1]),
+                (exit_x, aisle_y),
+                (enter_x, aisle_y),
+                (enter_x, dst_top),
+            ]
+            lbl_xy = ((exit_x + enter_x) / 2.0, aisle_y)
+            return [p[0] for p in pts], [p[1] for p in pts], lbl_xy, _polyline_dist(pts), (enter_x, dst_top + 0.25, "▼")
+
+    x1, y1 = p_out
+    x2, y2 = p_in
+    pts = [(x1, y1), (x2, y1), (x2, y2)]
+    lbl_xy = ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+    arrow_hint = None
+    if src_id == "__dock_in_teak__":
+        lbl_xy = ((x1 + x2) / 2.0, y1 + 1.8)
+        arrow_hint = (x2 - 0.15, y2, "►")
+    elif src_id == "__dock_in_main__":
+        lbl_xy = (x1 + 1.6, y1 - 1.5)
+        arrow_hint = (x2 - 0.15, y2, "►")
+    return [p[0] for p in pts], [p[1] for p in pts], lbl_xy, _manhattan_dist(p_out, p_in), arrow_hint
+
+
+def _get_teak_share(ds: Week5Dataset) -> float:
+    """Bepaal exacte aandeel Teak-tafels op L1 voor verdeling over de 2 aanvoerstromen."""
+    prod = ds.w4.productie
+    if prod.empty:
+        return 0.2107
+    l1 = prod[prod["ProductielijnID"] == "L1"].merge(
+        ds.w4.artikelen[["StockCode", "Materiaal"]], on="StockCode", how="left"
+    )
+    if l1.empty:
+        return 0.2107
+    tot = float(l1["Aantal_goed"].sum())
+    teak = float(l1[l1["Materiaal"] == "Teak"]["Aantal_goed"].sum())
+    return (teak / tot) if tot > 0 else 0.2107
+
+
 def evaluate_spatial_twin(
     ds: Week5Dataset,
     params: TwinParameters,
@@ -548,20 +615,35 @@ def evaluate_spatial_twin(
     n_rollerbanen = 0
     n_heftruck_stappen = 0
 
-    flow_seq = list(PARTIJ_FLOW_SEQUENCE)
-    if "l0_ontschorsen" in item_map and "l0_sorteren" in item_map and "l0_zagen_schuren" in item_map and "l0_afwerking" in item_map:
-        flow_seq = [
-            ("__dock_in__", "l0_ontschorsen", True),
-            ("l0_ontschorsen", "l0_sorteren", True),
-            ("l0_sorteren", "l0_zagen_schuren", True),
-            ("l0_zagen_schuren", "l0_afwerking", True),
-            ("l0_afwerking", "houtopslag", True),
-        ] + flow_seq[1:]
+    has_l0 = all(k in item_map for k in ("l0_ontschorsen", "l0_sorteren", "l0_zagen_schuren", "l0_afwerking"))
+    if has_l0:
+        teak_w = _get_teak_share(ds)
+        en_w = max(0.0, 1.0 - teak_w)
+        flow_specs: List[Tuple[str, str, bool, str, float]] = [
+            # Stroom 1: Teak stammen -> L0 Plankenzagerij -> L1 Houtopslag
+            ("__dock_in_teak__", "l0_ontschorsen", True, "Teak (L0)", teak_w),
+            ("l0_ontschorsen", "l0_sorteren", True, "Teak (L0)", teak_w),
+            ("l0_sorteren", "l0_zagen_schuren", True, "Teak (L0)", teak_w),
+            ("l0_zagen_schuren", "l0_afwerking", True, "Teak (L0)", teak_w),
+            ("l0_afwerking", "houtopslag", False, "Teak (L0 → L1)", teak_w),
+            # Stroom 2: Eiken & Noten planken rechtstreeks vanaf Laaddock naar L1 Houtopslag
+            ("__dock_in_main__", "houtopslag", False, "Eiken/Noten (direct)", en_w),
+        ] + [(s, d, rb, "Alle tafels (L1–L4)", 1.0) for s, d, rb in PARTIJ_FLOW_SEQUENCE[1:]]
+    else:
+        flow_specs = [(s, d, rb, "Alle tafels", 1.0) for s, d, rb in PARTIJ_FLOW_SEQUENCE]
 
-    for src_id, dst_id, allow_rb in flow_seq:
+    for src_id, dst_id, allow_rb, stream_lbl, stream_weight in flow_specs:
         if src_id == "__dock_in__":
             p_out = DOCK_IN_POINT
             src_naam = "Laaddock (hout in)"
+        elif src_id == "__dock_in_teak__":
+            ont = item_map["l0_ontschorsen"]
+            p_out = (0.2, ont.y + ont.h / 2.0)
+            src_naam = "Laaddock (Teak stammen)"
+        elif src_id == "__dock_in_main__":
+            ho = item_map["houtopslag"]
+            p_out = (0.2, ho.y + ho.h / 2.0)
+            src_naam = "Laaddock (Eiken & Noten)"
         else:
             _, p_out = get_in_out_points(item_map[src_id])
             src_naam = item_map[src_id].naam
@@ -573,9 +655,9 @@ def evaluate_spatial_twin(
             p_in, _ = get_in_out_points(item_map[dst_id])
             dst_naam = item_map[dst_id].naam
 
-        dist_m = _manhattan_dist(p_out, p_in)
+        path_x, path_y, lbl_xy, dist_m, arrow_hint = _build_leg_geometry(src_id, dst_id, p_out, p_in, item_map)
         is_rb = bool(allow_rb and dist_m <= rb_max + 1e-6)
-        tot_partij_meters += dist_m
+        tot_partij_meters += dist_m * stream_weight
 
         if is_rb:
             middel = "Rollerbaan (<= 3 m)"
@@ -585,16 +667,24 @@ def evaluate_spatial_twin(
             middel = "Heftruck"
             # Heen (met pallet) + leeg terug = 2 * dist_m / 60 + laden/lossen (2,0) + zoeken (1,5)
             rit_min = load_unload + search_min + (2.0 * dist_m / max(1.0, speed))
-            heftruck_meters_per_pallet += dist_m
-            heftruck_min_per_pallet_keten += rit_min
-            n_heftruck_stappen += 1
+            heftruck_meters_per_pallet += dist_m * stream_weight
+            heftruck_min_per_pallet_keten += rit_min * stream_weight
+            n_heftruck_stappen += stream_weight
 
         legs.append(
             {
+                "src_id": src_id,
+                "dst_id": dst_id,
+                "Stroom": stream_lbl,
+                "Gewicht": stream_weight,
                 "Van": src_naam,
                 "Naar": dst_naam,
                 "p_out": p_out,
                 "p_in": p_in,
+                "path_x": path_x,
+                "path_y": path_y,
+                "label_xy": lbl_xy,
+                "arrow_hint": arrow_hint,
                 "Meters_UIT_naar_IN": dist_m,
                 "Middel": middel,
                 "Is_rollerbaan": is_rb,
@@ -610,24 +700,25 @@ def evaluate_spatial_twin(
     beschikbare_heftruck_uren = workdays * tp.get("heftruck_uren_per_dag", 9.0) * tp.get("heftrucks", 1.0)
     heftruck_bezetting_pct = 100.0 * tot_heftruck_uren_mnd / max(1.0, beschikbare_heftruck_uren)
 
+    def _leg_row(idx: int, lg: Dict[str, object]) -> Dict[str, object]:
+        row = {
+            "Stap": idx + 1,
+            "Van (UIT)": lg["Van"],
+            "Naar (IN)": lg["Naar"],
+            "Afstand (m)": round(float(lg["Meters_UIT_naar_IN"]), 1),
+            "Transportmiddel": lg["Middel"],
+            "Tijd / pallet (min)": round(float(lg["Minuten_per_pallet"]), 2),
+        }
+        if has_l0:
+            row["Stroom"] = str(lg["Stroom"])
+        return row
+
     return {
         "warnings": warnings,
         "vak_df": pd.DataFrame(vak_rows),
         "vak_status_map": vak_status_map,
         "legs": legs,
-        "legs_df": pd.DataFrame(
-            [
-                {
-                    "Stap": idx + 1,
-                    "Van (UIT)": lg["Van"],
-                    "Naar (IN)": lg["Naar"],
-                    "Afstand (m)": round(float(lg["Meters_UIT_naar_IN"]), 1),
-                    "Transportmiddel": lg["Middel"],
-                    "Tijd / pallet (min)": round(float(lg["Minuten_per_pallet"]), 2),
-                }
-                for idx, lg in enumerate(legs)
-            ]
-        ),
+        "legs_df": pd.DataFrame([_leg_row(idx, lg) for idx, lg in enumerate(legs)]),
         "tot_partij_meters": tot_partij_meters,
         "heftruck_meters_per_pallet": heftruck_meters_per_pallet,
         "n_rollerbanen": n_rollerbanen,
@@ -864,22 +955,43 @@ def build_floorplan_svg(
             if dist_m < 0.2:
                 continue
             is_rb = bool(lg["Is_rollerbaan"])
-            col = "#0F766E" if is_rb else "#2B4C8C"
-            dash = "" if is_rb else 'stroke-dasharray="4,3"'
-            marker = "url(#arr-rb)" if is_rb else "url(#arr-route)"
-            sw = 2.6 if is_rb else 1.55
+            stroom = str(lg.get("Stroom", ""))
+            if stroom == "Eiken/Noten (direct)":
+                col = "#D97706"
+                dash = ""
+                marker = "url(#arr-route)"
+                sw = 2.2
+            elif stroom.startswith("Teak"):
+                col = "#0F766E"
+                dash = "" if is_rb else 'stroke-dasharray="5,3"'
+                marker = "url(#arr-rb)"
+                sw = 2.5 if is_rb else 1.85
+            else:
+                col = "#0F766E" if is_rb else "#2B4C8C"
+                dash = "" if is_rb else 'stroke-dasharray="4,3"'
+                marker = "url(#arr-rb)" if is_rb else "url(#arr-route)"
+                sw = 2.6 if is_rb else 1.55
 
-            # L-vormig gangpad-segment via tusselpunt (x2, y1)
-            mx_p, my_p = sx(x2), sy(y1)
+            px_pts = lg.get("path_x", [x1, x2, x2])
+            py_pts = lg.get("path_y", [y1, y1, y2])
+            poly_pts = " ".join(f"{sx(px_i):.1f},{sy(py_i):.1f}" for px_i, py_i in zip(px_pts, py_pts))
             parts.append(
-                f'<polyline points="{sx(x1):.1f},{sy(y1):.1f} {mx_p:.1f},{my_p:.1f} {sx(x2):.1f},{sy(y2):.1f}" '
-                f'fill="none" stroke="{col}" stroke-width="{sw}" {dash} marker-end="{marker}" opacity="0.86"/>'
+                f'<polyline points="{poly_pts}" '
+                f'fill="none" stroke="{col}" stroke-width="{sw}" {dash} marker-end="{marker}" opacity="0.88"/>'
             )
-            lbl_txt = f"RB {dist_m:.0f}m" if is_rb else f"{dist_m:.0f}m"
-            lx_p = (sx(x1) + sx(x2)) / 2.0
-            ly_p = (sy(y1) + sy(y2)) / 2.0
+            if stroom == "Eiken/Noten (direct)":
+                lbl_txt = f"Eiken/Noten {dist_m:.0f}m"
+            elif stroom == "Teak (L0 → L1)":
+                lbl_txt = f"L0.4→L1 {dist_m:.0f}m"
+            elif stroom == "Teak (L0)" and str(lg.get("src_id", "")) == "__dock_in_teak__":
+                lbl_txt = "Teak"
+            else:
+                lbl_txt = f"RB {dist_m:.0f}m" if is_rb else f"{dist_m:.0f}m"
+            lx_m, ly_m = lg.get("label_xy", ((x1 + x2) / 2.0, (y1 + y2) / 2.0))
+            lx_p, ly_p = sx(lx_m), sy(ly_m)
+            box_w = max(28, len(lbl_txt) * 5.2 + 8)
             parts.append(
-                f'<rect x="{lx_p - 14:.1f}" y="{ly_p - 7:.1f}" width="28" height="12" rx="3" fill="#FFFFFF" stroke="{col}" stroke-width="0.8" opacity="0.92"/>'
+                f'<rect x="{lx_p - box_w / 2:.1f}" y="{ly_p - 7:.1f}" width="{box_w:.1f}" height="12" rx="3" fill="#FFFFFF" stroke="{col}" stroke-width="0.8" opacity="0.94"/>'
                 f'<text x="{lx_p:.1f}" y="{ly_p + 2:.1f}" font-size="7.3" font-weight="700" fill="{col}" text-anchor="middle">{_esc(lbl_txt)}</text>'
             )
 
@@ -1207,26 +1319,59 @@ def build_floorplan_plotly(
             if dist_m < 0.2:
                 continue
             is_rb = bool(lg["Is_rollerbaan"])
-            col = "#0F766E" if is_rb else "#2B4C8C"
+            stroom = str(lg.get("Stroom", ""))
+            if stroom == "Eiken/Noten (direct)":
+                col = "#D97706"
+                line_w = 2.4
+                line_dash = "solid"
+            elif stroom.startswith("Teak"):
+                col = "#0F766E"
+                line_w = 2.6 if is_rb else 2.1
+                line_dash = "solid" if is_rb else "dash"
+            else:
+                col = "#0F766E" if is_rb else "#2B4C8C"
+                line_w = 2.6 if is_rb else 1.5
+                line_dash = "solid" if is_rb else "dot"
+
+            px_pts = lg.get("path_x", [x1, x2, x2])
+            py_pts = lg.get("path_y", [y1, y1, y2])
             fig.add_trace(
                 go.Scatter(
-                    x=[x1, x2, x2],
-                    y=[y1, y1, y2],
+                    x=px_pts,
+                    y=py_pts,
                     mode="lines",
-                    line=dict(color=col, width=2.6 if is_rb else 1.5, dash="solid" if is_rb else "dot"),
+                    line=dict(color=col, width=line_w, dash=line_dash),
                     hoverinfo="skip",
                     showlegend=False,
                 )
             )
-            lbl_txt = f"RB {dist_m:.0f}m" if is_rb else f"{dist_m:.0f}m"
+            arrow_hint = lg.get("arrow_hint")
+            if arrow_hint:
+                ax, ay, achar = arrow_hint
+                fig.add_annotation(
+                    x=ax,
+                    y=ay,
+                    text=f"<b>{achar}</b>",
+                    showarrow=False,
+                    font=dict(size=11, color=col),
+                )
+            if stroom == "Eiken/Noten (direct)":
+                lbl_txt = f"Eiken/Noten {dist_m:.0f}m"
+            elif stroom == "Teak (L0 → L1)":
+                lbl_txt = f"Teak L0.4 → L1 ({dist_m:.0f}m)"
+            elif stroom == "Teak (L0)" and str(lg.get("src_id", "")) == "__dock_in_teak__":
+                lbl_txt = "Teak"
+            else:
+                lbl_txt = f"RB {dist_m:.0f}m" if is_rb else f"{dist_m:.0f}m"
+            lx_m, ly_m = lg.get("label_xy", ((x1 + x2) / 2.0, (y1 + y2) / 2.0))
             fig.add_annotation(
-                x=(x1 + x2) / 2.0,
-                y=(y1 + y2) / 2.0,
+                x=lx_m,
+                y=ly_m,
                 text=f"<b>{lbl_txt}</b>",
                 showarrow=False,
-                bgcolor="rgba(255,255,255,0.88)",
+                bgcolor="rgba(255,255,255,0.92)",
                 bordercolor=col,
-                borderwidth=0.7,
+                borderwidth=0.8,
                 font=dict(size=8.2, color=col),
             )
 

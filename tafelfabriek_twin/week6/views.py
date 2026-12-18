@@ -34,31 +34,35 @@ def build_soll_flowchart_svg(res: Dict[str, object], sc: object) -> str:
             return "-"
         return f"{fmt_nl(sub.loc[st_nm, 'Wachten_werk_u'], 1)}u wacht"
 
-    w, h = 1520, 490
+    w, h = 1560, 490
     svg = [
         f'<svg viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg" '
         f'style="width:100%;height:auto;background:#FCFBF8;border:1px solid #E2E8F0;border-radius:8px;">',
         "<defs>",
         '<marker id="arr-soll" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
         '<path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#475569"/></marker>',
+        '<marker id="arr-teak" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        '<path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/></marker>',
+        '<marker id="arr-en" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
+        '<path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#D97706"/></marker>',
         '<pattern id="fc-l0-hatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">'
         '<line x1="0" y1="0" x2="0" y2="8" stroke="#0F766E" stroke-width="1.6"/></pattern>',
         "</defs>",
     ]
 
-    # Gearceerde nieuwe afdeling L0 Plankenzagerij bovenaan (indien aan)
+    # Gearceerde nieuwe afdeling L0 Plankenzagerij bovenaan (alleen voor Teak)
     if getattr(sc, "zelf_teak_zagen", True):
         svg.append(
-            f'<rect x="24" y="18" width="1472" height="150" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.6" stroke-dasharray="6,3"/>'
-            f'<rect x="24" y="18" width="1472" height="150" rx="8" fill="url(#fc-l0-hatch)" opacity="0.14"/>'
-            f'<text x="40" y="42" font-size="13" font-weight="800" fill="#0F766E">'
-            f'NIEUWE AFDELING L0 · PLANKENZAGERIJ TEAK (GEARCEERD · 1,5× L1 = {res["l0_m2"]:.0f} m² · PLANK 200×20×26 · {_bez("L0 Plankenzagerij")})</text>'
+            f'<rect x="176" y="18" width="1360" height="150" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.6" stroke-dasharray="6,3"/>'
+            f'<rect x="176" y="18" width="1360" height="150" rx="8" fill="url(#fc-l0-hatch)" opacity="0.14"/>'
+            f'<text x="192" y="42" font-size="13" font-weight="800" fill="#0F766E">'
+            f'STROOM 1 · TEAK VIA NIEUWE L0 PLANKENZAGERIJ (GEARCEERD · 1,5× L1 = {res["l0_m2"]:.0f} m² · PLANK 200×20×26 · {_bez("L0 Plankenzagerij")})</text>'
         )
         l0_steps = [
-            (40, 58, 285, 92, "L0.1 · Ontschorsen", "Direct aan buitenmuur / dock", "Boomstam → ontschorst (zie foto)"),
-            (375, 58, 305, 92, "L0.2 · Sorteren op diameter", "Buffer om omstellen te voorkomen", "Plankmaat 200 × 20 × 26 cm"),
-            (730, 58, 295, 92, "L0.3 · Zagen & Schuren", "Planken op dikte & breedte", "Vóór-zagen uit stam voor Teak"),
-            (1075, 58, 295, 92, "L0.4 · Afwerking (L0)", "Kwaliteitscheck planken", f"Bespaart € {fmt_nl(res['teak_besparing_jr']/1000, 1)}k/jr inkoop"),
+            (192, 58, 295, 92, "L0.1 · Ontschorsen", "Alleen Teak-stammen", "Direct aan laaddock/gevel"),
+            (520, 58, 305, 92, "L0.2 · Sorteren op diameter", "Buffer om omstellen te voorkomen", "Plankmaat 200 × 20 × 26 cm"),
+            (858, 58, 295, 92, "L0.3 · Zagen & Schuren", "Planken op dikte & breedte", "Vóór-zagen uit stam voor Teak"),
+            (1186, 58, 295, 92, "L0.4 · Afwerking (L0)", "Afgewerkte Teak-planken", f"Bespaart € {fmt_nl(res['teak_besparing_jr']/1000, 1)}k/jr inkoop"),
         ]
         for idx, (bx, by, bw, bh, title, sub1, sub2) in enumerate(l0_steps):
             svg.append(
@@ -70,32 +74,50 @@ def build_soll_flowchart_svg(res: Dict[str, object], sc: object) -> str:
             )
             if idx < len(l0_steps) - 1:
                 nx = l0_steps[idx + 1][0]
-                svg.append(f'<line x1="{bx+bw}" y1="{by+bh/2}" x2="{nx-4}" y2="{by+bh/2}" stroke="#0F766E" stroke-width="2.2" marker-end="url(#arr-soll)"/>')
+                svg.append(f'<line x1="{bx+bw}" y1="{by+bh/2}" x2="{nx-4}" y2="{by+bh/2}" stroke="#0F766E" stroke-width="2.2" marker-end="url(#arr-teak)"/>')
 
-        # Pijl van L0.4 naar L1 Houtopslag/Zagerij beneden
+        # Pijl van Laaddock omhoog naar L0.1 (Stroom 1: alleen Teak)
         svg.append(
-            f'<polyline points="1370,104 1435,104 1435,192 98,192 98,214" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-dasharray="5,3" marker-end="url(#arr-soll)"/>'
+            '<polyline points="84,224 84,104 186,104" fill="none" stroke="#0F766E" stroke-width="2.4" marker-end="url(#arr-teak)"/>'
+            '<rect x="26" y="138" width="116" height="32" rx="4" fill="#ECFDF5" stroke="#0F766E" stroke-width="1"/>'
+            '<text x="84" y="152" font-size="10" font-weight="800" fill="#0F766E" text-anchor="middle">Stroom 1: Teak</text>'
+            '<text x="84" y="164" font-size="9.5" font-weight="600" fill="#0F766E" text-anchor="middle">(stam → L0.1)</text>'
+        )
+        # Pijl van L0.4 Afwerking (L0) naar L1 Houtopslag beneden
+        svg.append(
+            '<polyline points="1481,104 1516,104 1516,192 248,192 248,218" fill="none" stroke="#0F766E" stroke-width="2.4" stroke-dasharray="6,3" marker-end="url(#arr-teak)"/>'
+            '<rect x="640" y="181" width="210" height="20" rx="4" fill="#ECFDF5" stroke="#0F766E" stroke-width="0.9"/>'
+            '<text x="745" y="195" font-size="10" font-weight="700" fill="#0F766E" text-anchor="middle">L0.4 Afwerking → L1 Houtopslag</text>'
         )
     else:
         svg.append(
-            '<rect x="24" y="24" width="1472" height="60" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-dasharray="4,3"/>'
-            '<text x="760" y="59" font-size="13" font-weight="700" fill="#64748B" text-anchor="middle">'
-            'Eigen Plankenzagerij L0 staat UIT (Teak planken via dure leverancier)</text>'
+            '<rect x="176" y="24" width="1360" height="60" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-dasharray="4,3"/>'
+            '<text x="856" y="59" font-size="13" font-weight="700" fill="#64748B" text-anchor="middle">'
+            'Eigen Plankenzagerij L0 staat UIT (alle houtsoorten gaan rechtstreeks van Laaddock naar Houtopslag)</text>'
         )
 
-    # Hoofdfabriek SOLL (L1 -> L2 -> L3 -> L4 -> Voorraad/Levering)
+    # Hoofdfabriek SOLL (Laaddock -> Houtopslag -> L1 -> L2 -> L3 -> L4 -> Voorraad/Levering)
     svg.append(
-        f'<text x="40" y="206" font-size="13" font-weight="800" fill="#1E293B">'
-        f'HOOFDFABRIEK SOLL (PIEKMAAND {soll_p} · TOTALE DOORLOOPTIJD: {fmt_nl(route_s["totaal_werkdagen"], 1)} WERKDGN · {res["soll_spatial"]["n_rollerbanen"]} ROLLERBANEN)</text>'
+        f'<text x="178" y="212" font-size="12.5" font-weight="800" fill="#1E293B">'
+        f'STROOM 2 (EIKEN/NOTEN RECHTSTREEKS) &amp; HOOFDLIJN SOLL (PIEK {soll_p} · DOORLOOPTIJD {fmt_nl(route_s["totaal_werkdagen"], 1)} WERKDGN)</text>'
+    )
+    # Laaddock aanvoer-blok links + pijl direct naar Houtopslag
+    svg.append(
+        '<rect x="24" y="224" width="120" height="96" rx="6" fill="#EEF2FF" stroke="#25167A" stroke-width="2"/>'
+        '<text x="84" y="258" font-size="12.5" font-weight="800" fill="#25167A" text-anchor="middle">Laaddock</text>'
+        '<text x="84" y="278" font-size="10.5" font-weight="700" fill="#475569" text-anchor="middle">Aanvoer hout</text>'
+        '<text x="84" y="296" font-size="9.5" fill="#475569" text-anchor="middle">(2 stromen)</text>'
+        '<line x1="144" y1="272" x2="172" y2="272" stroke="#D97706" stroke-width="2.6" marker-end="url(#arr-en)"/>'
+        '<text x="160" y="334" font-size="9.5" font-weight="800" fill="#B45309" text-anchor="middle">Stroom 2: Eiken/Noten →</text>'
     )
     main_steps = [
-        (34, 224, 145, 96, "Houtopslag", "Eiken/Noten/Teak", "incl. L0-planken"),
-        (206, 224, 185, 96, "L1 · Afkort & Formaat", f"Afkort {_bez('Afkortzaag')}", f"Formaat {_bez('Formaatzaag')}"),
-        (418, 224, 165, 96, "L1 · CNC-frees", _bez("CNC-frees"), _wacht("CNC-frees")),
-        (610, 224, 180, 96, "L2 · Ketel & Droog", f"Ketel {_bez('Ketel')}", "48u droogkamer (24/7)"),
-        (818, 224, 225, 96, "L3 · Afwerking (SOLL)", f"Bezetting: {_bez('Afwerking')}", f"{_wacht('Afwerking')} · rollerbaan ≤3m"),
-        (1070, 224, 170, 96, "L4 · Meetbank", _bez("Meetbank"), _wacht("Meetbank")),
-        (1268, 224, 220, 96, "Voorraad & Verzendzone", "Verruimde vakken", f"Netto marge {fmt_nl(res['soll_marge_pct'], 1)}%"),
+        (178, 224, 140, 96, "L1 · Houtopslag", "Eiken/Noten direct", "+ Teak vanuit L0.4"),
+        (340, 224, 178, 96, "L1 · Afkort & Formaat", f"Afkort {_bez('Afkortzaag')}", f"Formaat {_bez('Formaatzaag')}"),
+        (540, 224, 155, 96, "L1 · CNC-frees", _bez("CNC-frees"), _wacht("CNC-frees")),
+        (717, 224, 170, 96, "L2 · Ketel & Droog", f"Ketel {_bez('Ketel')}", "48u droogkamer (24/7)"),
+        (909, 224, 215, 96, "L3 · Afwerking (SOLL)", f"Bezetting: {_bez('Afwerking')}", f"{_wacht('Afwerking')} · rollerbaan ≤3m"),
+        (1146, 224, 160, 96, "L4 · Meetbank", _bez("Meetbank"), _wacht("Meetbank")),
+        (1328, 224, 208, 96, "Voorraad & Verzendzone", "Verruimde vakken", f"Netto marge {fmt_nl(res['soll_marge_pct'], 1)}%"),
     ]
     for idx, (bx, by, bw, bh, title, sub1, sub2) in enumerate(main_steps):
         is_l3 = "L3" in title
@@ -103,9 +125,9 @@ def build_soll_flowchart_svg(res: Dict[str, object], sc: object) -> str:
         sc_col = "#2B4C8C" if not is_l3 else ("#B91C1C" if sub.loc["Afwerking", "Bezetting_pct"] > 100 else "#1D4ED8")
         svg.append(
             f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="{fc}" stroke="{sc_col}" stroke-width="1.8"/>'
-            f'<text x="{bx + bw/2:.1f}" y="{by + 28}" font-size="12.5" font-weight="800" fill="#0F172A" text-anchor="middle">{_esc(title)}</text>'
-            f'<text x="{bx + bw/2:.1f}" y="{by + 52}" font-size="11" font-weight="700" fill="{sc_col}" text-anchor="middle">{_esc(sub1)}</text>'
-            f'<text x="{bx + bw/2:.1f}" y="{by + 72}" font-size="10.5" fill="#475569" text-anchor="middle">{_esc(sub2)}</text>'
+            f'<text x="{bx + bw/2:.1f}" y="{by + 28}" font-size="12" font-weight="800" fill="#0F172A" text-anchor="middle">{_esc(title)}</text>'
+            f'<text x="{bx + bw/2:.1f}" y="{by + 52}" font-size="10.5" font-weight="700" fill="{sc_col}" text-anchor="middle">{_esc(sub1)}</text>'
+            f'<text x="{bx + bw/2:.1f}" y="{by + 72}" font-size="10" fill="#475569" text-anchor="middle">{_esc(sub2)}</text>'
         )
         if idx < len(main_steps) - 1:
             nx = main_steps[idx + 1][0]
@@ -113,7 +135,7 @@ def build_soll_flowchart_svg(res: Dict[str, object], sc: object) -> str:
 
     # Onderste strook: W6 Samenvatting ingrepen
     svg.append(
-        f'<rect x="24" y="346" width="1472" height="122" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>'
+        f'<rect x="24" y="346" width="1512" height="122" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>'
         f'<text x="44" y="374" font-size="13" font-weight="800" fill="#0F172A">SOLL-ARCHITECTUUR SAMENVATTING (W6)</text>'
         f'<text x="44" y="400" font-size="12" fill="#334155">1. Ziekte &amp; Mensen (L3): +{sc.extra_fte_l3:.1f} vaste L3-FTE (via 1/(1−u)) + medewerkersonderzoek L3 + vooruit plannen = {"AAN" if sc.vooruit_plannen else "UIT"}</text>'
         f'<text x="44" y="424" font-size="12" fill="#0F766E" font-weight="700">2. Eigen Plankenzagerij L0 (W4 OF-2611-29 · {fmt_nl(res["teak_planken_now"],0)} pl.): vaste &amp; afschr. € {fmt_nl(res["l0_vaste_afschr_jr"],0)}/jr → netto Teak-voordeel +€ {fmt_nl(res["teak_besparing_jr"], 0)}/jr (− L3-loon € {fmt_nl(res["extra_personeelskosten_jaar"], 0)}/jr = {("+" if res["netto_marge_delta_jr"] >= 0 else "")}€ {fmt_nl(res["netto_marge_delta_jr"], 0)}/jr)</text>'

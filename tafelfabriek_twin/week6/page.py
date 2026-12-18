@@ -38,7 +38,7 @@ def _cached_w6_soll(
     use_soll_layout: bool,
     ist_items_json: str,
     soll_items_json: str,
-    cache_v: str = "v6_w6_parallel_l3",
+    cache_v: str = "v7_w6_two_streams",
 ) -> Dict[str, object]:
     ds5, params = _cached_w6_bundle()
     ist_items = [w5ly.FloorItem(**d) for d in json.loads(ist_items_json)]
@@ -595,7 +595,7 @@ def render_week6_view() -> None:
             )
 
         with ed_left:
-            st.caption("Klik op een onderdeel om rechts direct positie & breedte/hoogte aan te passen · **Groen gearceerd = nieuwe L0 Plankenzagerij (`1,5×` L1)**")
+            st.caption("Klik op een onderdeel om rechts direct positie & B×H aan te passen · **Groen gearceerd (Teak)**: Laaddock → L0.1..L0.4 → Houtopslag · **Oranje (Eiken/Noten)**: Laaddock → Houtopslag")
             fig_fp = w5ly.build_floorplan_plotly(
                 soll_items,
                 sp_soll,
