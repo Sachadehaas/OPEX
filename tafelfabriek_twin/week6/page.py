@@ -10,6 +10,7 @@ import streamlit as st
 
 from shared import ui_theme as ui
 from week4 import analytics as w4a, loader as w4l, views as w4v
+from week4.analytics import fmt_nl, fmt_nl_signed
 from week5 import layout as w5ly, loader as w5l, twin_model as w5m, views as w5v
 from week6 import geo_analytics as w6g, soll_model as w6m, views as w6v
 
