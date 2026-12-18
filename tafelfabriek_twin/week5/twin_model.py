@@ -191,28 +191,31 @@ def extract_twin_parameters(ds: Week5Dataset) -> TwinParameters:
     vw_laad_min = float(vw["Laadtijd_min"].mean()) if len(vw) else 26.0
     vw_vul_pct = float(vw["Vulling_pct"].mean()) if len(vw) else 10.5
 
-    # 8. Empirische spreidingsfactoren per station uit MES sep-okt 2026:
+    # 8. Empirische spreidingsfactoren per station op schone referentiemaand 2026-10:
     # c_s = W_eventlog / (rho / (1 - rho) * t_partij_station)
-    # Berekend op basis van de gecombineerde MES-observatieperiode (sep-okt 2026).
+    # Bewust NIET op 2026-09 kalibreren i.v.m. 188u abnormaal ziekteverzuim op L3 (verzuim hoort in rho, niet in c).
     spreiding: Dict[str, float] = {}
-    tot_shift_h = 44.0 * 8.0  # 22 werkdagen sep + 22 werkdagen okt = 352 machine-uren
+    ev_cal = ev_p[ev_p["Periode"] == "2026-10"] if (ev_p["Periode"] == "2026-10").any() else ev_p
+    kl_cal = kl[kl["Periode"] == "2026-10"] if (kl["Periode"] == "2026-10").any() else kl
+    first_per_partij_cal = ev_cal.sort_values("Start").groupby("Ordernr", as_index=False).first()
+    n_wd_cal = 22.0
+    tot_shift_h = n_wd_cal * 8.0  # 22 werkdagen in oktober = 176 machine-uren
 
-    # Beschikbare persoonsuren sep+okt voor L2, L3, L4
-    _, r_sep = compute_exact_calendar_roster(ds.w4, "2026-09")
+    # Beschikbare persoonsuren oktober voor L2, L3, L4 (zonder afwezigheids-uitschieter september)
     _, r_okt = compute_exact_calendar_roster(ds.w4, "2026-10")
-    afw_910 = ds.w4.afwezigheid[ds.w4.afwezigheid["Periode"].isin(["2026-09", "2026-10"])].merge(
+    afw_10 = ds.w4.afwezigheid[ds.w4.afwezigheid["Periode"] == "2026-10"].merge(
         ds.w4.medewerkers[["MedewerkerID", "ProductielijnID"]], on="MedewerkerID", how="left"
     )
-    inv_910 = ds.w4.invallers[ds.w4.invallers["Periode"].isin(["2026-09", "2026-10"])]
-    avail_910: Dict[str, float] = {}
+    inv_10 = ds.w4.invallers[ds.w4.invallers["Periode"] == "2026-10"]
+    avail_10: Dict[str, float] = {}
     for lid in ("L1", "L2", "L3", "L4"):
-        bruto = r_sep[lid] + r_okt[lid]
-        afw_u = float(afw_910[afw_910["ProductielijnID"] == lid]["Uren"].sum())
-        inv_u = float(inv_910[inv_910["ProductielijnID"] == lid]["Uren"].sum())
-        avail_910[lid] = max(1.0, bruto - afw_u + inv_u)
+        bruto = r_okt[lid]
+        afw_u = float(afw_10[afw_10["ProductielijnID"] == lid]["Uren"].sum())
+        inv_u = float(inv_10[inv_10["ProductielijnID"] == lid]["Uren"].sum())
+        avail_10[lid] = max(1.0, bruto - afw_u + inv_u)
 
     for st_name in ("Afkortzaag", "Formaatzaag", "CNC-frees", "Ketel", "Afwerking", "Meetbank"):
-        sub = ev_p[ev_p["Stap"] == st_name]
+        sub = ev_cal[ev_cal["Stap"] == st_name]
         if sub.empty:
             spreiding[st_name] = 1.0
             continue
@@ -222,12 +225,9 @@ def extract_twin_parameters(ds: Week5Dataset) -> TwinParameters:
         if st_name in ("Afkortzaag", "Formaatzaag", "CNC-frees"):
             rho_obs = min(0.96, float(sub["Werk_min"].sum() / 60.0) / tot_shift_h)
         elif st_name == "Ketel":
-            # Ketel heeft een dagelijks startvenster + 4u uitloop (~10u effectief ketelvenster/dag = 440u in 44 dgn)
-            ketel_runs_h = float(len(kl) * fixed_h["Ketel"])
-            rho_obs = min(0.96, ketel_runs_h / (44.0 * 10.0))
-            # Trek eerst het pure batch-wachten op dezelfde houtsoort af
-            # Tijd tussen 2 partijen van dezelfde houtsoort = (352 werkuren) / (len(first_per_partij) / 3 houtsoorten)
-            inter_hout_h = 352.0 / max(1.0, len(first_per_partij) / 3.0)
+            ketel_runs_h = float(len(kl_cal) * fixed_h["Ketel"])
+            rho_obs = min(0.96, ketel_runs_h / (n_wd_cal * 10.0))
+            inter_hout_h = tot_shift_h / max(1.0, len(first_per_partij_cal) / 3.0)
             batch_wait_h = max(0.0, (ketel_avg_p - 1.0) / 2.0 * (inter_hout_h * 0.45))
             rem_wait = max(0.1, actual_wait_h - batch_wait_h)
             base_q = (rho_obs / max(0.04, 1.0 - rho_obs)) * 2.7
@@ -238,17 +238,16 @@ def extract_twin_parameters(ds: Week5Dataset) -> TwinParameters:
                 float(r["Aantal_in"]) * lab_min[("L3", str(r["Productgroep"]))] / 60.0
                 for _, r in sub.iterrows()
             )
-            rho_obs = min(0.96, req_lab / avail_910["L3"])
+            rho_obs = min(0.96, req_lab / avail_10["L3"])
         else:  # Meetbank
             req_lab = sum(
                 float(r["Aantal_in"]) * lab_min[("L4", str(r["Productgroep"]))] / 60.0
                 for _, r in sub.iterrows()
             )
-            rho_obs = min(0.96, req_lab / avail_910["L4"])
+            rho_obs = min(0.96, req_lab / avail_10["L4"])
 
         base_q = (rho_obs / max(0.04, 1.0 - rho_obs)) * max(0.1, avg_proc_h)
         if st_name == "Afkortzaag":
-            # In eventlog start registratie bij Afkortzaag (0,0u gemeten), kleine spreidingsfactor voor hoge groei
             spreiding[st_name] = 0.20
         else:
             spreiding[st_name] = round(max(0.15, actual_wait_h / max(0.05, base_q)), 3)

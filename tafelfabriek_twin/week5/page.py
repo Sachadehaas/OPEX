@@ -859,8 +859,9 @@ def render_week5_view() -> None:
                 st.session_state[f"w5_c_override_{st_nm}"] = round(float(defaults_map.get(st_nm, 1.0)), 3)
 
         def _optimize_c_cb(periode_val: str, stations_list: List[str]) -> None:
-            # Lineair optimaliseren per station: W_q(c) = c * W_q(c=1), minimaliseer |Twin_wacht_u - Eventlog_wacht_u|
-            base_res = _cached_w5_validation(periode_val, c_override=tuple((s, 1.0) for s in stations_list))
+            # Altijd optimaliseren op schone standaardmaand (2026-10, zonder september-ziektegolf van 188u op L3)
+            clean_periode = "2026-10"
+            base_res = _cached_w5_validation(clean_periode, c_override=tuple((s, 1.0) for s in stations_list))
             bt = base_res["table"].set_index("Station")
             for st_nm in stations_list:
                 if st_nm not in bt.index:
@@ -889,10 +890,10 @@ def render_week5_view() -> None:
                 key="w5_val_periode",
             )
         with v_top2:
-            with st.expander("Spreidingsfactor c per station aanpassen (standaard = MES-kalibratie)", expanded=False):
+            with st.expander("Spreidingsfactor c per station aanpassen (standaard = MES-kalibratie okt 2026)", expanded=False):
                 st.caption(
-                    "ⓘ Kalibratie: c = gemeten wachttijd in eventlog.csv (sep–okt) ÷ standaard Kingman-wachttijd "
-                    "(ρ/(1−ρ) × bewerkingstijd). Bij de Ketel na aftrek van de batch-wachttijd."
+                    "ⓘ Kalibratie & optimum gebruiken alleen de normale maand (okt 2026), níet september (188u ziek op L3): "
+                    "afwezigheid verhoogt ρ (beschikbare uren) en hoort niet in c."
                 )
                 c_cols = st.columns(len(c_stations))
                 custom_c: Dict[str, float] = {}

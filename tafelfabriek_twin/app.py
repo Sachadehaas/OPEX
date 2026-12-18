@@ -28,6 +28,7 @@ from opdracht3.pdf import build_opdracht3_pdf_bytes
 from shared import orderlijst_loader as ol, ui_theme as ui
 from week4 import analytics as w4a, loader as w4l, pdf as w4p, views as w4v
 from week5.page import render_week5_view
+from week6.page import render_week6_view
 
 st.set_page_config(
     page_title="De Tafelfabriek · Tekentafel",
@@ -287,11 +288,14 @@ def _sync_seg(widget_key: str, last_key: str) -> None:
 # ======================================================================
 # TOP MASTHEAD & HORIZONTALE NAVIGATIE
 # ======================================================================
-m_left, m_mid = st.columns([2.9, 7.1], vertical_alignment="center")
+m_left, m_mid = st.columns([2.5, 7.5], vertical_alignment="center")
 with m_left:
-    if st.session_state["nav_last"] == "05 Digital Twin (W5)":
+    if st.session_state["nav_last"] == "06 CEO Advies (W6)":
+        eyebrow_txt = "Operational Excellence · Week 6"
+        pill_txt = "Groep 19 · SOLL & CEO Advies"
+    elif st.session_state["nav_last"] == "05 Digital Twin (W5)":
         eyebrow_txt = "Operational Excellence · Week 5"
-        pill_txt = "Groep 19 · Opzet 3 · Digital Twin"
+        pill_txt = "Groep 19 · Opzet 3 · IST Twin"
     elif st.session_state["nav_last"] == "04 Directiedashboard (W4)":
         eyebrow_txt = "Operational Excellence · Week 4"
         pill_txt = "Groep 19 · Dataset"
@@ -315,6 +319,7 @@ with m_mid:
             "03 Replay",
             "04 Directiedashboard (W4)",
             "05 Digital Twin (W5)",
+            "06 CEO Advies (W6)",
             "Ronde-data",
         ],
         label_visibility="collapsed",
@@ -1309,5 +1314,7 @@ elif active_page == "04 Directiedashboard (W4)":
     _view_week4()
 elif active_page == "05 Digital Twin (W5)":
     render_week5_view()
+elif active_page == "06 CEO Advies (W6)":
+    render_week6_view()
 else:
     _view_ronde_data(dataset_label)
