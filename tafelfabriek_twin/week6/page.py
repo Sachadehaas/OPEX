@@ -317,6 +317,7 @@ def render_week6_view() -> None:
                 )
             )
         with g2:
+            st.caption("Typ hier live een groeipercentage; schakel met één klik tussen IST en Aanbevolen SOLL.")
         with g3:
             st.button("Reset naar IST", on_click=_apply_preset, args=("IST",), width="stretch", key="w6_pre_ist")
         with g4:
