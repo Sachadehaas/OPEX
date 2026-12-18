@@ -10,7 +10,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from shared import ui_theme as ui
-from week4 import loader as w4l
+from week4 import analytics as w4a, loader as w4l, views as w4v
 from week4.analytics import fmt_nl, fmt_nl_signed
 from week5 import layout as w5ly, loader as w5l, twin_model as w5m, views as w5v
 from week6 import geo_analytics as w6g, soll_model as w6m, views as w6v
@@ -84,9 +84,8 @@ def _init_w6_state() -> None:
     defaults = {
         "w6_sub_last": "1 · Flowchart (SOLL · incl. L0)",
         "w6_growth_pct": 10.0,
-        "w6_ziekte_red": 50.0,
         "w6_cross_u": 48.0,
-        "w6_extra_fte": 0.5,
+        "w6_extra_fte": 1.0,
         "w6_zelf_teak": True,
         "w6_extra_fte_l0": 1.0,
         "w6_l0_capex": 50000.0,
@@ -113,7 +112,6 @@ def _sync_w6_sub() -> None:
 
 def _apply_preset(preset: str) -> None:
     if preset == "IST":
-        st.session_state["w6_ziekte_red"] = 0.0
         st.session_state["w6_cross_u"] = 0.0
         st.session_state["w6_extra_fte"] = 0.0
         st.session_state["w6_zelf_teak"] = False
@@ -121,9 +119,8 @@ def _apply_preset(preset: str) -> None:
         st.session_state["w6_vooruit"] = False
         st.session_state["w6_soll_layout"] = False
     else:
-        st.session_state["w6_ziekte_red"] = 50.0
         st.session_state["w6_cross_u"] = 48.0
-        st.session_state["w6_extra_fte"] = 0.5
+        st.session_state["w6_extra_fte"] = 1.0
         st.session_state["w6_zelf_teak"] = True
         st.session_state["w6_extra_fte_l0"] = 1.0
         st.session_state["w6_l0_capex"] = 50000.0
@@ -240,9 +237,9 @@ def render_week6_view() -> None:
             p1, p2, p3, p4 = st.columns(4, gap="medium")
             with p1:
                 st.markdown("**1 · Personeel & Ziekte (L3)**")
-                ziekte_red = float(st.slider("Ziektereductie L3 (%)", 0.0, 100.0, step=10.0, format="%.0f%%", key="w6_ziekte_red"))
                 cross_u = float(st.number_input("Cross-training L3 (u/mnd)", min_value=0.0, max_value=200.0, step=8.0, key="w6_cross_u"))
                 extra_fte = float(st.number_input("Extra FTE op L3 (vast)", min_value=0.0, max_value=4.0, step=0.5, key="w6_extra_fte"))
+                st.caption("Advies: medewerkersonderzoek op L3 (geen aanname over % ziektereductie; uitval volledig opgevangen via extra FTE / cross-training).")
             with p2:
                 st.markdown("**2 · Eigen Plankenzagerij (`L0`)**")
                 zelf_teak = st.toggle("Eigen afdeling L0 (zelf Teak zagen)", key="w6_zelf_teak")
@@ -260,7 +257,7 @@ def render_week6_view() -> None:
                 use_soll_ly = st.toggle("Gebruik SOLL-plattegrond (incl. L0)", key="w6_soll_layout")
                 st.caption("Plankmaat L0: 200 × 20 × 26 cm · L0 oppervlak = 1,5× L1 Zagerij.")
 
-        ziekte_red = float(st.session_state["w6_ziekte_red"])
+        ziekte_red = 0.0
         cross_u = float(st.session_state["w6_cross_u"])
         extra_fte = float(st.session_state["w6_extra_fte"])
         zelf_teak = bool(st.session_state["w6_zelf_teak"])
@@ -376,7 +373,7 @@ def render_week6_view() -> None:
         ui.render_paac_header(
             f"Onderdeel 2 · De SOLL-Twin in Cijfers (piekmaand {soll_p} · {growth_pct:+.1f}% groei)",
             f"Knelpunt Afwerking (L3) daalt van {fmt_nl(afw_bez_i, 1)}% (IST {ist_p}) naar {fmt_nl(afw_bez_s, 1)}% (SOLL {soll_p}); partij-doorlooptijd zakt naar {w5v.fmt_dagen_uren(route_s['totaal_werkdagen'])}",
-            "Inclusief nieuwe afdeling L0 Plankenzagerij, extra FTE-compensatie via 1/(1−u), ziektereductie op L3 en vooruit plannen.",
+            "Inclusief nieuwe afdeling L0 Plankenzagerij, extra FTE-compensatie via 1/(1−u), medewerkersonderzoek + capaciteitsopvang op L3 en vooruit plannen.",
             pill=f"Marge: {fmt_nl(res['ist_marge_pct'],1)}% → {fmt_nl(res['soll_marge_pct'],1)}%",
         )
 
@@ -434,6 +431,20 @@ def render_week6_view() -> None:
             ui.render_plotly(w6v.build_ist_vs_soll_l3_plotly(ist_m, soll_m, growth_pct), key="w6_l3_plot")
         with c4:
             ui.render_plotly(w6v.build_ist_vs_soll_stations_plotly(ist_m, soll_m, ist_p, soll_p), key="w6_st_plot")
+
+        # Ziekte vs Vakantie (incl. 37% CBS norm) + Advies Medewerkersonderzoek L3
+        ds5_cur, _ = _cached_w6_bundle()
+        cap_w4 = w4a.compute_capaciteit_analysis(ds5_cur.w4)
+        z1, z2 = st.columns([5.6, 4.4], gap="medium", vertical_alignment="center")
+        with z1:
+            ui.render_plotly(w4v.build_sickness_vs_vacation_ratio_plotly(cap_w4["stations"]), key="w6_cbs_plot")
+        with z2:
+            ui.render_pull_quote(
+                "Advies L3 · Medewerkersonderzoek (geen aangenomen % reductie)",
+                f"Alleen Afwerking (L3) zit met {fmt_nl(res['l3_ziek_pct'] / max(0.1, res['l3_uitval_pct']) * 100.0, 0)}% ziekte-aandeel (860 u) ruim boven het CBS-industriegemiddelde van 37%.",
+                "We doen géén ongefundeerde aanname voor ziektedaling: eerst vangen we het uitvaltekort direct op met extra FTE + cross-training, en tegelijk adviseren we een gericht medewerkersonderzoek op L3 naar werkdruk, ergonomie en werkomgeving.",
+                border_color=ui.PASTEL_ROSE,
+            )
 
         if vooruit:
             lv = res["level_info"]

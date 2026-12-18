@@ -62,7 +62,7 @@ class SollScenario:
     """Scenario-knoppen voor W6 SOLL (personeel, eigen L0 Plankenzagerij, ruimte & level planning)."""
 
     growth_pct: float = 0.0
-    ziekte_reductie_l3_pct: float = 50.0
+    ziekte_reductie_l3_pct: float = 0.0
     cross_train_u_mnd: float = 48.0
     extra_fte_l3: float = 0.5
     zelf_teak_zagen: bool = True
